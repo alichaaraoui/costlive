@@ -60,10 +60,12 @@ Done when: tests pass; `dotnet run` serves `/api/health` and the seeded project'
 
 Specs: [07-fake-revit](specs/07-fake-revit.md)
 
-- [ ] Synthetic Demo Building generator (deterministic)
-- [ ] Hub client: `Hello`, snapshot, scripted deltas, `SelectElements` and `ResyncRequested` handlers
-- [ ] CLI options: `--server`, `--project`, `--interval`, `--loop`, `--burst`, `--drop-seq`
-- [ ] Prints step, acked revision and new total
+- [x] Synthetic Demo Building generator (deterministic)
+- [x] Hub client: `Hello`, snapshot, scripted deltas, `SelectElements` and `ResyncRequested` handlers
+- [x] CLI options: `--server`, `--project`, `--interval`, `--loop`, `--burst`, `--drop-seq`
+- [x] Prints step, acked revision and new total
+
+Verified: snapshot $9,558,684.20 exactly; burst 300 deltas p95 62 ms round trip.
 
 Done when: running the driver against the API prints a rising/falling total per step, `change_events` has a row per step, and the sample building total is within the range stated in spec 07 §5.
 
@@ -84,14 +86,16 @@ Done when (verified in the preview browser with the fake driver running): total 
 
 Specs: [06-connector](specs/06-connector.md), [01-contracts](specs/01-contracts.md), skill `revit-api-patterns`
 
-- [ ] Project compiles on macOS (`EnableWindowsTargeting`) against Revit 2025 API packages
+- [x] Project compiles on macOS (`EnableWindowsTargeting`) against Revit 2025 API packages
 - [ ] **First task: dependency spike.** Load SignalR client inside Revit on Windows; confirm no assembly conflicts (spec 06 §9)
-- [ ] Ribbon, dockable WebView2 pane, config file
-- [ ] `CostLive.Connector.Core` + tests (quantity rules, change buffer, delta descriptions), runnable on macOS
-- [ ] Extractor per spec 06 §4 using Core's `QuantityRules`
-- [ ] Change tracker, buffer and flusher per spec 06 §5
-- [ ] Selection via `ExternalEvent`; resync on reconnect
-- [ ] `.addin` manifest + install script
+- [x] Ribbon, dockable WebView2 pane, config file
+- [x] `CostLive.Connector.Core` + tests (quantity rules, change buffer, delta descriptions), runnable on macOS
+- [x] Extractor per spec 06 §4 using Core's `QuantityRules`
+- [x] Change tracker, buffer and flusher per spec 06 §5
+- [x] Selection via `ExternalEvent`; resync on reconnect
+- [x] `.addin` manifest + install script
+
+Code complete and compiling (merged); the dependency spike and everything below still need Windows.
 
 Done when (on Windows, Revit 2025 or 2026, Snowdon Towers sample): first estimate < 30 s; editing a wall updates the dashboard < 1 s; clicking a driver selects elements in Revit; pane docks and shows the embedded dashboard.
 

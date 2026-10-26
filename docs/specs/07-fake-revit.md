@@ -66,7 +66,7 @@ All elements: `Phase = "New Construction"`, `IsDemolished = false`, `OptionKind 
 | 7 | `Changed roof to standing seam metal` | roof type → `Standing Seam Metal Roof` |
 | 8 | `Added 4 SIP Panel walls on Level 1` | +4 unpriced walls |
 
-With `--loop`, after step 8 the driver reverts steps 8, 7, 4, 3, 2, 1 as one delta (`Reset to base model`) and starts again at step 1.
+Without `--loop`, the driver stays connected after step 8 (still answering `SelectElements`) until Ctrl+C. With `--loop`, after step 8 the driver reverts steps 8, 7, 4, 3, 2, 1 as one delta (`Reset to base model`) and starts again at step 1.
 
 ## 5. Expected numbers (sanity checks)
 
