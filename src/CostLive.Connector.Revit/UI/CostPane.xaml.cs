@@ -70,6 +70,13 @@ public partial class CostPane : System.Windows.Controls.UserControl, IDockablePa
             {
                 if (!args.IsSuccess) FileLog.Warn($"Pane navigation to {_url} failed: {args.WebErrorStatus}");
             };
+            // Links with target=_blank ("Open full dashboard") go to the system browser, not a WebView popup.
+            _webView.CoreWebView2.NewWindowRequested += (_, args) =>
+            {
+                args.Handled = true;
+                try { Process.Start(new ProcessStartInfo(args.Uri) { UseShellExecute = true }); }
+                catch (Exception ex) { FileLog.Error(ex, $"Opening {args.Uri} in the browser failed"); }
+            };
             _webView.CoreWebView2.Navigate(_url);
             FileLog.Info($"Pane navigating to {_url}");
         }

@@ -124,7 +124,7 @@ Undo, redo, sync with central and reload latest all raise `DocumentChanged` and 
 
 ## 7. Docked pane
 
-WebView2 navigates to `{dashboardUrl}/projects/{projectId}?embed=revit`. WebView2 user data folder: `%LocalAppData%\CostLive\WebView2` (the default folder next to Revit.exe isn't writable). If the WebView2 runtime is missing, show a text message with a download link instead of crashing.
+WebView2 navigates to `{dashboardUrl}/projects/{projectId}?embed=revit`. New-window requests (the "Open full dashboard" link) open in the system browser. WebView2 user data folder: `%LocalAppData%\CostLive\WebView2` (the default folder next to Revit.exe isn't writable). If the WebView2 runtime is missing, show a text message with a download link instead of crashing.
 
 ## 8. Config (`%AppData%\CostLive\connector.json`)
 
