@@ -1,0 +1,130 @@
+# Build plan
+
+Goal of the prototype: **open a model, see its live total cost, change the model, watch the price move in under a second.** It covers UC1, UC2, UC5 and a basic UC6 from [use-cases.md](use-cases.md), and is good enough to demo in validation interviews.
+
+One milestone per session. Each milestone lists the specs to read, the tasks and the done criteria. Tick boxes as you go.
+
+## Dependency order
+
+```
+M0 ─► M1 ─► M2 ─► M3 ─┬─► M4 (dashboard)  ─┐
+                      └─► M5 (connector)  ─┴─► M6 ─► M7
+```
+
+M4 and M5 don't touch the same files and can run in parallel sessions once M3 is done.
+
+---
+
+## M0: Repo foundation
+
+Specs: [08-deploy](specs/08-deploy.md)
+
+- [x] `git init`, `.gitignore` (dotnet + node + `.env`), `.editorconfig`
+- [x] `CostLive.sln` with all projects from the repo map in `CLAUDE.md` (connector project can be added in M5)
+- [x] `Directory.Build.props`: `Nullable=enable`, `TreatWarningsAsErrors=true`, `LangVersion=latest`, `ImplicitUsings=enable`
+- [x] `Directory.Packages.props` (central package versions)
+- [x] Local tool manifest with `dotnet-ef`
+- [x] `docker-compose.yml` with the `db` service only; `.env.example`
+- [x] `.claude/launch.json` with `web` (Vite, 5174) for the preview tool
+
+Done when: `dotnet build` and `dotnet test` pass on an empty test project; `docker compose up -d db` gives a healthy Postgres on 5433.
+
+## M1: Contracts + cost engine
+
+Specs: [01-contracts](specs/01-contracts.md), [02-cost-engine](specs/02-cost-engine.md)
+
+- [ ] `CostLive.Contracts`: all DTOs and `SchemaVersion.Current = 1`
+- [ ] `CostLive.Engine`: `CostItem`, `MappingRule`, `PricingContext`, `RuleMatcher`, `ElementPricer`, `EstimateAggregator`, `UniformatDivisions`
+- [ ] Sample library as code (`SampleLibrary.Create()`) matching spec 02 appendix
+- [ ] Tests: every worked example in spec 02 §8, rule priority and tie-breaks, unit validation, demolished and secondary options excluded, rounding, allowances
+- [ ] Performance test: 20,000 elements priced and aggregated in < 50 ms (Release)
+
+Done when: all tests pass and every number in spec 02 §8 is reproduced exactly.
+
+## M2: Database + API + live hub
+
+Specs: [03-database](specs/03-database.md), [04-api](specs/04-api.md), skill `ef-migration`
+
+- [ ] EF Core entities, `CostLiveDbContext`, snake_case naming
+- [ ] Migration `Initial`; auto-apply in Development
+- [ ] Seed: Demo Firm, Demo Building, sample library + rules, default markups, location factors
+- [ ] `ProjectStateStore` (singleton, per-project lock, priced-element cache)
+- [ ] `LiveHub` at `/hubs/live`: `Hello`, `PushSnapshot`, `PushDelta`, `WatchProject`, `RequestSelect`
+- [ ] Live pipeline per spec 04 §4, including sequence checks and broadcast coalescing
+- [ ] REST endpoints per spec 04 §2, ProblemDetails errors, CORS for 5174
+- [ ] `CostLive.Api.Tests`: Testcontainers Postgres; snapshot → estimate; delta → change event; sequence gap → `ResyncRequested`; mapping rule POST → re-price
+
+Done when: tests pass; `dotnet run` serves `/api/health` and the seeded project's empty estimate.
+
+## M3: Fake Revit driver
+
+Specs: [07-fake-revit](specs/07-fake-revit.md)
+
+- [ ] Synthetic Demo Building generator (deterministic)
+- [ ] Hub client: `Hello`, snapshot, scripted deltas, `SelectElements` and `ResyncRequested` handlers
+- [ ] CLI options: `--server`, `--project`, `--interval`, `--loop`, `--burst`, `--drop-seq`
+- [ ] Prints step, acked revision and new total
+
+Done when: running the driver against the API prints a rising/falling total per step, `change_events` has a row per step, and the sample building total is within the range stated in spec 07 §5.
+
+## M4: Dashboard
+
+Specs: [05-dashboard](specs/05-dashboard.md), skill `dataviz`, skill `run-stack`
+
+- [ ] Vite + React + TS app, Tailwind, `@microsoft/signalr`, TanStack Query
+- [ ] `web/src/types/contracts.ts` mirroring spec 01
+- [ ] Live connection hook with reconnect and stale state
+- [ ] Hero row, division breakdown, change feed, top drivers, unpriced panel with assign, timeline, settings drawer
+- [ ] `?embed=revit` compact layout
+- [ ] All states from spec 05 §6
+
+Done when (verified in the preview browser with the fake driver running): total updates within 1 s of each step; clicking a driver makes the fake print `SelectElements`; assigning an unpriced type removes it from the list and changes the total; no console errors.
+
+## M5: Revit connector
+
+Specs: [06-connector](specs/06-connector.md), [01-contracts](specs/01-contracts.md), skill `revit-api-patterns`
+
+- [ ] Project compiles on macOS (`EnableWindowsTargeting`) against Revit 2025 API packages
+- [ ] **First task: dependency spike.** Load SignalR client inside Revit on Windows; confirm no assembly conflicts (spec 06 §9)
+- [ ] Ribbon, dockable WebView2 pane, config file
+- [ ] `CostLive.Connector.Core` + tests (quantity rules, change buffer, delta descriptions), runnable on macOS
+- [ ] Extractor per spec 06 §4 using Core's `QuantityRules`
+- [ ] Change tracker, buffer and flusher per spec 06 §5
+- [ ] Selection via `ExternalEvent`; resync on reconnect
+- [ ] `.addin` manifest + install script
+
+Done when (on Windows, Revit 2025 or 2026, Snowdon Towers sample): first estimate < 30 s; editing a wall updates the dashboard < 1 s; clicking a driver selects elements in Revit; pane docks and shows the embedded dashboard.
+
+## M6: Docker packaging
+
+Specs: [08-deploy](specs/08-deploy.md)
+
+- [ ] API Dockerfile (multi-stage), web Dockerfile (build → nginx with `/api` + `/hubs` proxy and WebSocket upgrade)
+- [ ] Full `docker-compose.yml`
+
+Done when: `docker compose up --build` on a clean clone serves the dashboard on 8080 and the fake driver connects through it.
+
+## M7: Demo and pilot readiness
+
+- [ ] `docs/demo-script.md`: the 60-second demo, step by step
+- [ ] README quick start, known limitations list
+- [ ] Record the demo video (Snowdon Towers + dashboard side by side)
+
+Done when: someone else can clone, run and see the live loop from the README alone.
+
+---
+
+## Backlog (after the prototype, ordered by expected value)
+
+1. Auth (WorkOS or Auth0) + Postgres row-level security + connector device tokens
+2. Rate import from Excel (UC7)
+3. Budget target alerts, including inside Revit (UC3)
+4. Design option comparison (UC4)
+5. PDF and Excel export (UC9)
+6. Local engine inside the connector for offline estimates
+7. Revit 2024 support (`net48` target)
+8. Contractor share link and rate review (UC8)
+9. Cost heatmap view written back to Revit
+10. Embodied carbon alongside cost
+11. Python data service: auto-mapping suggestions, benchmarks
+12. CI/CD (GitHub Actions), hosted staging, Autodesk App Store listing

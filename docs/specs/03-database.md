@@ -1,0 +1,218 @@
+# Spec 03: Database
+
+PostgreSQL 17, accessed through EF Core (`Npgsql.EntityFrameworkCore.PostgreSQL`) from `src/CostLive.Api/Data`. Schema changes only through skill `ef-migration`.
+
+## 1. Conventions
+
+- snake_case names via `EFCore.NamingConventions` (`UseSnakeCaseNamingConvention()`).
+- Primary keys: `uuid`, generated in the app with `Guid.CreateVersion7()` (time-ordered). High-volume append tables (`change_events`, `estimate_snapshots`, `audit_log`) use `bigint` identity.
+- Money: `numeric(14,2)`. Rates: `numeric(12,4)`. Percents and factors: `numeric(6,4)`. Quantities: `double precision`.
+- Timestamps: `timestamptz`, set by the app in UTC.
+- Every tenant table has `organization_id` or reaches it through `project_id`. Repository methods always take the organization or project id; there are no unscoped queries.
+- Deletes: hard delete for elements and mapping rules; everything else is append-only or updated in place.
+
+## 2. Tables
+
+### organizations
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| name | text not null | |
+| slug | text not null unique | |
+| created_at | timestamptz not null | |
+
+### users
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| organization_id | uuid FK → organizations not null | |
+| email | text not null unique | |
+| display_name | text not null | |
+| role | text not null | `owner` \| `member` \| `viewer` |
+| created_at | timestamptz not null | |
+
+Seeded but unused until auth (backlog 1).
+
+### location_factors
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| region_code | text not null unique | e.g. `US-NAT`, `US-NC-CLT` |
+| name | text not null | |
+| factor | numeric(6,4) not null | 1.0000 = national |
+| is_sample | boolean not null | |
+
+### cost_libraries
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| organization_id | uuid FK null | null = system library visible to all |
+| name | text not null | |
+| source | text not null | `sample` \| `firm` \| `contractor` \| `licensed` |
+| is_sample | boolean not null | drives `EstimateDto.IsSampleData` |
+| currency | char(3) not null default `USD` | |
+| created_at | timestamptz not null | |
+
+### cost_items
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| cost_library_id | uuid FK not null, cascade | |
+| code | text not null | unique per library |
+| uniformat | text not null | |
+| description | text not null | |
+| unit | text not null | `SF` \| `CY` \| `LF` \| `EA` \| `GSF` |
+| rate | numeric(12,4) not null | |
+| waste_factor | numeric(6,4) not null default 0 | |
+| notes | text null | |
+
+Unique `(cost_library_id, code)`.
+
+### projects
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| organization_id | uuid FK not null | |
+| name | text not null | |
+| building_type | text null | e.g. `mixed-use` |
+| cost_library_id | uuid FK not null | |
+| location_factor_id | uuid FK not null | |
+| budget | numeric(14,2) null | |
+| gfa_override_sf | double precision null | |
+| current_revision | bigint not null default 0 | |
+| created_at, updated_at | timestamptz not null | |
+
+### markups
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| project_id | uuid FK not null, cascade | |
+| name | text not null | |
+| percent | numeric(6,4) not null | |
+| sort_order | int not null | |
+
+### mapping_rules
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint identity PK | engine tie-break uses it |
+| organization_id | uuid FK not null | |
+| project_id | uuid FK null | null = firm-wide rule |
+| cost_library_id | uuid FK not null | rules belong to a library's codes |
+| category | text not null | |
+| type_name_equals | text null | |
+| type_name_contains | text null | |
+| family_name_contains | text null | |
+| param_key | text null | |
+| param_value | text null | |
+| quantity_source | text not null | `Area` \| `Volume` \| `Length` \| `Count` |
+| cost_item_code | text not null | |
+| priority | int not null | |
+| created_by | uuid FK → users null | |
+| created_at | timestamptz not null | |
+
+Check constraint: `(param_key is null) = (param_value is null)`. Index `(organization_id, cost_library_id)`. Rules used for a project = firm-wide rules for the project's library + that project's rules.
+
+### models
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| project_id | uuid FK not null, cascade | |
+| model_key | text not null | `ProjectInformation.UniqueId` |
+| title | text not null | |
+| revit_version | text null | |
+| connector_version | text null | |
+| last_sequence | bigint not null default 0 | |
+| last_seen_at | timestamptz null | |
+
+Unique `(project_id, model_key)`.
+
+### elements
+| Column | Type | Notes |
+|---|---|---|
+| model_id | uuid FK not null, cascade | PK part 1 |
+| key | text not null | PK part 2 (Revit UniqueId) |
+| project_id | uuid not null | denormalized for queries |
+| element_id | bigint not null | |
+| category | text not null | |
+| family_name | text not null | |
+| type_name | text not null | |
+| level | text null | |
+| phase | text null | |
+| is_demolished | boolean not null | |
+| design_option | text null | |
+| option_kind | text not null | `Main` \| `Primary` \| `Secondary` |
+| area_sf, volume_cf, length_lf | double precision not null | |
+| count | int not null | |
+| params | jsonb null | |
+| updated_at | timestamptz not null | |
+
+PK `(model_id, key)`. Indexes `(project_id)`, `(project_id, category, type_name)`.
+
+### change_events
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint identity PK | |
+| project_id | uuid FK not null | |
+| model_id | uuid FK null | null for pricing changes (rule or rate edits) |
+| revision | bigint not null | project revision after this change |
+| sequence | bigint null | connector sequence |
+| kind | text not null | `snapshot` \| `delta` \| `pricing` |
+| description | text not null | |
+| upsert_count, removed_count | int not null | |
+| delta_cost | numeric(14,2) not null | total after − total before |
+| total_after | numeric(14,2) not null | |
+| at | timestamptz not null | |
+
+Index `(project_id, at desc)`.
+
+### estimate_snapshots
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint identity PK | |
+| project_id | uuid FK not null | |
+| revision | bigint not null | |
+| computed_at | timestamptz not null | |
+| direct_cost, total_cost | numeric(14,2) not null | |
+| gfa_sf | double precision not null | |
+| cost_per_sf | numeric(14,2) null | |
+| payload | jsonb not null | full `EstimateDto` |
+
+Written at most once per 10 s per project (latest state wins), plus always after a snapshot push. Index `(project_id, computed_at desc)`.
+
+### audit_log
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint identity PK | |
+| organization_id | uuid not null | |
+| user_id | uuid null | |
+| at | timestamptz not null | |
+| entity | text not null | e.g. `mapping_rule`, `project`, `markup` |
+| entity_id | text not null | |
+| action | text not null | `create` \| `update` \| `delete` |
+| before, after | jsonb null | |
+
+Written for every change to rules, rates, markups and project settings.
+
+## 3. Seed data (Development and tests)
+
+Idempotent `DbSeeder.SeedAsync()`, keyed on fixed GUIDs so ids are stable across machines:
+
+| Entity | Value |
+|---|---|
+| Organization | `Demo Firm`, slug `demo`, id `00000000-0000-0000-0000-00000000d001` |
+| User | `demo@costlive.local`, owner |
+| Location factors (SAMPLE) | `US-NAT` 1.0000, `US-NC-CLT` 0.9200, `US-NY-NYC` 1.3200, `US-CA-SF` 1.2800, `US-TX-AUS` 0.9400 |
+| Cost library | `Sample Library 2026`, system (`organization_id` null), `is_sample = true`, items = spec 02 appendix A |
+| Mapping rules | Firm-wide rules for Demo Firm = spec 02 appendix B (ids 1–29) |
+| Project | `Demo Building`, id `00000000-0000-0000-0000-00000000b001`, `mixed-use`, Charlotte factor, budget `9,800,000.00` (the fake building's base total is ≈ $9.56M, so adding a floor goes over budget) |
+| Markups | spec 02 defaults |
+
+## 4. Migrations
+
+- Code-first; one migration per milestone change, named for the change (`Initial`, `AddAuditLog`…).
+- Development: applied on startup (`Database.MigrateAsync()`), then seed.
+- Other environments: migration bundle (`dotnet ef migrations bundle`) run by the deploy step. Never auto-migrate in production.
+
+## 5. Row-level security (backlog 1, schema ready now)
+
+Each request sets `SET LOCAL app.org_id = '<uuid>'` in its transaction. Policies on tenant tables: `organization_id = current_setting('app.org_id')::uuid` (through `project_id` joins for child tables). The API's DB role is not a table owner, so policies apply.
