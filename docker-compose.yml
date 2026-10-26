@@ -23,5 +23,10 @@ services:
     ports: ["5080:8080"]
     depends_on: { db: { condition: service_healthy } }
 
+  web:
+    build: { context: web }
+    ports: ["8080:80"]
+    depends_on: [api]
+
 volumes:
   costlive-db:

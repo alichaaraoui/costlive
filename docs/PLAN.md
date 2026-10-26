@@ -105,15 +105,17 @@ Done when (on Windows, Revit 2025 or 2026, Snowdon Towers sample): first estimat
 
 Specs: [08-deploy](specs/08-deploy.md)
 
-- [ ] API Dockerfile (multi-stage), web Dockerfile (build → nginx with `/api` + `/hubs` proxy and WebSocket upgrade)
-- [ ] Full `docker-compose.yml`
+- [x] API Dockerfile (multi-stage), web Dockerfile (build → nginx with `/api` + `/hubs` proxy and WebSocket upgrade)
+- [x] Full `docker-compose.yml`
+
+Verified: full stack on 8080, fake driver connects through nginx, live updates in the browser.
 
 Done when: `docker compose up --build` on a clean clone serves the dashboard on 8080 and the fake driver connects through it.
 
 ## M7: Demo and pilot readiness
 
-- [ ] `docs/demo-script.md`: the 60-second demo, step by step
-- [ ] README quick start, known limitations list
+- [x] `docs/demo-script.md`: the 60-second demo, step by step
+- [x] README quick start, known limitations list
 - [ ] Record the demo video (Snowdon Towers + dashboard side by side)
 
 Done when: someone else can clone, run and see the live loop from the README alone.
