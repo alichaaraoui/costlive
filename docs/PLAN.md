@@ -33,11 +33,11 @@ Done when: `dotnet build` and `dotnet test` pass on an empty test project; `dock
 
 Specs: [01-contracts](specs/01-contracts.md), [02-cost-engine](specs/02-cost-engine.md)
 
-- [ ] `CostLive.Contracts`: all DTOs and `SchemaVersion.Current = 1`
-- [ ] `CostLive.Engine`: `CostItem`, `MappingRule`, `PricingContext`, `RuleMatcher`, `ElementPricer`, `EstimateAggregator`, `UniformatDivisions`
-- [ ] Sample library as code (`SampleLibrary.Create()`) matching spec 02 appendix
-- [ ] Tests: every worked example in spec 02 §8, rule priority and tie-breaks, unit validation, demolished and secondary options excluded, rounding, allowances
-- [ ] Performance test: 20,000 elements priced and aggregated in < 50 ms (Release)
+- [x] `CostLive.Contracts`: all DTOs and `SchemaVersion.Current = 1`
+- [x] `CostLive.Engine`: `CostItem`, `MappingRule`, `PricingContext`, `RuleMatcher`, `ElementPricer`, `EstimateAggregator`, `UniformatDivisions`
+- [x] Sample library as code (`SampleLibrary.Create()`) matching spec 02 appendix
+- [x] Tests: every worked example in spec 02 §8, rule priority and tie-breaks, unit validation, demolished and secondary options excluded, rounding, allowances
+- [x] Performance test: 20,000 elements priced and aggregated in < 50 ms (Release)
 
 Done when: all tests pass and every number in spec 02 §8 is reproduced exactly.
 

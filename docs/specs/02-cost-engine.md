@@ -165,7 +165,7 @@ GC `8,000.00` → 108,000.00; OH&P `10,800.00` → 118,800.00; Contingency `11,8
 
 ## 9. Performance
 
-20,000 elements, 40 rules: full price + aggregate < 50 ms; re-price 50 changed elements + aggregate < 10 ms (Release build, dev laptop). Precompute rule lists per category; lowercase strings once.
+20,000 elements, 40 rules: full price + aggregate < 50 ms; re-price 50 changed elements + aggregate < 10 ms (Release build, dev laptop). Precompute rule lists per category, pre-sorted so the first match wins; aggregate in a single pass over elements. Both targets are enforced by tests in `EngineBehaviourTests` (Release thresholds; Debug uses 5×/10× looser limits).
 
 ## Appendix A: Sample library (SAMPLE, illustrative rates, not from any licensed source)
 
