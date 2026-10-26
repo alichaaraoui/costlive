@@ -44,6 +44,8 @@ Tracking/ChangeTracker.cs           DocumentChanged → ChangeBuffer (Core)
 Tracking/DeltaFlusher.cs            background: buffer → ModelDelta every 300 ms
 Live/LiveClient.cs                  SignalR connection, Hello, pushes, handlers
 Live/RevitDispatcher.cs             ExternalEvent wrapper: run an action on Revit's thread
+Live/ConnectorSession.cs            one tracked document: tracker + buffer + flusher + client
+UI/StatusBar.cs                     status bar text (Win32; the Revit API has no status bar call)
 UI/CostPane.xaml(.cs)               IDockablePaneProvider hosting WebView2
 Logging/FileLog.cs                  %AppData%\CostLive\logs\connector-yyyyMMdd.log
 CostLive.addin                      manifest
@@ -94,7 +96,7 @@ Quantities per category (Revit internal units are already feet: SF, CF, LF; no c
 | Stairs | | | | 1 | |
 | Railings | | | sum of `Railing.GetPath()` curve lengths | 1 | |
 
-A missing parameter yields `0`, never an exception. `QuantityRules` (in Core) takes raw doubles/ints (nullable) and returns `Quantities` + `Params`, so it can be unit-tested without Revit.
+A missing parameter yields `0`, never an exception. `QuantityRules` (in Core) takes raw doubles/ints (nullable) and returns `Quantities` + `Params`, so it can be unit-tested without Revit. A missing *parameter* value (`Function`, `WallKind`, `Structural`, `WidthIn`, `HeightIn`) is omitted from `Params` rather than sent as `0`; `Function`/`WallKind` are sent only when they are one of the spec 01 §3 values (from the Revit enum names); `WidthIn`/`HeightIn` are rounded to 3 decimals, invariant culture.
 
 ## 5. Change tracking
 
@@ -108,6 +110,8 @@ A missing parameter yields `0`, never an exception. `QuantityRules` (in Core) ta
 `ChangeBuffer` (lock-protected): a dictionary by key; a later change for the same key replaces the earlier one; a removal after an upsert wins; an upsert after a removal (undo) wins.
 
 `DeltaFlusher` (background timer, 300 ms): if the buffer is non-empty, swap it out, build `ModelDelta` with the next sequence and a description (`"Modified 3 walls, added 1 door"`, from category counts), push it, await `PushAck`. If `ResyncRequired`, trigger resync. If the buffer holds more than 5,000 entries, send a snapshot instead (built via `RevitDispatcher`). If disconnected, keep buffering; on reconnect the snapshot supersedes the buffer, so clear it.
+
+Ordering: a snapshot request first marks a snapshot *pending* (atomically with the flusher's ready-check + swap), then extracts on Revit's thread and clears the buffer in the same step. While a snapshot is pending, no deltas are sent; changes made after its extraction stay buffered and go out as deltas (sequence 2, 3, …) once the snapshot is acknowledged. A failed delta push is not retried: it triggers a snapshot instead.
 
 Undo, redo, sync with central and reload latest all raise `DocumentChanged` and are handled the same way.
 

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Template manifest (spec 06 §10). tools/install-connector.ps1 writes a copy to
+  %AppData%\Autodesk\Revit\Addins\<version>\CostLive.addin with <Assembly> set to the absolute
+  path of the installed CostLive.Connector.Revit.dll.
+-->
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>CostLive</Name>
+    <Assembly>CostLive.Connector.Revit.dll</Assembly>
+    <AddInId>0b7c6a52-3f1e-4d8a-9e2f-6a4b1c8d7e30</AddInId>
+    <FullClassName>CostLive.Connector.Revit.App</FullClassName>
+    <VendorId>COSTLIVE</VendorId>
+    <VendorDescription>CostLive: live construction cost while you design</VendorDescription>
+  </AddIn>
+</RevitAddIns>

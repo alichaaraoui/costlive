@@ -1,0 +1,22 @@
+<UserControl x:Class="CostLive.Connector.Revit.UI.CostPane"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MinWidth="280" MinHeight="300">
+    <Grid>
+        <!-- WebView2 is created in code so a missing runtime can't break XAML loading. -->
+        <ContentControl x:Name="Host" />
+        <Border x:Name="Fallback" Visibility="Collapsed" Padding="16" Background="White">
+            <TextBlock x:Name="FallbackText" TextWrapping="Wrap" FontSize="13">
+                <Run Text="The CostLive panel needs the Microsoft Edge WebView2 Runtime, which isn't installed on this computer." />
+                <LineBreak />
+                <LineBreak />
+                <Hyperlink x:Name="DownloadLink"
+                           NavigateUri="https://developer.microsoft.com/microsoft-edge/webview2/"
+                           RequestNavigate="OnRequestNavigate">Download the WebView2 Runtime</Hyperlink>
+                <LineBreak />
+                <LineBreak />
+                <Run Text="After installing it, restart Revit. The dashboard is also available in your browser." />
+            </TextBlock>
+        </Border>
+    </Grid>
+</UserControl>
