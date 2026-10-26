@@ -4,7 +4,11 @@ Live construction cost for architects while they design in Revit. A thin Revit c
 
 Status: building. Follow `docs/PLAN.md` one milestone at a time.
 
-Local toolchain note: the .NET 10 SDK on Ali's Mac is broken (crashes with `BadImageFormatException`), so local builds use the installed .NET 11 preview SDK; projects still target `net8.0`/`net10.0` and run on the .NET 10 runtime. Docker images use the official SDK 10 image. Reinstall SDK 10 to fix, then add a `global.json` pin.
+Local toolchain note (Ali's Mac): the installed .NET 10 SDK and ASP.NET Core 10 runtime are x64 builds sitting in the arm64 dotnet folder, so anything using ASP.NET Core crashes with `BadImageFormatException`. Until the arm64 .NET 10 SDK is reinstalled:
+- build with plain `dotnet` (it picks the working .NET 11 preview SDK; projects still target net8.0/net10.0);
+- engine, connector-core and fake-driver tests run locally; API tests run with `tools/test-in-docker.sh tests/CostLive.Api.Tests/CostLive.Api.Tests.csproj`;
+- the API runs with `docker compose up -d --build api` (port 5080);
+- EF migrations are generated inside the `mcr.microsoft.com/dotnet/sdk:10.0` container (see skill `ef-migration`).
 
 ## Read before working
 

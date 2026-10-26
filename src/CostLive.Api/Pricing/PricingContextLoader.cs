@@ -1,0 +1,48 @@
+using CostLive.Api.Data;
+using CostLive.Engine;
+using Microsoft.EntityFrameworkCore;
+
+namespace CostLive.Api.Pricing;
+
+/// <summary>Builds the engine's <see cref="PricingContext"/> for a project from the database.</summary>
+public static class PricingContextLoader
+{
+    public static async Task<PricingContext> LoadAsync(CostLiveDbContext db, Project project, CancellationToken ct)
+    {
+        var library = await db.CostLibraries.AsNoTracking()
+            .Include(l => l.Items)
+            .SingleAsync(l => l.Id == project.CostLibraryId, ct);
+
+        var factor = await db.LocationFactors.AsNoTracking()
+            .Where(f => f.Id == project.LocationFactorId)
+            .Select(f => f.Factor)
+            .SingleAsync(ct);
+
+        // Firm-wide rules for this library + this project's own rules (spec 03 mapping_rules).
+        var rules = await db.MappingRules.AsNoTracking()
+            .Where(r => r.OrganizationId == project.OrganizationId
+                        && r.CostLibraryId == project.CostLibraryId
+                        && (r.ProjectId == null || r.ProjectId == project.Id))
+            .ToListAsync(ct);
+
+        var markups = await db.Markups.AsNoTracking()
+            .Where(m => m.ProjectId == project.Id)
+            .ToListAsync(ct);
+
+        return new PricingContext(
+            library.Items.Select(ToItem).ToList(),
+            rules.Select(ToRule).ToList(),
+            factor,
+            markups.Select(m => new Markup(m.Name, m.Percent, m.SortOrder)).ToList(),
+            project.Budget,
+            project.GfaOverrideSf,
+            library.IsSample);
+    }
+
+    public static CostItem ToItem(CostItemEntity i) =>
+        new(i.Code, i.Uniformat, i.Description, Enum.Parse<CostUnit>(i.Unit), i.Rate, i.WasteFactor);
+
+    public static MappingRule ToRule(MappingRuleEntity r) => new(
+        r.Id, r.Category, r.CostItemCode, Enum.Parse<QuantitySource>(r.QuantitySource), r.Priority,
+        r.TypeNameEquals, r.TypeNameContains, r.FamilyNameContains, r.ParamKey, r.ParamValue);
+}

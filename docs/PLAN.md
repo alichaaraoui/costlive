@@ -45,14 +45,14 @@ Done when: all tests pass and every number in spec 02 §8 is reproduced exactly.
 
 Specs: [03-database](specs/03-database.md), [04-api](specs/04-api.md), skill `ef-migration`
 
-- [ ] EF Core entities, `CostLiveDbContext`, snake_case naming
-- [ ] Migration `Initial`; auto-apply in Development
-- [ ] Seed: Demo Firm, Demo Building, sample library + rules, default markups, location factors
-- [ ] `ProjectStateStore` (singleton, per-project lock, priced-element cache)
-- [ ] `LiveHub` at `/hubs/live`: `Hello`, `PushSnapshot`, `PushDelta`, `WatchProject`, `RequestSelect`
-- [ ] Live pipeline per spec 04 §4, including sequence checks and broadcast coalescing
-- [ ] REST endpoints per spec 04 §2, ProblemDetails errors, CORS for 5174
-- [ ] `CostLive.Api.Tests`: Testcontainers Postgres; snapshot → estimate; delta → change event; sequence gap → `ResyncRequested`; mapping rule POST → re-price
+- [x] EF Core entities, `CostLiveDbContext`, snake_case naming
+- [x] Migration `Initial`; auto-apply in Development
+- [x] Seed: Demo Firm, Demo Building, sample library + rules, default markups, location factors
+- [x] `ProjectStateStore` (singleton, per-project lock, priced-element cache)
+- [x] `LiveHub` at `/hubs/live`: `Hello`, `PushSnapshot`, `PushDelta`, `WatchProject`, `RequestSelect`
+- [x] Live pipeline per spec 04 §4, including sequence checks and broadcast coalescing
+- [x] REST endpoints per spec 04 §2, ProblemDetails errors, CORS for 5174
+- [x] `CostLive.Api.Tests`: Testcontainers Postgres; snapshot → estimate; delta → change event; sequence gap → `ResyncRequested`; mapping rule POST → re-price
 
 Done when: tests pass; `dotnet run` serves `/api/health` and the seeded project's empty estimate.
 

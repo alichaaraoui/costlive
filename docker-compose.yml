@@ -12,5 +12,16 @@ services:
       interval: 3s
       retries: 20
 
+  api:
+    build: { context: ., dockerfile: src/CostLive.Api/Dockerfile }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Db: Host=db;Port=5432;Database=costlive;Username=costlive;Password=${POSTGRES_PASSWORD:-costlive_dev}
+      Cors__Origins__0: http://localhost:5174
+      Cors__Origins__1: http://localhost:8080
+    ports: ["5080:8080"]
+    depends_on: { db: { condition: service_healthy } }
+
 volumes:
   costlive-db:

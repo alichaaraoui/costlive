@@ -1,0 +1,104 @@
+using CostLive.Engine;
+using Microsoft.EntityFrameworkCore;
+
+namespace CostLive.Api.Data;
+
+/// <summary>Idempotent Development/test seed (spec 03 §3). Fills an empty database only.</summary>
+public static class DbSeeder
+{
+    public static readonly Guid DemoOrgId = Guid.Parse("00000000-0000-0000-0000-00000000d001");
+    public static readonly Guid DemoUserId = Guid.Parse("00000000-0000-0000-0000-00000000a001");
+    public static readonly Guid DemoProjectId = Guid.Parse("00000000-0000-0000-0000-00000000b001");
+    public static readonly Guid SampleLibraryId = Guid.Parse("00000000-0000-0000-0000-00000000c001");
+
+    private static readonly (Guid Id, string Code, string Name, decimal Factor)[] LocationFactors =
+    [
+        (Guid.Parse("00000000-0000-0000-0000-00000000e001"), "US-NAT", "National average", 1.0000m),
+        (Guid.Parse("00000000-0000-0000-0000-00000000e002"), "US-NC-CLT", "Charlotte, NC", 0.9200m),
+        (Guid.Parse("00000000-0000-0000-0000-00000000e003"), "US-NY-NYC", "New York, NY", 1.3200m),
+        (Guid.Parse("00000000-0000-0000-0000-00000000e004"), "US-CA-SF", "San Francisco, CA", 1.2800m),
+        (Guid.Parse("00000000-0000-0000-0000-00000000e005"), "US-TX-AUS", "Austin, TX", 0.9400m),
+    ];
+
+    public static async Task SeedAsync(CostLiveDbContext db, TimeProvider clock, CancellationToken ct = default)
+    {
+        if (await db.Organizations.AnyAsync(ct)) return;
+
+        var now = clock.GetUtcNow();
+
+        db.Organizations.Add(new Organization { Id = DemoOrgId, Name = "Demo Firm", Slug = "demo", CreatedAt = now });
+        db.Users.Add(new User
+        {
+            Id = DemoUserId, OrganizationId = DemoOrgId, Email = "demo@costlive.local",
+            DisplayName = "Demo User", Role = "owner", CreatedAt = now,
+        });
+
+        foreach (var (id, code, name, factor) in LocationFactors)
+            db.LocationFactors.Add(new LocationFactor { Id = id, RegionCode = code, Name = name, Factor = factor, IsSample = true });
+
+        db.CostLibraries.Add(new CostLibrary
+        {
+            Id = SampleLibraryId,
+            OrganizationId = null,
+            Name = SampleLibrary.Name,
+            Source = "sample",
+            IsSample = true,
+            CreatedAt = now,
+            Items = SampleLibrary.Items.Select(i => new CostItemEntity
+            {
+                Id = Guid.CreateVersion7(),
+                CostLibraryId = SampleLibraryId,
+                Code = i.Code,
+                Uniformat = i.Uniformat,
+                Description = i.Description,
+                Unit = i.Unit.ToString(),
+                Rate = i.Rate,
+                WasteFactor = i.WasteFactor,
+                Notes = "SAMPLE",
+            }).ToList(),
+        });
+
+        foreach (var r in SampleLibrary.Rules)
+        {
+            db.MappingRules.Add(new MappingRuleEntity
+            {
+                Id = r.Id,
+                OrganizationId = DemoOrgId,
+                ProjectId = null,
+                CostLibraryId = SampleLibraryId,
+                Category = r.Category,
+                TypeNameEquals = r.TypeNameEquals,
+                TypeNameContains = r.TypeNameContains,
+                FamilyNameContains = r.FamilyNameContains,
+                ParamKey = r.ParamKey,
+                ParamValue = r.ParamValue,
+                QuantitySource = r.Quantity.ToString(),
+                CostItemCode = r.CostItemCode,
+                Priority = r.Priority,
+                CreatedAt = now,
+            });
+        }
+
+        db.Projects.Add(new Project
+        {
+            Id = DemoProjectId,
+            OrganizationId = DemoOrgId,
+            Name = "Demo Building",
+            BuildingType = "mixed-use",
+            CostLibraryId = SampleLibraryId,
+            LocationFactorId = LocationFactors[1].Id,
+            Budget = 9_800_000.00m,
+            CreatedAt = now,
+            UpdatedAt = now,
+        });
+
+        foreach (var m in SampleLibrary.Markups)
+            db.Markups.Add(new MarkupEntity { Id = Guid.CreateVersion7(), ProjectId = DemoProjectId, Name = m.Name, Percent = m.Percent, SortOrder = m.SortOrder });
+
+        await db.SaveChangesAsync(ct);
+
+        // Rules were inserted with explicit ids; move the identity past them.
+        await db.Database.ExecuteSqlRawAsync(
+            "SELECT setval(pg_get_serial_sequence('mapping_rules', 'id'), (SELECT MAX(id) FROM mapping_rules))", ct);
+    }
+}

@@ -1,0 +1,41 @@
+using CostLive.Api.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace CostLive.Api.Features;
+
+public static class LibraryEndpoints
+{
+    public static void MapLibraryEndpoints(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/cost-libraries", async (CostLiveDbContext db, CancellationToken ct) =>
+            await db.CostLibraries.AsNoTracking()
+                .Where(l => l.OrganizationId == null || l.OrganizationId == DbSeeder.DemoOrgId)
+                .OrderBy(l => l.Name)
+                .Select(l => new CostLibraryDto(l.Id, l.Name, l.Source, l.IsSample))
+                .ToListAsync(ct));
+
+        app.MapGet("/api/cost-libraries/{id:guid}/items", async (Guid id, string? search, string? unit, CostLiveDbContext db, CancellationToken ct) =>
+        {
+            if (!await ProjectEndpoints.LibraryVisibleAsync(db, id, ct)) return Results.NotFound();
+
+            var query = db.CostItems.AsNoTracking().Where(i => i.CostLibraryId == id);
+            if (!string.IsNullOrWhiteSpace(unit)) query = query.Where(i => i.Unit == unit);
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var pattern = $"%{search.Trim()}%";
+                query = query.Where(i => EF.Functions.ILike(i.Code, pattern) || EF.Functions.ILike(i.Description, pattern));
+            }
+
+            var items = await query.OrderBy(i => i.Code)
+                .Select(i => new CostItemDto(i.Code, i.Uniformat, i.Description, i.Unit, i.Rate, i.WasteFactor))
+                .ToListAsync(ct);
+            return Results.Ok(items);
+        });
+
+        app.MapGet("/api/location-factors", async (CostLiveDbContext db, CancellationToken ct) =>
+            await db.LocationFactors.AsNoTracking()
+                .OrderBy(f => f.RegionCode)
+                .Select(f => new LocationFactorDto(f.Id, f.RegionCode, f.Name, f.Factor, f.IsSample))
+                .ToListAsync(ct));
+    }
+}

@@ -1,0 +1,169 @@
+using CostLive.Api.Data;
+using CostLive.Api.Live;
+using CostLive.Api.Pricing;
+using Microsoft.EntityFrameworkCore;
+
+namespace CostLive.Api.Features;
+
+public static class ProjectEndpoints
+{
+    public static void MapProjectEndpoints(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/projects");
+
+        g.MapGet("", async (CostLiveDbContext db, ProjectStateStore store, ConnectionRegistry registry, CancellationToken ct) =>
+        {
+            var projects = await db.Projects.AsNoTracking()
+                .Where(p => p.OrganizationId == DbSeeder.DemoOrgId)
+                .OrderBy(p => p.Name)
+                .ToListAsync(ct);
+            var result = new List<ProjectSummary>();
+            foreach (var p in projects)
+            {
+                var estimate = (await store.GetAsync(p.Id, ct))?.Estimate;
+                result.Add(new ProjectSummary(p.Id, p.Name, p.BuildingType, estimate?.TotalCost ?? 0m, estimate?.CostPerSf,
+                    p.UpdatedAt, registry.StatusFor(p.Id)));
+            }
+            return Results.Ok(result);
+        });
+
+        g.MapGet("/{id:guid}", async (Guid id, CostLiveDbContext db, ConnectionRegistry registry, CancellationToken ct) =>
+        {
+            var detail = await LoadDetailAsync(db, registry, id, ct);
+            return detail is null ? Results.NotFound() : Results.Ok(detail);
+        });
+
+        g.MapPost("", async (CreateProject req, CostLiveDbContext db, ConnectionRegistry registry, TimeProvider clock, CancellationToken ct) =>
+        {
+            var errors = new Dictionary<string, string[]>();
+            if (string.IsNullOrWhiteSpace(req.Name)) errors["name"] = ["Name is required"];
+            if (req.Budget is < 0) errors["budget"] = ["Budget cannot be negative"];
+            if (!await db.LocationFactors.AnyAsync(f => f.Id == req.LocationFactorId, ct)) errors["locationFactorId"] = ["Unknown location factor"];
+            if (!await LibraryVisibleAsync(db, req.CostLibraryId, ct)) errors["costLibraryId"] = ["Unknown cost library"];
+            if (errors.Count > 0) return Results.ValidationProblem(errors);
+
+            var now = clock.GetUtcNow();
+            var project = new Project
+            {
+                Id = Guid.CreateVersion7(),
+                OrganizationId = DbSeeder.DemoOrgId,
+                Name = req.Name.Trim(),
+                BuildingType = req.BuildingType,
+                CostLibraryId = req.CostLibraryId,
+                LocationFactorId = req.LocationFactorId,
+                Budget = req.Budget,
+                CreatedAt = now,
+                UpdatedAt = now,
+            };
+            db.Projects.Add(project);
+            foreach (var m in Engine.SampleLibrary.Markups)
+                db.Markups.Add(new MarkupEntity { Id = Guid.CreateVersion7(), ProjectId = project.Id, Name = m.Name, Percent = m.Percent, SortOrder = m.SortOrder });
+            Audit.Record(db, project.OrganizationId, now, "project", project.Id.ToString(), "create", null, req);
+            await db.SaveChangesAsync(ct);
+
+            var detail = await LoadDetailAsync(db, registry, project.Id, ct);
+            return Results.Created($"/api/projects/{project.Id}", detail);
+        });
+
+        g.MapPatch("/{id:guid}", async (Guid id, UpdateProject req, CostLiveDbContext db, ConnectionRegistry registry,
+            LivePipeline pipeline, TimeProvider clock, CancellationToken ct) =>
+        {
+            var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == id, ct);
+            if (project is null) return Results.NotFound();
+
+            var errors = new Dictionary<string, string[]>();
+            if (req.Name is not null && string.IsNullOrWhiteSpace(req.Name)) errors["name"] = ["Name cannot be empty"];
+            if (req.Budget is < 0) errors["budget"] = ["Budget cannot be negative"];
+            if (req.GfaOverrideSf is <= 0) errors["gfaOverrideSf"] = ["GFA override must be greater than 0"];
+            if (req.LocationFactorId is { } lf && !await db.LocationFactors.AnyAsync(f => f.Id == lf, ct)) errors["locationFactorId"] = ["Unknown location factor"];
+            if (req.CostLibraryId is { } lib && !await LibraryVisibleAsync(db, lib, ct)) errors["costLibraryId"] = ["Unknown cost library"];
+            if (errors.Count > 0) return Results.ValidationProblem(errors);
+
+            var before = new { project.Name, project.Budget, project.GfaOverrideSf, project.LocationFactorId, project.CostLibraryId };
+            if (req.Name is not null) project.Name = req.Name.Trim();
+            if (req.ClearBudget == true) project.Budget = null;
+            else if (req.Budget is not null) project.Budget = req.Budget;
+            if (req.ClearGfaOverride == true) project.GfaOverrideSf = null;
+            else if (req.GfaOverrideSf is not null) project.GfaOverrideSf = req.GfaOverrideSf;
+            if (req.LocationFactorId is not null) project.LocationFactorId = req.LocationFactorId.Value;
+            if (req.CostLibraryId is not null) project.CostLibraryId = req.CostLibraryId.Value;
+            project.UpdatedAt = clock.GetUtcNow();
+
+            var after = new { project.Name, project.Budget, project.GfaOverrideSf, project.LocationFactorId, project.CostLibraryId };
+            Audit.Record(db, project.OrganizationId, project.UpdatedAt, "project", id.ToString(), "update", before, after);
+            await db.SaveChangesAsync(ct);
+
+            await pipeline.ApplyPricingChangeAsync(id, "Project settings updated", ct);
+            return Results.Ok(await LoadDetailAsync(db, registry, id, ct));
+        });
+
+        g.MapGet("/{id:guid}/estimate", async (Guid id, LivePipeline pipeline, CancellationToken ct) =>
+        {
+            var estimate = await pipeline.CurrentEstimateAsync(id, ct);
+            return estimate is null ? Results.NotFound() : Results.Ok(estimate);
+        });
+
+        g.MapGet("/{id:guid}/timeline", async (Guid id, int? limit, CostLiveDbContext db, CancellationToken ct) =>
+        {
+            if (!await db.Projects.AnyAsync(p => p.Id == id, ct)) return Results.NotFound();
+            var take = Math.Clamp(limit ?? 200, 1, 1000);
+            var points = await db.ChangeEvents.AsNoTracking()
+                .Where(c => c.ProjectId == id)
+                .OrderByDescending(c => c.Id)
+                .Take(take)
+                .Select(c => new TimelinePoint(c.At, c.Revision, c.TotalAfter, c.DeltaCost, c.Description, c.Kind))
+                .ToListAsync(ct);
+            points.Reverse(); // newest last
+            return Results.Ok(points);
+        });
+
+        g.MapGet("/{id:guid}/markups", async (Guid id, CostLiveDbContext db, CancellationToken ct) =>
+        {
+            if (!await db.Projects.AnyAsync(p => p.Id == id, ct)) return Results.NotFound();
+            var markups = await db.Markups.AsNoTracking().Where(m => m.ProjectId == id).OrderBy(m => m.SortOrder)
+                .Select(m => new MarkupDto(m.Name, m.Percent, m.SortOrder)).ToListAsync(ct);
+            return Results.Ok(markups);
+        });
+
+        g.MapPut("/{id:guid}/markups", async (Guid id, List<MarkupDto> req, CostLiveDbContext db, LivePipeline pipeline,
+            TimeProvider clock, CancellationToken ct) =>
+        {
+            var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, ct);
+            if (project is null) return Results.NotFound();
+
+            var errors = new Dictionary<string, string[]>();
+            if (req.Any(m => string.IsNullOrWhiteSpace(m.Name))) errors["name"] = ["Every markup needs a name"];
+            if (req.Any(m => m.Percent is < 0 or > 1)) errors["percent"] = ["Percent must be between 0 and 1"];
+            if (errors.Count > 0) return Results.ValidationProblem(errors);
+
+            var existing = await db.Markups.Where(m => m.ProjectId == id).ToListAsync(ct);
+            var before = existing.OrderBy(m => m.SortOrder).Select(m => new MarkupDto(m.Name, m.Percent, m.SortOrder)).ToList();
+            db.Markups.RemoveRange(existing);
+            foreach (var m in req)
+                db.Markups.Add(new MarkupEntity { Id = Guid.CreateVersion7(), ProjectId = id, Name = m.Name.Trim(), Percent = m.Percent, SortOrder = m.SortOrder });
+            Audit.Record(db, project.OrganizationId, clock.GetUtcNow(), "markup", id.ToString(), "update", before, req);
+            await db.SaveChangesAsync(ct);
+
+            await pipeline.ApplyPricingChangeAsync(id, "Markups updated", ct);
+            return Results.Ok(req.OrderBy(m => m.SortOrder).ToList());
+        });
+    }
+
+    internal static Task<bool> LibraryVisibleAsync(CostLiveDbContext db, Guid libraryId, CancellationToken ct) =>
+        db.CostLibraries.AnyAsync(l => l.Id == libraryId && (l.OrganizationId == null || l.OrganizationId == DbSeeder.DemoOrgId), ct);
+
+    private static async Task<ProjectDetail?> LoadDetailAsync(CostLiveDbContext db, ConnectionRegistry registry, Guid id, CancellationToken ct)
+    {
+        var p = await db.Projects.AsNoTracking()
+            .Include(x => x.LocationFactor)
+            .Include(x => x.CostLibrary)
+            .SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (p is null) return null;
+        var lf = p.LocationFactor!;
+        var lib = p.CostLibrary!;
+        return new ProjectDetail(p.Id, p.Name, p.BuildingType, p.Budget, p.GfaOverrideSf,
+            new LocationFactorDto(lf.Id, lf.RegionCode, lf.Name, lf.Factor, lf.IsSample),
+            new CostLibraryDto(lib.Id, lib.Name, lib.Source, lib.IsSample),
+            registry.StatusFor(p.Id));
+    }
+}

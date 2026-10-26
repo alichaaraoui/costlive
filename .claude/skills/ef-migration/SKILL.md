@@ -39,3 +39,17 @@ docker compose down -v && docker compose up -d db
 ```
 
 This deletes all local data (the volume). Only for your own machine.
+
+## 4. When local `dotnet ef` crashes (BadImageFormatException)
+
+Generate the migration inside the SDK container on a scratch copy and copy the files back:
+
+```bash
+docker run --rm -v "$PWD":/src:ro -v "$PWD/src/CostLive.Api/Data":/out mcr.microsoft.com/dotnet/sdk:10.0 sh -c '
+  mkdir /work && cd /src && tar --exclude=./web --exclude="*/bin" --exclude="*/obj" --exclude=./.git -cf - . | tar -xf - -C /work
+  cd /work && dotnet tool restore && dotnet restore src/CostLive.Api
+  dotnet ef migrations add <Name> --project src/CostLive.Api --output-dir Data/Migrations
+  cp src/CostLive.Api/Data/Migrations/* /out/Migrations/'
+```
+
+Then review and apply as in §1 (the API applies migrations on startup in Development).

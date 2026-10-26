@@ -1,0 +1,137 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace CostLive.Api.Data;
+
+public sealed class CostLiveDbContext(DbContextOptions<CostLiveDbContext> options) : DbContext(options)
+{
+    public DbSet<Organization> Organizations => Set<Organization>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<LocationFactor> LocationFactors => Set<LocationFactor>();
+    public DbSet<CostLibrary> CostLibraries => Set<CostLibrary>();
+    public DbSet<CostItemEntity> CostItems => Set<CostItemEntity>();
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<MarkupEntity> Markups => Set<MarkupEntity>();
+    public DbSet<MappingRuleEntity> MappingRules => Set<MappingRuleEntity>();
+    public DbSet<ModelEntity> Models => Set<ModelEntity>();
+    public DbSet<ElementEntity> Elements => Set<ElementEntity>();
+    public DbSet<ChangeEvent> ChangeEvents => Set<ChangeEvent>();
+    public DbSet<EstimateSnapshot> EstimateSnapshots => Set<EstimateSnapshot>();
+    public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        // Spec 03 §1: money numeric(14,2), rates numeric(12,4), percents/factors numeric(6,4).
+        b.Entity<Organization>(e =>
+        {
+            e.ToTable("organizations");
+            e.HasIndex(x => x.Slug).IsUnique();
+        });
+
+        b.Entity<User>(e =>
+        {
+            e.ToTable("users");
+            e.HasIndex(x => x.Email).IsUnique();
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+        });
+
+        b.Entity<LocationFactor>(e =>
+        {
+            e.ToTable("location_factors");
+            e.HasIndex(x => x.RegionCode).IsUnique();
+            e.Property(x => x.Factor).HasPrecision(6, 4);
+        });
+
+        b.Entity<CostLibrary>(e =>
+        {
+            e.ToTable("cost_libraries");
+            e.Property(x => x.Currency).HasColumnType("char(3)").HasDefaultValue("USD");
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+            e.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.CostLibraryId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<CostItemEntity>(e =>
+        {
+            e.ToTable("cost_items");
+            e.HasIndex(x => new { x.CostLibraryId, x.Code }).IsUnique();
+            e.Property(x => x.Rate).HasPrecision(12, 4);
+            e.Property(x => x.WasteFactor).HasPrecision(6, 4).HasDefaultValue(0m);
+        });
+
+        b.Entity<Project>(e =>
+        {
+            e.ToTable("projects");
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+            e.HasOne(x => x.CostLibrary).WithMany().HasForeignKey(x => x.CostLibraryId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.LocationFactor).WithMany().HasForeignKey(x => x.LocationFactorId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Budget).HasPrecision(14, 2);
+            e.Property(x => x.CurrentRevision).HasDefaultValue(0L);
+        });
+
+        b.Entity<MarkupEntity>(e =>
+        {
+            e.ToTable("markups");
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Percent).HasPrecision(6, 4);
+        });
+
+        b.Entity<MappingRuleEntity>(e =>
+        {
+            e.ToTable("mapping_rules", t => t.HasCheckConstraint("ck_mapping_rules_param_pair", "(param_key IS NULL) = (param_value IS NULL)"));
+            e.Property(x => x.Id).UseIdentityByDefaultColumn();
+            e.HasIndex(x => new { x.OrganizationId, x.CostLibraryId });
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<CostLibrary>().WithMany().HasForeignKey(x => x.CostLibraryId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy);
+        });
+
+        b.Entity<ModelEntity>(e =>
+        {
+            e.ToTable("models");
+            e.HasIndex(x => new { x.ProjectId, x.ModelKey }).IsUnique();
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.LastSequence).HasDefaultValue(0L);
+        });
+
+        b.Entity<ElementEntity>(e =>
+        {
+            e.ToTable("elements");
+            e.HasKey(x => new { x.ModelId, x.Key });
+            e.HasIndex(x => x.ProjectId);
+            e.HasIndex(x => new { x.ProjectId, x.Category, x.TypeName });
+            e.HasOne<ModelEntity>().WithMany().HasForeignKey(x => x.ModelId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Params).HasColumnType("jsonb");
+        });
+
+        b.Entity<ChangeEvent>(e =>
+        {
+            e.ToTable("change_events");
+            e.Property(x => x.Id).UseIdentityByDefaultColumn();
+            e.HasIndex(x => new { x.ProjectId, x.At }).IsDescending(false, true);
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<ModelEntity>().WithMany().HasForeignKey(x => x.ModelId).OnDelete(DeleteBehavior.SetNull);
+            e.Property(x => x.DeltaCost).HasPrecision(14, 2);
+            e.Property(x => x.TotalAfter).HasPrecision(14, 2);
+        });
+
+        b.Entity<EstimateSnapshot>(e =>
+        {
+            e.ToTable("estimate_snapshots");
+            e.Property(x => x.Id).UseIdentityByDefaultColumn();
+            e.HasIndex(x => new { x.ProjectId, x.ComputedAt }).IsDescending(false, true);
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.DirectCost).HasPrecision(14, 2);
+            e.Property(x => x.TotalCost).HasPrecision(14, 2);
+            e.Property(x => x.CostPerSf).HasPrecision(14, 2);
+            e.Property(x => x.Payload).HasColumnType("jsonb");
+        });
+
+        b.Entity<AuditLogEntry>(e =>
+        {
+            e.ToTable("audit_log");
+            e.Property(x => x.Id).UseIdentityByDefaultColumn();
+            e.Property(x => x.Before).HasColumnType("jsonb");
+            e.Property(x => x.After).HasColumnType("jsonb");
+        });
+    }
+}
