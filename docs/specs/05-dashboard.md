@@ -48,6 +48,8 @@ web/src/
 - One `HubConnection` per tab, `withAutomaticReconnect([0, 2000, 5000, 10000, 30000])`.
 - On connect and every reconnect: `WatchProject(projectId)` → set the returned `EstimateDto`.
 - `EstimateUpdated`: replace the estimate if `revision` is newer; ignore older ones. Push `lastChange` to the change feed (keep 50) and append to the timeline cache.
+- The `WatchProject` result is also subject to the revision check (an `EstimateUpdated` can arrive before the invoke returns), so a strictly older revision never replaces the current one.
+- The change feed shown on screen merges the live feed with `/timeline` (deduped by revision, newest first, 50 max), so a reload still shows history. `ChangeSummary` has no `kind`; the pricing tag icon comes from the matching `TimelinePoint.kind`.
 - `ConnectorStatus`: update the status pill.
 - Returns `{ estimate, connector, hubState: 'connecting'|'live'|'reconnecting'|'offline', feed }`.
 - `selectInRevit(ids)` calls `RequestSelect`; disabled when the connector is offline.
@@ -60,7 +62,7 @@ web/src/
 1. **Total cost**: large number; on change, briefly show `+$46,344` / `−$12,400` next to it (green for down, red for up, 2 s).
 2. **$/SF** with GFA under it.
 3. **Budget**: bar of total vs budget; `Over by $312k` / `Under by $240k`; muted "Set a budget" link when null.
-4. **Coverage**: `99.5% priced`; "3 types unpriced" links to the unpriced panel.
+4. **Coverage**: `99.5% priced` (never rounded up to 100% while anything is unpriced); "1 type unpriced (3 elements)" links to the unpriced panel. The count is `unpriced.length` (types), elements in parentheses.
 
 **Division breakdown:** horizontal bars per division sorted by code, labeled with name, total and share of direct cost. Clicking a bar expands its lines in `LineTable` (description, quantity + unit, unit rate, total, element count, "Select" button). Markups listed below divisions, then the total.
 
@@ -87,7 +89,7 @@ web/src/
 
 ## 7. Embedded mode (`?embed=revit`)
 
-Single column, min width 320 px: status pill, total + delta, $/SF, budget bar, top drivers, unpriced count, link "Open full dashboard" (opens the browser). No settings drawer, no timeline.
+Single column, min width 320 px: status pill, total + delta, $/SF, budget bar, top drivers, unpriced count, link "Open full dashboard" (opens the browser). No settings drawer, no timeline. The link is a `target="_blank"` anchor to `/projects/{id}`; the connector's WebView2 host must handle `NewWindowRequested` by opening the URL in the system browser. The timeline chart (recharts) is lazy-loaded so the embedded pane never downloads it.
 
 ## 8. Formatting and style
 
