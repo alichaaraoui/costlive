@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RevitVersion>2025</RevitVersion>
+    <RootNamespace>CostLive.Connector.Revit</RootNamespace>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Revit supplies the real API DLLs at runtime. -->
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPI" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" ExcludeAssets="runtime" PrivateAssets="all" />
+    <!-- Revit 2025/2026 run on .NET 8: match its runtime, not the API server's SignalR version. -->
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" VersionOverride="8.0.33" />
+    <PackageReference Include="Microsoft.Web.WebView2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CostLive.Contracts\CostLive.Contracts.csproj" />
+    <ProjectReference Include="..\CostLive.Connector.Core\CostLive.Connector.Core.csproj" />
+  </ItemGroup>
+
+</Project>
