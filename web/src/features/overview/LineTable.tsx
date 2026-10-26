@@ -80,7 +80,7 @@ export function LineTable({ lines, onSelect, canSelect, caption }: { lines: Line
   const table = useTable({ features, columns, data: lines })
 
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[560px] border-collapse text-[13px]">
         <caption className="sr-only">{caption}</caption>
         <thead>

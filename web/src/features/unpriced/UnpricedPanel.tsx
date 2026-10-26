@@ -51,7 +51,7 @@ export function UnpricedPanel({
       {rows.length === 0 ? (
         <p className="px-3 py-4 text-[13px] text-muted">Every included element is priced.</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[480px] text-[13px]">
             <caption className="sr-only">Unpriced types</caption>
             <thead>

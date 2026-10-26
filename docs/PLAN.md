@@ -73,12 +73,14 @@ Done when: running the driver against the API prints a rising/falling total per 
 
 Specs: [05-dashboard](specs/05-dashboard.md), skill `dataviz`, skill `run-stack`
 
-- [ ] Vite + React + TS app, Tailwind, `@microsoft/signalr`, TanStack Query
-- [ ] `web/src/types/contracts.ts` mirroring spec 01
-- [ ] Live connection hook with reconnect and stale state
-- [ ] Hero row, division breakdown, change feed, top drivers, unpriced panel with assign, timeline, settings drawer
-- [ ] `?embed=revit` compact layout
-- [ ] All states from spec 05 §6
+- [x] Vite + React + TS app, Tailwind, `@microsoft/signalr`, TanStack Query
+- [x] `web/src/types/contracts.ts` mirroring spec 01
+- [x] Live connection hook with reconnect and stale state
+- [x] Hero row, division breakdown, change feed, top drivers, unpriced panel with assign, timeline, settings drawer
+- [x] `?embed=revit` compact layout
+- [x] All states from spec 05 §6
+
+Verified in the preview browser: live updates per step, click-to-select reached the fake driver, SIP Panel assignment re-priced (+$11,234), embedded layout at 360 px, no console errors.
 
 Done when (verified in the preview browser with the fake driver running): total updates within 1 s of each step; clicking a driver makes the fake print `SelectElements`; assigning an unpriced type removes it from the list and changes the total; no console errors.
 

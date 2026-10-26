@@ -89,11 +89,11 @@ export function BudgetMeter({ estimate, onSetBudget }: { estimate: EstimateDto; 
   const v = Math.abs(variance ?? totalCost - budget)
   return (
     <div className="mt-1.5">
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="text-[26px] leading-[1.3] font-semibold tracking-[-0.015em] text-text" title={formatMoney(budget)}>
           {formatMoneyCompact(budget)}
         </span>
-        <span className={`text-xs font-semibold ${over ? 'text-up' : 'text-down'}`} title={formatMoney(v)}>
+        <span className={`text-xs font-semibold whitespace-nowrap ${over ? 'text-up' : 'text-down'}`} title={formatMoney(v)}>
           {over ? `Over by ${formatMoneyCompact(v)}` : `Under by ${formatMoneyCompact(v)}`}
         </span>
       </div>
