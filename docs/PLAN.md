@@ -122,6 +122,72 @@ Done when: someone else can clone, run and see the live loop from the README alo
 
 ---
 
+# Version 2: from prototype to pilot product (started 2026-11-03)
+
+Order: M8 → M9 → M10 → M11 (backend, sequential: each adds a migration). M13 (dashboard) runs in parallel from M9's contracts on. M12 and the Revit-side parts of M9 compile on macOS but need Windows/Azure to verify.
+
+## M8: Safety net
+
+- [x] Private GitHub repo `alichaaraoui/costlive`
+- [x] GitHub Actions CI: dotnet build + test (API tests via Testcontainers on the runner), web build + test
+- [ ] Ali: reinstall the arm64 .NET 10 SDK, then drop the Docker workaround from CLAUDE.md
+
+## M9: Estimate depth
+
+Specs: 01 §7, 02 §10–15, 03, 06 §12, 07
+
+- [x] Contracts: layers, new categories, rooms/areas params, option sets, range, carbon, budget status, suggestions, heatmap, budget alert (additive, schema v1)
+- [ ] Assembly pricing: price compound walls/floors/roofs/ceilings layer by layer from material rules; fall back to type rules
+- [ ] Room finish pricing (floor, wall = perimeter × height, ceiling, base) and Areas-based GFA
+- [ ] New categories in engine, connector extractor and fake driver
+- [ ] Cost range by design stage; budget status + `BudgetAlert`
+- [ ] Embodied carbon factors (SAMPLE) per cost item
+- [ ] Design option set comparison
+- [ ] Auto-mapping suggestions for unpriced types
+- [ ] Heatmap: hub methods + connector applies view overrides (compile only)
+- [ ] Incremental aggregation so large models stay < 50 ms per delta
+
+## M10: Rates and reporting
+
+Specs: 03, 04 §7–9
+
+- [ ] Versioned cost libraries (immutable versions; project pins one; cost index date + escalation)
+- [ ] Excel rate import: upload → preview with validation → commit as a new library version (UC7)
+- [ ] Estimate milestones: freeze a revision as SD/DD/CD, compare two milestones by division
+- [ ] PDF and Excel export that matches the dashboard to the cent (UC9)
+- [ ] Benchmarks: SAMPLE $/SF ranges by building type
+
+## M11: Accounts, tenancy and sharing
+
+Specs: 03, 04 §6, §10
+
+- [ ] OIDC JWT auth (WorkOS-compatible) + local dev sign-in
+- [ ] Roles: owner, architect, viewer, gc; org membership and invites
+- [ ] Postgres row-level security keyed on the request's organization
+- [ ] Connector device tokens (create in dashboard, paste in connector)
+- [ ] Hub authorization on every method
+- [ ] GC share link: scoped access, comments and proposed rate changes the architect accepts (UC8)
+
+## M12: Platform
+
+Specs: 08
+
+- [ ] Optional Redis SignalR backplane, OpenTelemetry, readiness checks
+- [ ] Azure deployment (Bicep: Container Apps + Postgres Flexible Server), backups
+- [ ] Connector installer and update check
+- [ ] Ali: Azure subscription and WorkOS account before first deploy
+
+## M13: Dashboard v2
+
+Specs: 05 (rewritten), skill `dataviz`
+
+- [ ] New design system, light and dark
+- [ ] App shell: projects, overview, breakdown, options, changes, rates, reports, settings
+- [ ] Every M9–M11 feature in the UI
+- [ ] Embedded Revit layout redesigned for 360 px
+
+---
+
 ## Backlog (after the prototype, ordered by expected value)
 
 1. Auth (WorkOS or Auth0) + Postgres row-level security + connector device tokens

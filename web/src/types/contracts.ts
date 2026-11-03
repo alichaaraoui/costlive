@@ -33,7 +33,22 @@ export interface ElementDto {
   optionKind: DesignOptionKind
   q: Quantities
   params?: Record<string, string> | null
+  /** §7.1 Compound type layers for this instance. */
+  layers?: LayerDto[] | null
+  /** §7.3 Design option set name when the element is in a design option. */
+  designOptionSet?: string | null
 }
+
+export interface LayerDto {
+  function: LayerFunction | (string & {})
+  material?: string | null
+  thicknessFt: number
+  areaSf: number
+  volumeCf: number
+}
+
+export type LayerFunction =
+  | 'Structure' | 'Substrate' | 'Insulation' | 'Finish1' | 'Finish2' | 'Membrane' | 'StructuralDeck'
 
 export const Categories = {
   Walls: 'OST_Walls',
@@ -47,6 +62,15 @@ export const Categories = {
   StructuralFoundation: 'OST_StructuralFoundation',
   Stairs: 'OST_Stairs',
   Railings: 'OST_StairsRailing',
+  CurtainWallPanels: 'OST_CurtainWallPanels',
+  CurtainWallMullions: 'OST_CurtainWallMullions',
+  Casework: 'OST_Casework',
+  PlumbingFixtures: 'OST_PlumbingFixtures',
+  SpecialtyEquipment: 'OST_SpecialityEquipment',
+  GenericModel: 'OST_GenericModel',
+  Toposolid: 'OST_Toposolid',
+  Rooms: 'OST_Rooms',
+  Areas: 'OST_Areas',
 } as const
 
 export type Category = (typeof Categories)[keyof typeof Categories]
@@ -121,13 +145,19 @@ export interface LineDto {
   elementCount: number
   elementIds: number[]
   isAllowance: boolean
+  carbonKgCo2e?: number | null
+  /** How the line was priced; missing means 'Type'. */
+  source?: LineSource | null
 }
+
+export type LineSource = 'Type' | 'Assembly' | 'Room' | 'Allowance'
 
 export interface DivisionDto {
   code: string
   name: string
   total: number
   lines: LineDto[]
+  carbonKgCo2e?: number | null
 }
 
 export interface UnpricedTypeDto {
@@ -136,6 +166,65 @@ export interface UnpricedTypeDto {
   typeName: string
   count: number
   elementIds: number[]
+  suggestions?: MappingSuggestionDto[] | null
+}
+
+export interface MappingSuggestionDto {
+  costItemCode: string
+  description: string
+  /** 0..1 */
+  confidence: number
+  reason: string
+}
+
+export type DesignStage = 'Concept' | 'SchematicDesign' | 'DesignDevelopment' | 'ConstructionDocuments'
+
+export interface CostRangeDto {
+  stage: DesignStage
+  low: number
+  high: number
+  /** Fraction, negative: −0.15 */
+  lowPercent: number
+  /** Fraction: 0.20 */
+  highPercent: number
+}
+
+export type BudgetStatus = 'None' | 'Under' | 'Near' | 'Over'
+
+export interface CarbonDto {
+  totalKgCo2e: number
+  kgCo2ePerSf?: number | null
+  isSampleData: boolean
+}
+
+export interface OptionSetDto {
+  name: string
+  options: OptionDto[]
+}
+
+export interface OptionDto {
+  name: string
+  isPrimary: boolean
+  total: number
+  deltaVsPrimary: number
+  elementCount: number
+  divisions: DivisionDeltaDto[]
+}
+
+export interface DivisionDeltaDto {
+  code: string
+  name: string
+  delta: number
+}
+
+export interface BudgetAlertDto {
+  projectId: Guid
+  revision: number
+  status: BudgetStatus
+  totalCost: number
+  budget: number
+  variance: number
+  at: IsoDateTime
 }
 
 export interface ChangeSummary {
@@ -165,6 +254,26 @@ export interface EstimateDto {
   unpriced: UnpricedTypeDto[]
   warnings: string[]
   lastChange?: ChangeSummary | null
+  range?: CostRangeDto | null
+  budgetStatus?: BudgetStatus | null
+  carbon?: CarbonDto | null
+  optionSets?: OptionSetDto[] | null
+  libraryName?: string | null
+  /** yyyy-mm-dd */
+  costIndexDate?: string | null
+}
+
+export interface HeatmapBucketDto {
+  color: string
+  from: number
+  to: number
+  elementIds: number[]
+}
+
+export interface HeatmapDto {
+  projectId: Guid
+  metric: string
+  buckets: HeatmapBucketDto[]
 }
 
 /** Hub path, method and event names (Messages.cs `HubNames`). */
@@ -176,8 +285,13 @@ export const HubNames = {
   WatchProject: 'WatchProject',
   UnwatchProject: 'UnwatchProject',
   RequestSelect: 'RequestSelect',
+  RequestHeatmap: 'RequestHeatmap',
+  ClearHeatmap: 'ClearHeatmap',
   EstimateUpdated: 'EstimateUpdated',
   ConnectorStatusChanged: 'ConnectorStatus',
   SelectElements: 'SelectElements',
   ResyncRequested: 'ResyncRequested',
+  BudgetAlert: 'BudgetAlert',
+  ApplyHeatmap: 'ApplyHeatmap',
+  HeatmapCleared: 'HeatmapCleared',
 } as const

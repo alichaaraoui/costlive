@@ -46,10 +46,15 @@ public static class HubNames
     public const string WatchProject = "WatchProject";
     public const string UnwatchProject = "UnwatchProject";
     public const string RequestSelect = "RequestSelect";
+    public const string RequestHeatmap = "RequestHeatmap";
+    public const string ClearHeatmap = "ClearHeatmap";
 
     // server → client
     public const string EstimateUpdated = "EstimateUpdated";
     public const string ConnectorStatusChanged = "ConnectorStatus";
     public const string SelectElements = "SelectElements";
     public const string ResyncRequested = "ResyncRequested";
+    public const string BudgetAlert = "BudgetAlert";
+    public const string ApplyHeatmap = "ApplyHeatmap";
+    public const string HeatmapCleared = "HeatmapCleared";
 }

@@ -164,3 +164,59 @@ public sealed record EstimateDto(
 ```
 
 An estimate for a project with no model yet: all totals `0`, empty lists, `Revision = 0`, `LastChange = null`.
+
+## 7. Additive extensions (2026-11-03, still schema v1)
+
+All new fields are optional with defaults, so v1 connectors and dashboards keep working (skill `change-contracts` §2). No `SchemaVersion` bump.
+
+### 7.1 Layers (`ElementDto.Layers`)
+
+Walls, floors, roofs and ceilings with a compound structure send one `LayerDto` per layer, outside to inside (walls) or top to bottom (floors, roofs):
+
+| Field | Meaning |
+|---|---|
+| `Function` | `LayerFunctions`: Structure, Substrate, Insulation, Finish1, Finish2, Membrane, StructuralDeck (Revit `MaterialFunctionAssignment` names) |
+| `Material` | Material name, or null when the layer has none |
+| `ThicknessFt` | Layer width in feet |
+| `AreaSf` | Element face area (same as `Q.AreaSf`); per layer so later variable-thickness layers can differ |
+| `VolumeCf` | `AreaSf × ThicknessFt` |
+
+Membrane layers have thickness 0 and volume 0. Elements without a compound structure (curtain walls, in-place families) send `Layers = null`.
+
+### 7.2 New categories
+
+| Category | Quantities | Params |
+|---|---|---|
+| `OST_CurtainWallPanels` | `AreaSf` | `Material` |
+| `OST_CurtainWallMullions` | `LengthLf` | none |
+| `OST_Casework`, `OST_PlumbingFixtures`, `OST_SpecialityEquipment`, `OST_GenericModel` | `Count = 1`, plus `AreaSf`/`VolumeCf` when the family reports them | `Material` when set |
+| `OST_Toposolid` | `AreaSf` (top face), `VolumeCf` | `Material` |
+| `OST_Rooms` | `AreaSf` = room area, `LengthLf` = perimeter, `VolumeCf` | `FloorFinish`, `WallFinish`, `CeilingFinish`, `BaseFinish` (Revit room finish parameters, trimmed; omitted when empty), `HeightFt` |
+| `OST_Areas` | `AreaSf` | `AreaScheme` (area scheme name, e.g. "Gross Building") |
+
+Rooms and areas are never "unpriced": rooms are priced only through finish rules and areas only feed GFA (spec 02 §10–11).
+
+### 7.3 Design option sets
+
+`ElementDto.DesignOptionSet` is the option set name when `DesignOption` is set. Secondary-option elements are still sent; the main estimate excludes them (spec 02 §2) and `EstimateDto.OptionSets` compares them (spec 02 §14).
+
+### 7.4 Estimate additions
+
+| Field | Meaning |
+|---|---|
+| `LineDto.CarbonKgCo2e`, `DivisionDto.CarbonKgCo2e` | Embodied carbon (A1–A3) when the cost item has a carbon factor |
+| `LineDto.Source` | `Type`, `Assembly`, `Room` or `Allowance` (`LineSources`) |
+| `UnpricedTypeDto.Suggestions` | Up to 3 auto-mapping proposals, best first |
+| `EstimateDto.Range` | Accuracy range for the project's design stage |
+| `EstimateDto.BudgetStatus` | `None` (no budget), `Under`, `Near` (within the project's near band, default 3%), `Over` |
+| `EstimateDto.Carbon` | Project embodied carbon total and per SF |
+| `EstimateDto.OptionSets` | Per design option set: each option's total and delta vs the primary option |
+| `EstimateDto.LibraryName`, `CostIndexDate` | Which rate library version priced this estimate |
+
+### 7.5 New hub methods and events
+
+| Name | Direction | Payload |
+|---|---|---|
+| `RequestHeatmap(projectId, metric)` | dashboard → server | metric `"cost"` or `"costPerSf"`; server answers by sending `ApplyHeatmap(HeatmapDto)` to the project's connectors |
+| `ClearHeatmap(projectId)` | dashboard → server | server sends `HeatmapCleared` to connectors |
+| `BudgetAlert(BudgetAlertDto)` | server → dashboards and connectors | sent once on the update whose `BudgetStatus` changes to `Near` or `Over` (and back to `Under`) |
