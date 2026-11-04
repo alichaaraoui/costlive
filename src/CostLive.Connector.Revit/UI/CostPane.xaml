@@ -2,7 +2,15 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              MinWidth="280" MinHeight="300">
-    <Grid>
+    <DockPanel LastChildFill="True">
+        <!-- Update notice (spec 06 §13): non-blocking, dismissible, above the dashboard. -->
+        <Border x:Name="UpdateBanner" DockPanel.Dock="Top" Visibility="Collapsed" Padding="10,6" Background="#FFF4E5" BorderBrush="#F0B35B" BorderThickness="0,0,0,1">
+            <DockPanel>
+                <Button x:Name="DismissUpdate" DockPanel.Dock="Right" Content="&#x2715;" Padding="6,0" Margin="8,0,0,0" Background="Transparent" BorderThickness="0" Click="OnDismissUpdate" ToolTip="Dismiss" />
+                <TextBlock x:Name="UpdateText" TextWrapping="Wrap" FontSize="12" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+        <Grid>
         <!-- WebView2 is created in code so a missing runtime can't break XAML loading. -->
         <ContentControl x:Name="Host" />
         <Border x:Name="Fallback" Visibility="Collapsed" Padding="16" Background="White">
@@ -18,5 +26,6 @@
                 <Run Text="After installing it, restart Revit. The dashboard is also available in your browser." />
             </TextBlock>
         </Border>
-    </Grid>
+        </Grid>
+    </DockPanel>
 </UserControl>

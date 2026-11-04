@@ -16,6 +16,9 @@ public sealed record ConnectorConfig
     public string DashboardUrl { get; init; } = DefaultDashboardUrl;
     public Guid ProjectId { get; init; } = DefaultProjectId;
 
+    /// <summary>Ask the server for a newer connector on startup (spec 06 §13).</summary>
+    public bool CheckForUpdates { get; init; } = true;
+
     public static string FilePath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CostLive", "connector.json");
 
