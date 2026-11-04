@@ -17,89 +17,220 @@ public sealed record EstimateCore(
     IReadOnlyList<DivisionDto> Divisions,
     IReadOnlyList<LineDto> TopDrivers,
     IReadOnlyList<UnpricedTypeDto> Unpriced,
-    IReadOnlyList<string> Warnings)
+    IReadOnlyList<string> Warnings,
+    CostRangeDto? Range = null,
+    BudgetStatus BudgetStatus = BudgetStatus.None,
+    CarbonDto? Carbon = null,
+    IReadOnlyList<OptionSetDto>? OptionSets = null)
 {
     public EstimateDto ToDto(Guid projectId, long revision, DateTimeOffset computedAt, ChangeSummary? lastChange) =>
         new(projectId, revision, computedAt, IsSampleData, DirectCost, Markups, TotalCost, GrossFloorAreaSf,
-            CostPerSf, Budget, Variance, PricedCoverage, ElementCount, Divisions, TopDrivers, Unpriced, Warnings, lastChange);
+            CostPerSf, Budget, Variance, PricedCoverage, ElementCount, Divisions, TopDrivers, Unpriced, Warnings, lastChange,
+            Range, BudgetStatus, Carbon, OptionSets);
 }
 
-/// <summary>Turns priced elements into an estimate (spec 02 §6).</summary>
+/// <summary>Turns priced elements into an estimate (spec 02 §6). Thin wrapper over <see cref="EstimateAccumulator"/>.</summary>
 public static class EstimateAggregator
+{
+    /// <param name="priced">Output of <see cref="ElementPricer.Price"/> for each element (nulls already dropped).</param>
+    public static EstimateCore Aggregate(IEnumerable<PricedElement> priced, ElementPricer pricer)
+    {
+        var acc = new EstimateAccumulator(pricer);
+        foreach (var p in priced) acc.Add(p);
+        return acc.Build();
+    }
+
+    /// <summary>Convenience: price and aggregate in one call (demolished elements are dropped).</summary>
+    public static EstimateCore Estimate(IEnumerable<ElementDto> elements, PricingContext context)
+    {
+        var pricer = new ElementPricer(context);
+        var acc = new EstimateAccumulator(pricer);
+        foreach (var e in elements)
+            if (pricer.Price(e) is { } p) acc.Add(p);
+        return acc.Build();
+    }
+
+    /// <summary>Compounding markups in sort order (spec 02 §6 step 5).</summary>
+    public static (IReadOnlyList<MarkupLine> Lines, decimal Total) ApplyMarkups(decimal direct, IEnumerable<Markup> markups)
+    {
+        var lines = new List<MarkupLine>();
+        var running = direct;
+        foreach (var m in markups.OrderBy(m => m.SortOrder))
+        {
+            var amount = Money.Round(running * m.Percent);
+            lines.Add(new MarkupLine(m.Name, m.Percent, amount));
+            running += amount;
+        }
+        return (lines, running);
+    }
+
+    /// <summary>AACE-style accuracy bands by design stage (spec 02 §13), as fractions of the total.</summary>
+    public static (decimal Low, decimal High) StageBand(DesignStage stage) => stage switch
+    {
+        DesignStage.Concept => (-0.20m, 0.30m),
+        DesignStage.SchematicDesign => (-0.15m, 0.20m),
+        DesignStage.DesignDevelopment => (-0.10m, 0.15m),
+        DesignStage.ConstructionDocuments => (-0.05m, 0.10m),
+        _ => throw new ArgumentOutOfRangeException(nameof(stage)),
+    };
+
+    /// <summary>Spec 02 §13: stage band, with High widened by the unpriced share of elements.</summary>
+    public static CostRangeDto Range(decimal total, DesignStage stage, double pricedCoverage)
+    {
+        var (low, high) = StageBand(stage);
+        var uncovered = Math.Round((decimal)Math.Clamp(1.0 - pricedCoverage, 0.0, 1.0), 4, MidpointRounding.AwayFromZero);
+        var highPercent = high + uncovered;
+        return new CostRangeDto(stage, Money.Round(total * (1m + low)), Money.Round(total * (1m + highPercent)), low, highPercent);
+    }
+
+    /// <summary>Spec 02 §13: Over above budget, Near within <paramref name="nearPercent"/> of it, else Under.</summary>
+    public static BudgetStatus StatusFor(decimal total, decimal? budget, decimal nearPercent)
+    {
+        if (budget is not { } b) return BudgetStatus.None;
+        if (total > b) return BudgetStatus.Over;
+        return b - total <= b * nearPercent ? BudgetStatus.Near : BudgetStatus.Under;
+    }
+}
+
+/// <summary>
+/// Running totals for one estimate (spec 02 §16). <see cref="Add"/> and <see cref="Remove"/> are O(lines of the
+/// element); <see cref="Build"/> touches only lines and groups, never every element. Per-element values are fixed at
+/// 10 decimals, so any order of adds and removes gives the same result as aggregating from scratch.
+/// Not thread-safe: the API mutates it under the project lock.
+/// </summary>
+public sealed class EstimateAccumulator(ElementPricer pricer)
 {
     private const int MaxWarnings = 20;
     private const int TopDriverCount = 5;
+    private const string UnnamedOptionSet = "Design Options";
 
-    /// <param name="priced">One entry per included element (output of <see cref="ElementPricer.Price"/>).</param>
-    public static EstimateCore Aggregate(IEnumerable<PricedElement> priced, ElementPricer pricer)
+    private readonly Dictionary<string, LineAcc> _lines = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Category, string Family, string Type), UnpricedAcc> _unpriced = [];
+    private readonly Dictionary<(string Category, QuantitySource Source), int> _zeroQuantity = [];
+    private readonly Dictionary<(RoomFinish Finish, string Value), int> _missingFinishes = [];
+    private readonly SortedDictionary<string, SortedDictionary<string, OptionAcc>> _optionSets = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string, string, string), IReadOnlyList<MappingSuggestionDto>> _suggestions = [];
+
+    private decimal _floorAreaSf;
+    private decimal _grossAreaSf;
+    private int _grossAreaCount;
+    private int _elementCount;
+    private int _pricedCount;
+
+    public ElementPricer Pricer { get; } = pricer;
+
+    public void Add(PricedElement priced) => Apply(priced, +1);
+
+    /// <summary>Removes exactly what <see cref="Add"/> added for the same <see cref="PricedElement"/>.</summary>
+    public void Remove(PricedElement priced) => Apply(priced, -1);
+
+    private void Apply(PricedElement p, int sign)
     {
-        var ctx = pricer.Context;
+        var e = p.Element;
+        if (e.DesignOption is not null && p.Role != ElementRole.Area) ApplyOption(p, sign);
+        if (!p.IsIncluded) return;
 
-        // Single pass over the elements; everything after this loop works on small collections.
-        var lineAcc = new Dictionary<string, LineAccumulator>(StringComparer.Ordinal);
-        var unpricedAcc = new Dictionary<(string, string, string), List<long>>();
-        var zeroQty = new Dictionary<(string, QuantitySource), int>();
-        double floorArea = 0;
-        int elementCount = 0, pricedCount = 0;
-
-        foreach (var p in priced)
+        switch (p.Role)
         {
-            elementCount++;
-            var e = p.Element;
-            if (e.Category == Categories.Floors && double.IsFinite(e.Q.AreaSf)) floorArea += e.Q.AreaSf;
+            case ElementRole.Area:
+                if (e.Params is { } ap && ap.TryGetValue(ParamKeys.AreaScheme, out var scheme)
+                    && scheme.Contains("Gross", StringComparison.OrdinalIgnoreCase))
+                {
+                    _grossAreaSf += sign * Money.Precise(Money.FromQuantity(e.Q.AreaSf));
+                    _grossAreaCount += sign;
+                }
+                return;
 
-            if (!p.IsPriced)
-            {
-                var key = (e.Category, e.FamilyName, e.TypeName);
-                if (!unpricedAcc.TryGetValue(key, out var ids)) unpricedAcc[key] = ids = [];
-                ids.Add(e.ElementId);
-                continue;
-            }
-
-            pricedCount++;
-            if (!lineAcc.TryGetValue(p.Item!.Code, out var acc)) lineAcc[p.Item.Code] = acc = new LineAccumulator(p.Item);
-            acc.Quantity += p.Quantity;
-            acc.Cost += p.CostUnrounded;
-            acc.ElementIds.Add(e.ElementId);
-
-            if (p.Quantity == 0m)
-            {
-                var zk = (e.Category, p.Rule!.Quantity);
-                zeroQty[zk] = zeroQty.GetValueOrDefault(zk) + 1;
-            }
+            case ElementRole.Room:
+                ApplyLines(p, sign);
+                if (p.MissingFinishes is { } missing)
+                    foreach (var m in missing) Bump(_missingFinishes, (m.Finish, m.Value), sign);
+                return;
         }
 
-        var gfa = ctx.GrossFloorAreaOverrideSf ?? floorArea;
+        _elementCount += sign;
+        if (e.Category == Categories.Floors) _floorAreaSf += sign * Money.Precise(Money.FromQuantity(e.Q.AreaSf));
 
-        var lines = new List<(CostItem Item, LineDto Line)>(lineAcc.Count + pricer.Allowances.Count);
-        foreach (var acc in lineAcc.Values)
+        if (!p.IsPriced)
         {
-            lines.Add((acc.Item, new LineDto(
-                acc.Item.Code,
-                acc.Item.Description,
-                acc.Item.Unit.ToString(),
-                Money.Round(acc.Quantity),
-                Money.Round(acc.Item.Rate * ctx.LocationFactor),
-                Money.Round(acc.Cost),
-                acc.ElementIds.Count,
-                acc.ElementIds,
-                IsAllowance: false)));
+            var key = (e.Category, e.FamilyName, e.TypeName);
+            if (!_unpriced.TryGetValue(key, out var group)) _unpriced[key] = group = new UnpricedAcc();
+            group.Apply(e.ElementId, sign);
+            if (group.Ids.Count == 0) _unpriced.Remove(key);
+            return;
         }
 
-        if (gfa > 0)
+        _pricedCount += sign;
+        ApplyLines(p, sign);
+    }
+
+    private void ApplyLines(PricedElement p, int sign)
+    {
+        var e = p.Element;
+        HashSet<QuantitySource>? zeroSources = null;
+        foreach (var line in p.Lines)
         {
-            var gfaDecimal = Money.FromQuantity(gfa);
-            foreach (var item in pricer.Allowances)
+            var code = line.Item.Code;
+            if (!_lines.TryGetValue(code, out var acc)) _lines[code] = acc = new LineAcc(line.Item);
+            acc.Apply(line, e.ElementId, sign);
+            if (acc.IsEmpty) _lines.Remove(code);
+            if (line.Quantity == 0m) (zeroSources ??= []).Add(line.Rule.Quantity);
+        }
+
+        // One zero-quantity count per element and (category, source), however many of its lines are zero.
+        if (zeroSources is not null)
+            foreach (var source in zeroSources) Bump(_zeroQuantity, (e.Category, source), sign);
+    }
+
+    private void ApplyOption(PricedElement p, int sign)
+    {
+        var e = p.Element;
+        var setName = string.IsNullOrWhiteSpace(e.DesignOptionSet) ? UnnamedOptionSet : e.DesignOptionSet!;
+        if (!_optionSets.TryGetValue(setName, out var options)) _optionSets[setName] = options = new SortedDictionary<string, OptionAcc>(StringComparer.Ordinal);
+        if (!options.TryGetValue(e.DesignOption!, out var option)) options[e.DesignOption!] = option = new OptionAcc();
+
+        option.ElementCount += sign;
+        if (e.OptionKind == DesignOptionKind.Primary) option.PrimaryCount += sign;
+        foreach (var line in p.Lines) option.ApplyLine(line, sign);
+
+        if (option.ElementCount == 0) options.Remove(e.DesignOption!);
+        if (options.Count == 0) _optionSets.Remove(setName);
+    }
+
+    private static void Bump<TKey>(Dictionary<TKey, int> counts, TKey key, int sign) where TKey : notnull
+    {
+        var n = counts.GetValueOrDefault(key) + sign;
+        if (n == 0) counts.Remove(key);
+        else counts[key] = n;
+    }
+
+    public EstimateCore Build()
+    {
+        var ctx = Pricer.Context;
+        var gfaDecimal = ctx.GrossFloorAreaOverrideSf is { } overrideSf
+            ? Money.FromQuantity(overrideSf)
+            : _grossAreaCount > 0 ? _grossAreaSf : _floorAreaSf;
+        var gfa = (double)gfaDecimal;
+
+        var lines = new List<(string Division, LineDto Line)>(_lines.Count + Pricer.Allowances.Count);
+        foreach (var acc in _lines.Values)
+            lines.Add((UniformatDivisions.CodeFor(acc.Item.Uniformat), acc.ToDto(ctx.LocationFactor)));
+
+        if (gfaDecimal > 0)
+        {
+            foreach (var item in Pricer.Allowances)
             {
-                var cost = gfaDecimal * (1m + item.WasteFactor) * item.Rate * ctx.LocationFactor;
-                lines.Add((item, new LineDto(
+                var withWaste = gfaDecimal * (1m + item.WasteFactor);
+                decimal? allowanceCarbon = item.CarbonFactor is { } f ? Money.Round(withWaste * f) : null;
+                lines.Add((UniformatDivisions.CodeFor(item.Uniformat), new LineDto(
                     item.Code, item.Description, item.Unit.ToString(), Money.Round(gfaDecimal),
-                    Money.Round(item.Rate * ctx.LocationFactor), Money.Round(cost), 0, [], IsAllowance: true)));
+                    Money.Round(item.Rate * ctx.LocationFactor), Money.Round(withWaste * item.Rate * ctx.LocationFactor),
+                    0, [], IsAllowance: true, allowanceCarbon, LineSources.Allowance)));
             }
         }
 
         var divisions = lines
-            .GroupBy(l => UniformatDivisions.CodeFor(l.Item.Uniformat))
+            .GroupBy(l => l.Division, StringComparer.Ordinal)
             .OrderBy(g => g.Key, StringComparer.Ordinal)
             .Select(g =>
             {
@@ -107,21 +238,13 @@ public static class EstimateAggregator
                     .OrderByDescending(l => l.Total)
                     .ThenBy(l => l.CostItemCode, StringComparer.Ordinal)
                     .ToArray();
-                return new DivisionDto(g.Key, UniformatDivisions.NameFor(g.Key), divisionLines.Sum(l => l.Total), divisionLines);
+                return new DivisionDto(g.Key, UniformatDivisions.NameFor(g.Key), divisionLines.Sum(l => l.Total), divisionLines,
+                    SumCarbon(divisionLines.Select(l => l.CarbonKgCo2e)));
             })
             .ToArray();
 
         var direct = divisions.Sum(d => d.Total);
-
-        var markups = new List<MarkupLine>();
-        var running = direct;
-        foreach (var m in ctx.Markups.OrderBy(m => m.SortOrder))
-        {
-            var amount = Money.Round(running * m.Percent);
-            markups.Add(new MarkupLine(m.Name, m.Percent, amount));
-            running += amount;
-        }
-        var total = direct + markups.Sum(m => m.Amount);
+        var (markups, total) = EstimateAggregator.ApplyMarkups(direct, ctx.Markups);
 
         var topDrivers = lines
             .Select(l => l.Line)
@@ -131,22 +254,31 @@ public static class EstimateAggregator
             .Take(TopDriverCount)
             .ToArray();
 
-        var unpriced = unpricedAcc
-            .Select(kv => new UnpricedTypeDto(kv.Key.Item1, kv.Key.Item2, kv.Key.Item3, kv.Value.Count, kv.Value))
+        var unpriced = _unpriced
+            .Select(kv => kv.Value.ToDto(kv.Key, SuggestionsFor(kv.Key)))
             .OrderByDescending(u => u.Count)
             .ThenBy(u => u.Category, StringComparer.Ordinal)
             .ThenBy(u => u.FamilyName, StringComparer.Ordinal)
             .ThenBy(u => u.TypeName, StringComparer.Ordinal)
             .ToArray();
 
-        var warnings = zeroQty
-            .OrderBy(kv => kv.Key.Item1, StringComparer.Ordinal)
-            .ThenBy(kv => kv.Key.Item2)
-            .Select(kv => $"{kv.Value} {kv.Key.Item1} elements have zero {kv.Key.Item2}")
+        var warnings = _zeroQuantity
+            .OrderBy(kv => kv.Key.Category, StringComparer.Ordinal)
+            .ThenBy(kv => kv.Key.Source)
+            .Select(kv => $"{kv.Value} {kv.Key.Category} elements have zero {kv.Key.Source}")
+            .Concat(_missingFinishes
+                .OrderBy(kv => kv.Key.Finish)
+                .ThenBy(kv => kv.Key.Value, StringComparer.Ordinal)
+                .Select(kv => $"{kv.Value} {(kv.Value == 1 ? "room has" : "rooms have")} {kv.Key.Finish.ToString().ToLowerInvariant()} finish \"{kv.Key.Value}\" with no finish rule"))
             .Take(MaxWarnings)
             .ToArray();
 
-        var coverage = elementCount == 0 ? 1.0 : (double)pricedCount / elementCount;
+        var coverage = _elementCount == 0 ? 1.0 : (double)_pricedCount / _elementCount;
+
+        var carbonTotal = SumCarbon(divisions.Select(d => d.CarbonKgCo2e));
+        var carbon = carbonTotal is { } kg
+            ? new CarbonDto(kg, gfaDecimal > 0 ? Money.Round(kg / gfaDecimal) : null, ctx.IsSampleData)
+            : null;
 
         return new EstimateCore(
             ctx.IsSampleData,
@@ -154,29 +286,188 @@ public static class EstimateAggregator
             markups,
             total,
             gfa,
-            gfa > 0 ? Money.Round(total / Money.FromQuantity(gfa)) : null,
+            gfaDecimal > 0 ? Money.Round(total / gfaDecimal) : null,
             ctx.Budget,
             ctx.Budget is null ? null : total - ctx.Budget,
             coverage,
-            elementCount,
+            _elementCount,
             divisions,
             topDrivers,
             unpriced,
-            warnings);
+            warnings,
+            EstimateAggregator.Range(total, ctx.Stage, coverage),
+            EstimateAggregator.StatusFor(total, ctx.Budget, ctx.BudgetNearPercent),
+            carbon,
+            BuildOptionSets(direct, total, ctx));
     }
 
-    private sealed class LineAccumulator(CostItem item)
+    private static decimal? SumCarbon(IEnumerable<decimal?> values)
+    {
+        decimal? sum = null;
+        foreach (var v in values)
+            if (v is { } x) sum = (sum ?? 0m) + x;
+        return sum;
+    }
+
+    private IReadOnlyList<MappingSuggestionDto> SuggestionsFor((string Category, string Family, string Type) key)
+    {
+        if (!_suggestions.TryGetValue(key, out var list))
+            _suggestions[key] = list = Pricer.Suggester.Suggest(key.Category, key.Family, key.Type);
+        return list;
+    }
+
+    /// <summary>
+    /// Spec 02 §14: each option's estimate if it replaced the primary option. Per-division option costs are the
+    /// option's lines rounded to cents; the option total re-applies the markups to the adjusted direct cost.
+    /// </summary>
+    private IReadOnlyList<OptionSetDto> BuildOptionSets(decimal direct, decimal total, PricingContext ctx)
+    {
+        if (_optionSets.Count == 0) return [];
+        var result = new List<OptionSetDto>(_optionSets.Count);
+        foreach (var (setName, options) in _optionSets)
+        {
+            var primaryName = options.FirstOrDefault(o => o.Value.PrimaryCount > 0).Key;
+            var primaryDivisions = primaryName is null ? [] : options[primaryName].DivisionTotals();
+
+            var dtos = new List<OptionDto>(options.Count);
+            foreach (var (name, option) in options.OrderBy(o => o.Key == primaryName ? 0 : 1).ThenBy(o => o.Key, StringComparer.Ordinal))
+            {
+                var isPrimary = name == primaryName;
+                var divisions = option.DivisionTotals();
+                var deltas = divisions.Keys.Union(primaryDivisions.Keys)
+                    .Order(StringComparer.Ordinal)
+                    .Select(code => new DivisionDeltaDto(code, UniformatDivisions.NameFor(code),
+                        divisions.GetValueOrDefault(code) - primaryDivisions.GetValueOrDefault(code)))
+                    .Where(d => d.Delta != 0m)
+                    .ToArray();
+                var optionTotal = isPrimary
+                    ? total
+                    : EstimateAggregator.ApplyMarkups(direct + deltas.Sum(d => d.Delta), ctx.Markups).Total;
+                dtos.Add(new OptionDto(name, isPrimary, optionTotal, optionTotal - total, option.ElementCount, deltas));
+            }
+            result.Add(new OptionSetDto(setName, dtos));
+        }
+        return result;
+    }
+
+    private sealed class LineAcc(CostItem item)
     {
         public CostItem Item { get; } = item;
-        public decimal Quantity;
-        public decimal Cost;
-        public readonly List<long> ElementIds = [];
+        private decimal _quantity;
+        private decimal _cost;
+        private decimal _carbon;
+        private int _carbonLines;
+        private readonly int[] _sources = new int[3];   // Type, Assembly, Room
+        private readonly Dictionary<long, int> _refs = [];
+        private readonly SortedSet<long> _ids = [];
+        private LineDto? _dto;
+
+        public bool IsEmpty => _refs.Count == 0;
+
+        public void Apply(PricedLine line, long elementId, int sign)
+        {
+            _dto = null;
+            _quantity += sign * line.Quantity;
+            _cost += sign * line.Cost;
+            if (line.CarbonKgCo2e is { } c)
+            {
+                _carbon += sign * c;
+                _carbonLines += sign;
+            }
+            _sources[SourceIndex(line.Source)] += sign;
+
+            var n = _refs.GetValueOrDefault(elementId) + sign;
+            if (n <= 0)
+            {
+                _refs.Remove(elementId);
+                _ids.Remove(elementId);
+            }
+            else
+            {
+                if (n == 1 && sign > 0) _ids.Add(elementId);
+                _refs[elementId] = n;
+            }
+        }
+
+        private static int SourceIndex(string source) => source switch
+        {
+            LineSources.Assembly => 1,
+            LineSources.Room => 2,
+            _ => 0,
+        };
+
+        /// <summary>Lines mixing sources report the one with the most contributions (ties: Type, Assembly, Room).</summary>
+        private string Source()
+        {
+            var best = 0;
+            for (var i = 1; i < _sources.Length; i++)
+                if (_sources[i] > _sources[best]) best = i;
+            return best switch { 1 => LineSources.Assembly, 2 => LineSources.Room, _ => LineSources.Type };
+        }
+
+        public LineDto ToDto(decimal locationFactor)
+        {
+            if (_dto is not null) return _dto;
+            var ids = new long[_ids.Count];
+            _ids.CopyTo(ids);
+            _dto = new LineDto(
+                Item.Code,
+                Item.Description,
+                Item.Unit.ToString(),
+                Money.Round(_quantity),
+                Money.Round(Item.Rate * locationFactor),
+                Money.Round(_cost),
+                ids.Length,
+                ids,
+                IsAllowance: false,
+                _carbonLines > 0 ? Money.Round(_carbon) : null,
+                Source());
+            return _dto;
+        }
     }
 
-    /// <summary>Convenience: price and aggregate in one call (excluded elements are dropped).</summary>
-    public static EstimateCore Estimate(IEnumerable<ElementDto> elements, PricingContext context)
+    private sealed class UnpricedAcc
     {
-        var pricer = new ElementPricer(context);
-        return Aggregate(elements.Select(pricer.Price).OfType<PricedElement>().ToList(), pricer);
+        public SortedSet<long> Ids { get; } = [];
+        private UnpricedTypeDto? _dto;
+
+        public void Apply(long elementId, int sign)
+        {
+            _dto = null;
+            if (sign > 0) Ids.Add(elementId);
+            else Ids.Remove(elementId);
+        }
+
+        public UnpricedTypeDto ToDto((string Category, string Family, string Type) key, IReadOnlyList<MappingSuggestionDto> suggestions)
+        {
+            if (_dto is not null) return _dto;
+            var ids = new long[Ids.Count];
+            Ids.CopyTo(ids);
+            return _dto = new UnpricedTypeDto(key.Category, key.Family, key.Type, ids.Length, ids, suggestions);
+        }
+    }
+
+    private sealed class OptionAcc
+    {
+        public int ElementCount;
+        public int PrimaryCount;
+        private readonly Dictionary<string, (string Division, decimal Cost, int Lines)> _byCode = new(StringComparer.Ordinal);
+
+        public void ApplyLine(PricedLine line, int sign)
+        {
+            var code = line.Item.Code;
+            var (_, cost, n) = _byCode.GetValueOrDefault(code);
+            n += sign;
+            if (n == 0) _byCode.Remove(code);
+            else _byCode[code] = (UniformatDivisions.CodeFor(line.Item.Uniformat), cost + sign * line.Cost, n);
+        }
+
+        public Dictionary<string, decimal> DivisionTotals()
+        {
+            var totals = new Dictionary<string, decimal>(StringComparer.Ordinal);
+            foreach (var (division, cost, _) in _byCode.Values)
+                totals[division] = totals.GetValueOrDefault(division) + Money.Round(cost);
+            return totals;
+        }
     }
 }

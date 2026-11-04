@@ -18,7 +18,7 @@ Open http://localhost:8080. Then stream a sample 4-story building into it and wa
 dotnet run --project tools/CostLive.FakeRevit -- --server http://localhost:8080 --loop
 ```
 
-You should see about **$9.56M ($217/SF)**, then a scripted change every 4 seconds (facade swap, extra floor, roof change…).
+You should see about **$9.90M ($225/SF)**, then a scripted change every 4 seconds (facade swap, extra floor, roof change…).
 
 Stop everything with `docker compose stop`. Reset all data with `docker compose down -v`.
 

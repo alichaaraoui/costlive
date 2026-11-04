@@ -100,5 +100,6 @@ public static class MappingEndpoints
 
     private static MappingRuleDto ToDto(MappingRuleEntity r) => new(
         r.Id, r.ProjectId is null ? "firm" : "project", r.Category, r.TypeNameEquals, r.TypeNameContains,
-        r.FamilyNameContains, r.ParamKey, r.ParamValue, r.QuantitySource, r.CostItemCode, r.Priority);
+        r.FamilyNameContains, r.ParamKey, r.ParamValue, r.QuantitySource, r.CostItemCode, r.Priority,
+        r.MaterialContains, r.LayerFunction, r.RoomFinish);
 }

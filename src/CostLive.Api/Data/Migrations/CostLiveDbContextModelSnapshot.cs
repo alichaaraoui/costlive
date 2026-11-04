@@ -149,6 +149,11 @@ namespace CostLive.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<decimal?>("CarbonFactor")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("carbon_factor");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasColumnType("text")
@@ -271,6 +276,10 @@ namespace CostLive.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("design_option");
 
+                    b.Property<string>("DesignOptionSet")
+                        .HasColumnType("text")
+                        .HasColumnName("design_option_set");
+
                     b.Property<long>("ElementId")
                         .HasColumnType("bigint")
                         .HasColumnName("element_id");
@@ -283,6 +292,10 @@ namespace CostLive.Api.Data.Migrations
                     b.Property<bool>("IsDemolished")
                         .HasColumnType("boolean")
                         .HasColumnName("is_demolished");
+
+                    b.Property<string>("Layers")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("layers");
 
                     b.Property<double>("LengthLf")
                         .HasColumnType("double precision")
@@ -460,6 +473,14 @@ namespace CostLive.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("family_name_contains");
 
+                    b.Property<string>("LayerFunction")
+                        .HasColumnType("text")
+                        .HasColumnName("layer_function");
+
+                    b.Property<string>("MaterialContains")
+                        .HasColumnType("text")
+                        .HasColumnName("material_contains");
+
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
@@ -484,6 +505,10 @@ namespace CostLive.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("quantity_source");
+
+                    b.Property<string>("RoomFinish")
+                        .HasColumnType("text")
+                        .HasColumnName("room_finish");
 
                     b.Property<string>("TypeNameContains")
                         .HasColumnType("text")
@@ -510,7 +535,11 @@ namespace CostLive.Api.Data.Migrations
 
                     b.ToTable("mapping_rules", null, t =>
                         {
+                            t.HasCheckConstraint("ck_mapping_rules_layer_function", "layer_function IS NULL OR material_contains IS NOT NULL");
+
                             t.HasCheckConstraint("ck_mapping_rules_param_pair", "(param_key IS NULL) = (param_value IS NULL)");
+
+                            t.HasCheckConstraint("ck_mapping_rules_room_finish", "room_finish IS NULL OR room_finish IN ('Floor', 'Wall', 'Ceiling', 'Base')");
                         });
                 });
 
@@ -640,6 +669,13 @@ namespace CostLive.Api.Data.Migrations
                         .HasColumnType("numeric(14,2)")
                         .HasColumnName("budget");
 
+                    b.Property<decimal>("BudgetNearPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(6, 4)
+                        .HasColumnType("numeric(6,4)")
+                        .HasDefaultValue(0.03m)
+                        .HasColumnName("budget_near_percent");
+
                     b.Property<string>("BuildingType")
                         .HasColumnType("text")
                         .HasColumnName("building_type");
@@ -657,6 +693,13 @@ namespace CostLive.Api.Data.Migrations
                         .HasColumnType("bigint")
                         .HasDefaultValue(0L)
                         .HasColumnName("current_revision");
+
+                    b.Property<string>("DesignStage")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("SchematicDesign")
+                        .HasColumnName("design_stage");
 
                     b.Property<double?>("GfaOverrideSf")
                         .HasColumnType("double precision")

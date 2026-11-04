@@ -27,7 +27,7 @@ public static class LibraryEndpoints
             }
 
             var items = await query.OrderBy(i => i.Code)
-                .Select(i => new CostItemDto(i.Code, i.Uniformat, i.Description, i.Unit, i.Rate, i.WasteFactor))
+                .Select(i => new CostItemDto(i.Code, i.Uniformat, i.Description, i.Unit, i.Rate, i.WasteFactor, i.CarbonFactor))
                 .ToListAsync(ct);
             return Results.Ok(items);
         });

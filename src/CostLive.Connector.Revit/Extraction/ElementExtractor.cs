@@ -7,12 +7,12 @@ using Categories = CostLive.Contracts.Categories;
 namespace CostLive.Connector.Revit.Extraction;
 
 /// <summary>
-/// Element → <see cref="ElementDto"/> per spec 06 §4. Revit thread only. Reads quantities, type names
-/// and a few parameters; never geometry (hard rule 2; railing path lengths are summed locally).
+/// Element → <see cref="ElementDto"/> per spec 06 §4. Revit thread only. Reads quantities, type names,
+/// compound-structure layers and a few parameters; never geometry (hard rule 2; railing path lengths are summed locally).
 /// </summary>
 public static class ElementExtractor
 {
-    /// <summary>All supported, non-excluded instances of the document, in one collector pass.</summary>
+    /// <summary>All supported instances of the document, in one collector pass.</summary>
     public static List<ElementDto> ExtractAll(Document doc)
     {
         var result = new List<ElementDto>();
@@ -52,10 +52,13 @@ public static class ElementExtractor
     public static ElementDto? TryExtract(Document doc, Element element)
     {
         if (!IsIncluded(doc, element)) return null;
+        // Unplaced rooms and areas have no boundary and no quantities: skip them (spec 06 §4).
+        if (element is SpatialElement spatial && spatial.Location is null) return null;
 
         var category = CategoryCatalog.ContractName(element.Category);
         var type = doc.GetElement(element.GetTypeId()) as ElementType;
-        var (designOption, optionKind) = DesignOptionOf(element);
+        var (designOption, optionKind, optionSet) = DesignOptionOf(doc, element);
+        var (familyName, typeName) = NamesOf(element, type, category);
 
         var built = QuantityRules.Build(category, ReadRaw(doc, element, type, category));
 
@@ -63,16 +66,26 @@ public static class ElementExtractor
             Key: element.UniqueId,
             ElementId: element.Id.Value,
             Category: category,
-            FamilyName: type?.FamilyName ?? string.Empty,
-            TypeName: type?.Name ?? string.Empty,
+            FamilyName: familyName,
+            TypeName: typeName,
             Level: LevelOf(doc, element, category),
             Phase: doc.GetElement(element.CreatedPhaseId)?.Name,
             IsDemolished: element.DemolishedPhaseId != ElementId.InvalidElementId,
             DesignOption: designOption,
             OptionKind: optionKind,
             Q: built.Q,
-            Params: built.Params);
+            Params: built.Params,
+            Layers: built.Layers,
+            DesignOptionSet: optionSet);
     }
+
+    /// <summary>Rooms and areas have no type: family is "Room"/"Area" and type is the room or area name.</summary>
+    private static (string Family, string Type) NamesOf(Element e, ElementType? type, string category) => category switch
+    {
+        Categories.Rooms => ("Room", Str(e, BuiltInParameter.ROOM_NAME) ?? e.Name ?? string.Empty),
+        Categories.Areas => ("Area", Str(e, BuiltInParameter.ROOM_NAME) ?? e.Name ?? string.Empty),
+        _ => (type?.FamilyName ?? string.Empty, type?.Name ?? string.Empty),
+    };
 
     private static RawElementValues ReadRaw(Document doc, Element e, ElementType? type, string category)
     {
@@ -87,6 +100,7 @@ public static class ElementExtractor
                     WallFunction = WallFunctionOf(type),
                     WallKind = (type as WallType)?.Kind.ToString(),
                     Structural = Bool(e, BuiltInParameter.WALL_STRUCTURAL_SIGNIFICANT),
+                    Layers = LayersOf(doc, type),
                 };
             case Categories.Floors:
                 return new RawElementValues
@@ -94,15 +108,21 @@ public static class ElementExtractor
                     AreaSf = Dbl(e, BuiltInParameter.HOST_AREA_COMPUTED),
                     VolumeCf = Dbl(e, BuiltInParameter.HOST_VOLUME_COMPUTED),
                     Structural = Bool(e, BuiltInParameter.FLOOR_PARAM_IS_STRUCTURAL),
+                    Layers = LayersOf(doc, type),
                 };
             case Categories.Roofs:
                 return new RawElementValues
                 {
                     AreaSf = Dbl(e, BuiltInParameter.HOST_AREA_COMPUTED),
                     VolumeCf = Dbl(e, BuiltInParameter.HOST_VOLUME_COMPUTED),
+                    Layers = LayersOf(doc, type),
                 };
             case Categories.Ceilings:
-                return new RawElementValues { AreaSf = Dbl(e, BuiltInParameter.HOST_AREA_COMPUTED) };
+                return new RawElementValues
+                {
+                    AreaSf = Dbl(e, BuiltInParameter.HOST_AREA_COMPUTED),
+                    Layers = LayersOf(doc, type),
+                };
             case Categories.Doors:
             case Categories.Windows:
                 return new RawElementValues
@@ -128,6 +148,44 @@ public static class ElementExtractor
                 return new RawElementValues { VolumeCf = Dbl(e, BuiltInParameter.HOST_VOLUME_COMPUTED) };
             case Categories.Railings:
                 return new RawElementValues { LengthLf = RailingLength(e) };
+            case Categories.CurtainWallPanels:
+                return new RawElementValues
+                {
+                    AreaSf = Dbl(e, BuiltInParameter.HOST_AREA_COMPUTED),
+                    Material = MaterialOf(doc, e, type),
+                };
+            case Categories.CurtainWallMullions:
+                return new RawElementValues
+                {
+                    LengthLf = Dbl(e, BuiltInParameter.CURVE_ELEM_LENGTH) ?? (e.Location as LocationCurve)?.Curve?.Length,
+                };
+            case Categories.Casework:
+            case Categories.PlumbingFixtures:
+            case Categories.SpecialtyEquipment:
+            case Categories.GenericModel:
+            case Categories.Toposolid:
+                return new RawElementValues
+                {
+                    AreaSf = Dbl(e, BuiltInParameter.HOST_AREA_COMPUTED),
+                    VolumeCf = Dbl(e, BuiltInParameter.HOST_VOLUME_COMPUTED),
+                    Material = MaterialOf(doc, e, type),
+                };
+            case Categories.Rooms:
+                if (e is not Room room) return new RawElementValues();
+                return new RawElementValues
+                {
+                    AreaSf = room.Area,
+                    PerimeterLf = room.Perimeter,
+                    VolumeCf = room.Volume,
+                    UnboundedHeightFt = room.UnboundedHeight,
+                    FloorFinish = Str(e, BuiltInParameter.ROOM_FINISH_FLOOR),
+                    WallFinish = Str(e, BuiltInParameter.ROOM_FINISH_WALL),
+                    CeilingFinish = Str(e, BuiltInParameter.ROOM_FINISH_CEILING),
+                    BaseFinish = Str(e, BuiltInParameter.ROOM_FINISH_BASE),
+                };
+            case Categories.Areas:
+                if (e is not Area area) return new RawElementValues();
+                return new RawElementValues { AreaSf = area.Area, AreaScheme = area.AreaScheme?.Name };
             default: // Stairs: count only.
                 return new RawElementValues();
         }
@@ -142,12 +200,42 @@ public static class ElementExtractor
         return doc.GetElement(levelId)?.Name;
     }
 
-    private static (string? Name, DesignOptionKind Kind) DesignOptionOf(Element e)
+    private static (string? Name, DesignOptionKind Kind, string? Set) DesignOptionOf(Document doc, Element e)
     {
         var option = e.DesignOption;
-        if (option is null) return (null, DesignOptionKind.Main);
-        return (option.Name, option.IsPrimary ? DesignOptionKind.Primary : DesignOptionKind.Secondary);
+        if (option is null) return (null, DesignOptionKind.Main, null);
+        var setId = option.get_Parameter(BuiltInParameter.OPTION_SET_ID)?.AsElementId();
+        var setName = setId is null || setId == ElementId.InvalidElementId ? null : doc.GetElement(setId)?.Name;
+        return (option.Name, option.IsPrimary ? DesignOptionKind.Primary : DesignOptionKind.Secondary, setName);
     }
+
+    /// <summary>Compound-structure layers of a wall/floor/roof/ceiling type, exterior (or top) first; null without one.</summary>
+    private static IReadOnlyList<RawLayer>? LayersOf(Document doc, ElementType? type)
+    {
+        if (type is not HostObjAttributes host) return null;
+        var structure = host.GetCompoundStructure();
+        if (structure is null) return null;
+        var layers = new List<RawLayer>();
+        foreach (var layer in structure.GetLayers())
+            layers.Add(new RawLayer(layer.Function.ToString(), MaterialName(doc, layer.MaterialId), layer.Width));
+        return layers;
+    }
+
+    /// <summary>Instance material, then type material, then the first layer material of a compound type (toposolid).</summary>
+    private static string? MaterialOf(Document doc, Element e, ElementType? type)
+    {
+        var name = MaterialName(doc, e.get_Parameter(BuiltInParameter.MATERIAL_ID_PARAM)?.AsElementId())
+                   ?? MaterialName(doc, type?.get_Parameter(BuiltInParameter.MATERIAL_ID_PARAM)?.AsElementId());
+        if (name is not null || type is not HostObjAttributes host) return name;
+        var structure = host.GetCompoundStructure();
+        if (structure is null) return null;
+        foreach (var layer in structure.GetLayers())
+            if (MaterialName(doc, layer.MaterialId) is { } layerMaterial) return layerMaterial;
+        return null;
+    }
+
+    private static string? MaterialName(Document doc, ElementId? id) =>
+        id is null || id == ElementId.InvalidElementId ? null : (doc.GetElement(id) as Material)?.Name;
 
     private static string? WallFunctionOf(ElementType? type)
     {
@@ -182,5 +270,11 @@ public static class ElementExtractor
     {
         var p = e.get_Parameter(bip);
         return p is not null && p.HasValue && p.StorageType == StorageType.Integer ? p.AsInteger() != 0 : null;
+    }
+
+    private static string? Str(Element e, BuiltInParameter bip)
+    {
+        var p = e.get_Parameter(bip);
+        return p is not null && p.HasValue && p.StorageType == StorageType.String ? p.AsString() : null;
     }
 }

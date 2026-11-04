@@ -29,7 +29,15 @@ public sealed class ModelState
 public static class ElementEquality
 {
     public static bool AreEqual(ElementDto a, ElementDto b) =>
-        a with { Params = null } == b with { Params = null } && ParamsEqual(a.Params, b.Params);
+        a with { Params = null, Layers = null } == b with { Params = null, Layers = null }
+        && ParamsEqual(a.Params, b.Params)
+        && LayersEqual(a.Layers, b.Layers);
+
+    private static bool LayersEqual(IReadOnlyList<LayerDto>? a, IReadOnlyList<LayerDto>? b)
+    {
+        if (a is null || a.Count == 0) return b is null || b.Count == 0;
+        return b is not null && a.SequenceEqual(b);
+    }
 
     private static bool ParamsEqual(IReadOnlyDictionary<string, string>? a, IReadOnlyDictionary<string, string>? b)
     {

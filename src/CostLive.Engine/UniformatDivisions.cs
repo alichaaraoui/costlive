@@ -19,8 +19,10 @@ public static class UniformatDivisions
         ["D40"] = "Fire Protection",
         ["D50"] = "Electrical",
         ["E10"] = "Equipment",
+        ["E20"] = "Furnishings",
         ["F10"] = "Special Construction",
         ["G10"] = "Site Preparation",
+        ["G20"] = "Site Improvements",
     };
 
     public static string CodeFor(string uniformat) => uniformat.Length >= 3 ? uniformat[..3].ToUpperInvariant() : uniformat;

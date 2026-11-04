@@ -29,7 +29,7 @@ public sealed class BurstGenerator(ModelState state, int seed = 7)
         }
 
         var upserts = walls.Take(take)
-            .Select(w => w with { Q = w.Q with { AreaSf = Math.Round(w.Q.AreaSf * (0.9 + 0.2 * _random.NextDouble()), 2) } })
+            .Select(w => DemoBuilding.WithArea(w, Math.Round(w.Q.AreaSf * (0.9 + 0.2 * _random.NextDouble()), 2)))
             .ToArray();
 
         _count++;

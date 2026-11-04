@@ -32,7 +32,7 @@ public sealed class LiveApiTests(ApiFactory factory)
         var estimate = await GetEstimateAsync(DbSeeder.DemoProjectId);
         Assert.Equal(0, estimate.Revision);
         Assert.True(estimate.IsSampleData);
-        Assert.Equal(9_800_000m, estimate.Budget);
+        Assert.Equal(DbSeeder.DemoBudget, estimate.Budget);
     }
 
     [Fact]

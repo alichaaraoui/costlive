@@ -88,6 +88,23 @@ public sealed class LiveHub(
         return Clients.Group(Live.Groups.Connector(projectId)).SendAsync(HubNames.SelectElements, elementIds);
     }
 
+    /// <summary>Spec 04 §3: build the heatmap from the current model and send it to the project's connectors.</summary>
+    [HubMethodName(HubNames.RequestHeatmap)]
+    public async Task<HeatmapDto> RequestHeatmap(Guid projectId, string metric)
+    {
+        if (!Engine.HeatmapBuilder.IsMetric(metric))
+            throw new HubException($"Unknown heatmap metric \"{metric}\"; use \"{Engine.HeatmapBuilder.MetricCost}\" or \"{Engine.HeatmapBuilder.MetricCostPerSf}\"");
+        if (await store.GetAsync(projectId, Context.ConnectionAborted) is null) throw new HubException($"Project {projectId} not found");
+
+        var heatmap = await pipeline.HeatmapAsync(projectId, metric, Context.ConnectionAborted);
+        await Clients.Group(Live.Groups.Connector(projectId)).SendAsync(HubNames.ApplyHeatmap, heatmap);
+        return heatmap;
+    }
+
+    [HubMethodName(HubNames.ClearHeatmap)]
+    public Task ClearHeatmap(Guid projectId) =>
+        Clients.Group(Live.Groups.Connector(projectId)).SendAsync(HubNames.HeatmapCleared);
+
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
         var session = registry.Unregister(Context.ConnectionId);

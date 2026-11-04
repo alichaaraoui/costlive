@@ -85,13 +85,17 @@ public sealed class Script
 
     private ScriptChange Step2()
     {
+        // Revit creates the curtain grid with the wall: the host plus its 44 panels and 26 mullions (spec 07 §4).
         var wall = State.ByKey[DemoBuilding.SouthWallKey(2)];
-        return Change(2, [wall with
+        var curtain = wall with
         {
             FamilyName = "Curtain Wall",
             TypeName = "Ext - Storefront Curtain Wall",
+            Q = wall.Q with { LengthLf = 110 },
             Params = DemoBuilding.CurtainWallParams,
-        }]);
+            Layers = null,
+        };
+        return Change(2, [curtain, .. DemoBuilding.CurtainGrid(2, _ids)]);
     }
 
     private ScriptChange Step3()
@@ -110,7 +114,7 @@ public sealed class Script
     {
         var level3 = DemoBuilding.LevelName(3);
         var slab = State.ByKey.Values.Single(e => e.Category == Categories.Floors && e.Level == level3);
-        return Change(4, [slab with { Q = slab.Q with { AreaSf = 12_200 } }]);
+        return Change(4, [DemoBuilding.WithArea(slab, 12_200)]);
     }
 
     private ScriptChange Step5()
@@ -130,7 +134,7 @@ public sealed class Script
     private ScriptChange Step7()
     {
         var roof = State.ByKey.Values.Single(e => e.Category == Categories.Roofs);
-        return Change(7, [roof with { TypeName = "Standing Seam Metal Roof" }]);
+        return Change(7, [roof with { TypeName = "Standing Seam Metal Roof", Layers = DemoBuilding.StandingSeamRoofLayers(roof.Q.AreaSf) }]);
     }
 
     private ScriptChange Step8() =>

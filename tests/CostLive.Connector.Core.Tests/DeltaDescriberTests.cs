@@ -79,7 +79,7 @@ public sealed class DeltaDescriberTests
     public void Unknown_categories_are_merged_into_elements()
     {
         var text = DeltaDescriber.Describe(
-            [C(ChangeKind.Modified, "OST_Furniture", 1), C(ChangeKind.Modified, "OST_Casework", 2), C(ChangeKind.Modified, Categories.Walls, 1)]);
+            [C(ChangeKind.Modified, "OST_Furniture", 1), C(ChangeKind.Modified, "OST_Furniture_Systems", 2), C(ChangeKind.Modified, Categories.Walls, 1)]);
         Assert.Equal("Modified 1 wall, 3 elements", text);
     }
 

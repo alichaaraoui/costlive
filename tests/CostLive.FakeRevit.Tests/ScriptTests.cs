@@ -24,11 +24,11 @@ public class ScriptTests
         var expected = new (string Description, int Upserts, int Removed)[]
         {
             ("Added interior partition on Level 2", 1, 0),
-            ("Swapped Level 2 south facade to curtain wall", 1, 0),
+            ("Swapped Level 2 south facade to curtain wall", 1 + 44 + 26, 0),
             ("Deleted 6 windows on Level 4", 0, 6),
             ("Extended Level 3 slab by 1,200 SF", 1, 0),
-            ("Added Level 5 (copy of Level 4)", 155, 0),
-            ("Removed Level 5", 0, 155),
+            ("Added Level 5 (copy of Level 4)", 175, 0),
+            ("Removed Level 5", 0, 175),
             ("Changed roof to standing seam metal", 1, 0),
             ("Added 4 SIP Panel walls on Level 1", 4, 0),
         };
@@ -59,9 +59,14 @@ public class ScriptTests
         Assert.Equal(("Level 2", "Int - Gypsum Stud 4 7/8in", 300.0), (partition.Level, partition.TypeName, partition.Q.AreaSf));
         Assert.DoesNotContain(partition.Key, DemoBuilding.Generate().Select(e => e.Key));
 
-        var wall = Assert.Single(script.Next()!.Upserts);
+        var swap = script.Next()!.Upserts;
+        var wall = swap[0];
         Assert.Equal(DemoBuilding.SouthWallKey(2), wall.Key);
         Assert.Equal(("Curtain Wall", "Ext - Storefront Curtain Wall", "Curtain"), (wall.FamilyName, wall.TypeName, wall.Params![ParamKeys.WallKind]));
+        Assert.Null(wall.Layers);
+        Assert.Equal(44, swap.Count(e => e.Category == Categories.CurtainWallPanels && e.Level == "Level 2"));
+        Assert.Equal(26, swap.Count(e => e.Category == Categories.CurtainWallMullions && e.Level == "Level 2"));
+        Assert.Equal(1540.0, swap.Where(e => e.Category == Categories.CurtainWallPanels).Sum(e => e.Q.AreaSf));
 
         var removedWindows = script.Next()!.Removed;
         Assert.Equal(24, s.ByKey.Values.Count(e => e.Category == Categories.Windows && e.Level == "Level 4"));
@@ -69,6 +74,7 @@ public class ScriptTests
 
         var slab = Assert.Single(script.Next()!.Upserts);
         Assert.Equal(("Level 3", 12_200.0), (slab.Level, slab.Q.AreaSf));
+        Assert.All(slab.Layers!, l => Assert.Equal(12_200.0, l.AreaSf));
 
         var level5 = script.Next()!.Upserts;
         Assert.All(level5, e => Assert.DoesNotContain(e.Key, DemoBuilding.Generate().Select(b => b.Key)));
@@ -82,6 +88,7 @@ public class ScriptTests
 
         var roof = Assert.Single(script.Next()!.Upserts);
         Assert.Equal(("Basic Roof", "Standing Seam Metal Roof"), (roof.FamilyName, roof.TypeName));
+        Assert.Equal(DemoBuilding.Materials.StandingSeam, roof.Layers![0].Material);
 
         var sips = script.Next()!.Upserts;
         Assert.All(sips, e => Assert.Equal(("Level 1", "SIP Panel 6in", 200.0), (e.Level, e.TypeName, e.Q.AreaSf)));
@@ -97,7 +104,7 @@ public class ScriptTests
         var stateBefore = Serialize(script.State.Elements());
 
         script.Next(); // step 5
-        Assert.True(Total(script.State) > 9_800_000m);
+        Assert.True(Total(script.State) > DemoBuildingTests.Budget);
 
         script.Next(); // step 6
         Assert.Equal(beforeLevel5, Total(script.State));
@@ -113,7 +120,7 @@ public class ScriptTests
         var level5 = DemoBuilding.TypicalFloor(5, ids);
 
         state.Apply(level5, []);
-        Assert.True(Total(state) > 9_800_000m);
+        Assert.True(Total(state) > DemoBuildingTests.Budget);
         state.Apply([], level5.Select(e => e.Key));
         Assert.Equal(DemoBuildingTests.BaseTotal, Total(state));
     }
@@ -133,7 +140,7 @@ public class ScriptTests
         Assert.Equal("Reset to base model", delta.Description);
         Assert.Equal(10, delta.Sequence);
         Assert.Equal(9, delta.Upserts.Count);  // L2 south wall, 6 windows, L3 slab, roof
-        Assert.Equal(5, delta.Removed.Count);  // step 1 partition, 4 SIP walls
+        Assert.Equal(1 + 70 + 4, delta.Removed.Count);  // step 1 partition, step 2 curtain grid, 4 SIP walls
 
         Assert.Equal(baseJson, Serialize(session.State.Elements()));
         Assert.Equal(DemoBuildingTests.BaseTotal, Total(session.State));
@@ -170,7 +177,7 @@ public class ScriptTests
 
         var resync = session.ResyncSnapshot();
         Assert.Equal(6, resync.Sequence);
-        Assert.Equal(613 + 1 - 6, resync.Elements.Count);
+        Assert.Equal(DemoBuilding.ElementCount + 1 + 70 - 6, resync.Elements.Count);
         Assert.Equal(7, session.NextStep()!.Value.Delta.Sequence);
     }
 
@@ -179,5 +186,21 @@ public class ScriptTests
     {
         var hello = new DriverSession(Project, Script.ForDemoBuilding()).Hello();
         Assert.Equal(new ConnectorHello(Project, "fake-demo-building", "Demo Building.rvt", SchemaVersion.Current, "fake-0.1.0", "fake"), hello);
+    }
+
+    [Fact]
+    public void Step_totals_and_budget_status_match_spec_07()
+    {
+        decimal[] expected = [9_908_528.40m, 9_987_712.48m, 9_978_425.05m, 10_011_494.54m, 12_426_668.77m, 10_011_494.54m, 10_118_764.32m, 10_118_764.32m];
+        var script = Script.ForDemoBuilding();
+        var ctx = SampleLibrary.CreateContext(budget: DemoBuildingTests.Budget);
+
+        for (var step = 1; step <= 8; step++)
+        {
+            script.Next();
+            var estimate = EstimateAggregator.Estimate(script.State.Elements(), ctx);
+            Assert.Equal(expected[step - 1], estimate.TotalCost);
+            Assert.Equal(step == 5 ? BudgetStatus.Over : BudgetStatus.Under, estimate.BudgetStatus);
+        }
     }
 }

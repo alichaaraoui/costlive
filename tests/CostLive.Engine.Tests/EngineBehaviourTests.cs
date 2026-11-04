@@ -11,8 +11,9 @@ public class EngineBehaviourTests
     public void Sample_library_is_valid()
     {
         SampleLibrary.CreateContext().Validate();
-        Assert.Equal(33, SampleLibrary.Items.Count);
-        Assert.Equal(29, SampleLibrary.Rules.Count);
+        Assert.Equal(78, SampleLibrary.Items.Count);
+        Assert.Equal(75, SampleLibrary.Rules.Count);
+        Assert.Equal(SampleLibrary.Rules.Count, SampleLibrary.Rules.Select(r => r.Id).Distinct().Count());
     }
 
     [Theory]
@@ -20,7 +21,7 @@ public class EngineBehaviourTests
     [InlineData("Int - CMU Shaft 8in", "Interior", "Basic", "C1010.20")]
     [InlineData("Ext - Metal Panel on Stud", "Exterior", "Basic", "B2010.40")]
     [InlineData("Int - Gypsum Stud 4 7/8in", "Interior", "Basic", "C1010.10")]
-    [InlineData("Ext - Storefront Curtain Wall", "Exterior", "Curtain", "B2020.20")]
+    [InlineData("Ext - Storefront Curtain Wall", "Exterior", "Curtain", "B2020.24")]
     [InlineData("Ext - Mystery Cladding", "Exterior", "Basic", "B2010.90")]
     public void Sample_rules_price_demo_wall_types_as_intended(string type, string function, string kind, string expected)
     {
@@ -192,19 +193,8 @@ public class EngineBehaviourTests
             .Select(i => Element(Categories.Walls, i % 2 == 0 ? "Ext - Brick on CMU" : "Int - Gypsum Stud", area: 50 + i % 300,
                 parameters: (ParamKeys.Function, i % 2 == 0 ? "Exterior" : "Interior")))
             .ToList();
-        var pricer = new ElementPricer(SampleLibrary.CreateContext());
-        var cache = elements.ToDictionary(e => e.Key, e => pricer.Price(e)!);
-        EstimateAggregator.Aggregate(cache.Values, pricer); // warm up (JIT)
 
-        var bestMs = long.MaxValue;
-        for (var run = 0; run < 3; run++)
-        {
-            var sw = Stopwatch.StartNew();
-            foreach (var e in elements.Skip(run * 50).Take(50))
-                cache[e.Key] = pricer.Price(e with { Q = e.Q with { AreaSf = e.Q.AreaSf + 1 } })!;
-            EstimateAggregator.Aggregate(cache.Values, pricer);
-            bestMs = Math.Min(bestMs, sw.ElapsedMilliseconds);
-        }
+        var bestMs = MeasureDeltas(elements, deltaSize: 50, runs: 3);
 
 #if DEBUG
         const int budgetMs = 100;   // spec 02 §9 target is 10 ms in Release
@@ -212,5 +202,69 @@ public class EngineBehaviourTests
         const int budgetMs = 10;
 #endif
         Assert.True(bestMs < budgetMs, $"took {bestMs} ms");
+    }
+
+    [Fact]
+    public void Two_hundred_thousand_elements_take_a_hundred_element_delta_quickly()
+    {
+        // Assembly walls (4 lines each), type-priced walls, floors, doors, rooms and one unpriced type.
+        var elements = new List<ElementDto>(200_000);
+        for (var i = 0; i < 200_000; i++)
+        {
+            elements.Add((i % 10) switch
+            {
+                0 or 1 or 2 => Element(Categories.Walls, "Ext - Brick on CMU", area: 100 + i % 50, layers: BrickOnCmu(100 + i % 50),
+                    parameters: (ParamKeys.Function, "Exterior")),
+                3 or 4 or 5 => Element(Categories.Walls, "Int - Gypsum Stud", area: 50 + i % 300, parameters: (ParamKeys.Function, "Interior")),
+                6 => Element(Categories.Floors, "Concrete Slab 8in", "Floor", area: 1000),
+                7 => Element(Categories.Doors, "36x84", "Single-Flush"),
+                8 => Element(Categories.Rooms, "Office", "Room", area: 400, length: 80,
+                    parameters: [(ParamKeys.FloorFinish, "Carpet Tile"), (ParamKeys.WallFinish, "Paint"), (ParamKeys.HeightFt, "9")]),
+                _ => Element(Categories.Walls, "SIP Panel 6in", area: 200),
+            });
+        }
+
+        var bestMs = MeasureDeltas(elements, deltaSize: 100, runs: 5);
+
+#if DEBUG
+        const int budgetMs = 250;   // spec 02 §9 target is 50 ms in Release
+#else
+        const int budgetMs = 50;
+#endif
+        Assert.True(bestMs < budgetMs, $"took {bestMs} ms");
+    }
+
+    private static LayerDto[] BrickOnCmu(double area) =>
+    [
+        Layer(LayerFunctions.Finish1, "Masonry - Brick", 0.3, area),
+        Layer(LayerFunctions.Membrane, "Air Barrier - Fluid Applied", 0, area),
+        Layer(LayerFunctions.Insulation, "Insulation - Rigid Polyiso", 0.1667, area),
+        Layer(LayerFunctions.Structure, "Masonry - Concrete Masonry Units", 0.6667, area),
+    ];
+
+    /// <summary>Incremental path used by the API (spec 02 §16): remove old, add re-priced, build. Best of <paramref name="runs"/>.</summary>
+    private static long MeasureDeltas(List<ElementDto> elements, int deltaSize, int runs)
+    {
+        var pricer = new ElementPricer(SampleLibrary.CreateContext());
+        var cache = elements.ToDictionary(e => e.Key, e => pricer.Price(e)!);
+        var acc = new EstimateAccumulator(pricer);
+        foreach (var p in cache.Values) acc.Add(p);
+        acc.Build(); // warm up (JIT)
+
+        var bestMs = long.MaxValue;
+        for (var run = 0; run < runs; run++)
+        {
+            var sw = Stopwatch.StartNew();
+            foreach (var e in elements.Skip(run * deltaSize).Take(deltaSize))
+            {
+                acc.Remove(cache[e.Key]);
+                var changed = e with { Q = e.Q with { AreaSf = e.Q.AreaSf + 1 } };
+                acc.Add(cache[e.Key] = pricer.Price(changed)!);
+            }
+            var estimate = acc.Build();
+            bestMs = Math.Min(bestMs, sw.ElapsedMilliseconds);
+            Assert.True(estimate.TotalCost > 0);
+        }
+        return bestMs;
     }
 }

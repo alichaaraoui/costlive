@@ -38,6 +38,25 @@ public static class ConsoleFormat
         return $"SELECT {ids.Count} {noun}: {shown}{more}";
     }
 
+    /// <summary>
+    /// <c>HEATMAP cost: 612 elements in 5 buckets  #FFFFB2 $0–$1,850 (123)  #FECC5C …</c> (spec 07 §2).
+    /// Money for <c>cost</c>, dollars per SF with cents for <c>costPerSf</c>.
+    /// </summary>
+    public static string HeatmapLine(CostLive.Contracts.HeatmapDto heatmap)
+    {
+        var perSf = heatmap.Metric == "costPerSf";
+        string Value(decimal v) => perSf ? "$" + v.ToString("N2", Inv) + "/SF" : Money(v);
+        var count = heatmap.Buckets.Sum(b => b.ElementIds.Count);
+        var buckets = string.Join("  ", heatmap.Buckets.Select(b =>
+            $"{b.Color} {Value(b.From)}–{Value(b.To)} ({b.ElementIds.Count.ToString(Inv)})"));
+        var noun = heatmap.Buckets.Count == 1 ? "bucket" : "buckets";
+        return $"HEATMAP {heatmap.Metric}: {count.ToString(Inv)} elements in {heatmap.Buckets.Count.ToString(Inv)} {noun}  {buckets}".TrimEnd();
+    }
+
+    /// <summary><c>BUDGET Over at rev 12: total $10,123,456 vs budget $9,800,000 (+$323,456)</c>.</summary>
+    public static string BudgetAlertLine(CostLive.Contracts.BudgetAlertDto alert) =>
+        $"BUDGET {alert.Status} at rev {alert.Revision.ToString(Inv)}: total {Money(alert.TotalCost)} vs budget {Money(alert.Budget)} ({SignedMoney(alert.Variance)})";
+
     /// <summary>Nearest-rank percentile (p in 0..100) of a non-empty sample.</summary>
     public static double Percentile(IReadOnlyList<double> values, double p)
     {

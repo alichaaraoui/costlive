@@ -30,6 +30,7 @@ public sealed class ConnectorSession
     private readonly ChangeTracker _tracker;
     private readonly LiveClient _client;
     private readonly DeltaFlusher _flusher;
+    private readonly HeatmapPainter _heatmap;
     private volatile bool _stopped;
 
     private ConnectorSession(UIApplication app, Document doc, ConnectorConfig config, RevitDispatcher dispatcher)
@@ -48,7 +49,9 @@ public sealed class ConnectorSession
             App.ConnectorVersion,
             app.Application.VersionNumber);
 
-        _client = new LiveClient(config.HubUrl, hello, _buffer, _sequence, BuildAndSendSnapshot, Select, OnRejected);
+        _heatmap = new HeatmapPainter(doc);
+        _client = new LiveClient(config.HubUrl, hello, _buffer, _sequence, BuildAndSendSnapshot, Select, OnRejected,
+            ApplyHeatmap, ClearHeatmap);
         _flusher = new DeltaFlusher(_client);
     }
 
@@ -154,6 +157,27 @@ public sealed class ConnectorSession
 
             uidoc.Selection.SetElementIds(ids);
             uidoc.ShowElements(ids);
+        });
+    }
+
+    /// <summary>ApplyHeatmap from the server (spec 06 §12). Background thread → Revit thread (ExternalEvent).</summary>
+    private void ApplyHeatmap(HeatmapDto heatmap)
+    {
+        if (_stopped) return;
+        _dispatcher.Run(app =>
+        {
+            if (_stopped || !_doc.IsValidObject) return;
+            _heatmap.Apply(app, heatmap);
+        });
+    }
+
+    /// <summary>HeatmapCleared from the server. Background thread → Revit thread.</summary>
+    private void ClearHeatmap()
+    {
+        if (_stopped) return;
+        _dispatcher.Run(_ =>
+        {
+            if (_doc.IsValidObject) _heatmap.Clear();
         });
     }
 
