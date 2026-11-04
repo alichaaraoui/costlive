@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import type { EstimateDto } from '../../types/contracts'
-import { useBenchmark } from '../../api/pending'
+import { useBenchmark } from '../../api/reporting'
+import { useProjectContext } from '../shell/ProjectContext'
 import {
   formatArea,
   formatCarbon,
@@ -20,7 +21,8 @@ export function unpricedSummary(estimate: EstimateDto): string {
 
 /** Four context figures on one sheet, separated by hairlines. */
 export function KpiStrip({ estimate, unpricedHref, buildingType }: { estimate: EstimateDto; unpricedHref: string; buildingType?: string | null }) {
-  const bench = useBenchmark(buildingType)
+  const { projectId } = useProjectContext()
+  const bench = useBenchmark(projectId, buildingType)
   const b = bench.data
   const carbon = estimate.carbon
   return (

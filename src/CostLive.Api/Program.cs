@@ -73,6 +73,7 @@ app.MapPlatformEndpoints();
 app.MapProjectEndpoints();
 app.MapMappingEndpoints();
 app.MapLibraryEndpoints();
+app.MapRatesAndReportingEndpoints();   // M10: versions, rate import, milestones, export, benchmarks
 app.MapHub<LiveHub>(HubNames.Path);
 
 app.Run();

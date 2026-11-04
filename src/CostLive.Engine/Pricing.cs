@@ -60,6 +60,31 @@ public sealed record MappingRule(
 
 public sealed record Markup(string Name, decimal Percent, int SortOrder);   // 0.08 = 8%
 
+/// <summary>
+/// Project escalation setting (spec 02 §17): escalate rates from the library version's cost index date to the
+/// midpoint of construction at <see cref="AnnualRate"/> per year. Dates are inputs; the engine never reads a clock.
+/// </summary>
+public sealed record Escalation(DateOnly MidpointDate, decimal AnnualRate)
+{
+    /// <summary>Name of the markup the computed escalation replaces (or appends when absent).</summary>
+    public const string MarkupName = "Escalation";
+
+    /// <summary>
+    /// Compound per whole year, linear inside the last part-year, in decimal:
+    /// <c>(1 + r)^n × (1 + r × d / 365) − 1</c> with <c>n</c> whole 365-day years and <c>d</c> the remaining days,
+    /// rounded to 4 decimals. A midpoint on or before the index date escalates by 0.
+    /// </summary>
+    public decimal PercentFrom(DateOnly costIndexDate)
+    {
+        var days = MidpointDate.DayNumber - costIndexDate.DayNumber;
+        if (days <= 0) return 0m;
+        var factor = 1m;
+        for (var i = 0; i < days / 365; i++) factor *= 1m + AnnualRate;
+        factor *= 1m + AnnualRate * (days % 365) / 365m;
+        return Math.Round(factor - 1m, 4, MidpointRounding.AwayFromZero);
+    }
+}
+
 public sealed record PricingContext(
     IReadOnlyList<CostItem> Items,
     IReadOnlyList<MappingRule> Rules,
@@ -69,9 +94,39 @@ public sealed record PricingContext(
     double? GrossFloorAreaOverrideSf,
     bool IsSampleData,
     DesignStage Stage = DesignStage.SchematicDesign,
-    decimal BudgetNearPercent = PricingContext.DefaultBudgetNearPercent)
+    decimal BudgetNearPercent = PricingContext.DefaultBudgetNearPercent,
+    DateOnly? CostIndexDate = null,
+    Escalation? Escalation = null,
+    string? LibraryName = null)
 {
     public const decimal DefaultBudgetNearPercent = 0.03m;
+
+    /// <summary>
+    /// Markups as priced (spec 02 §17): with an <see cref="Escalation"/> and a <see cref="CostIndexDate"/>, the markup
+    /// named <c>Escalation</c> takes the computed percent (appended last when the project has none). Otherwise <see cref="Markups"/>.
+    /// </summary>
+    public IReadOnlyList<Markup> EffectiveMarkups
+    {
+        get
+        {
+            if (Escalation is null || CostIndexDate is not { } indexDate) return Markups;
+            var percent = Escalation.PercentFrom(indexDate);
+            var replaced = false;
+            var result = new List<Markup>(Markups.Count + 1);
+            foreach (var m in Markups)
+            {
+                if (string.Equals(m.Name.Trim(), Escalation.MarkupName, StringComparison.OrdinalIgnoreCase))
+                {
+                    result.Add(m with { Percent = percent });
+                    replaced = true;
+                }
+                else result.Add(m);
+            }
+            if (!replaced)
+                result.Add(new Markup(Escalation.MarkupName, percent, Markups.Count == 0 ? 0 : Markups.Max(m => m.SortOrder) + 1));
+            return result;
+        }
+    }
 
     /// <summary>Categories whose elements can be priced layer by layer (spec 02 §10).</summary>
     public static readonly IReadOnlyList<string> AssemblyCategories =
@@ -132,6 +187,8 @@ public sealed record PricingContext(
         foreach (var m in Markups.Where(m => m.Percent < 0 || m.Percent > 1))
             errors.Add($"Markup {m.Name}: percent must be in [0, 1]");
         if (BudgetNearPercent < 0 || BudgetNearPercent >= 1) errors.Add("Budget near percent must be in [0, 1)");
+        if (Escalation is { AnnualRate: < 0 or >= 1 }) errors.Add("Escalation rate must be in [0, 1)");
+        if (EffectiveMarkups.Any(m => m.Percent > 1)) errors.Add("Computed escalation must not exceed 100%");
 
         if (errors.Count > 0) throw new PricingConfigException(errors);
     }

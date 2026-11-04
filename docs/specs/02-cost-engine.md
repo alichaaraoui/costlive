@@ -44,7 +44,12 @@ public sealed record PricingContext(
     double? GrossFloorAreaOverrideSf,
     bool IsSampleData,
     DesignStage Stage = DesignStage.SchematicDesign,   // §13
-    decimal BudgetNearPercent = 0.03m);                // §13
+    decimal BudgetNearPercent = 0.03m,                 // §13
+    DateOnly? CostIndexDate = null,                    // §17: the pinned library version's index date
+    Escalation? Escalation = null,                     // §17: project midpoint + annual rate
+    string? LibraryName = null);                       // passed through to EstimateDto.LibraryName
+
+public sealed record Escalation(DateOnly MidpointDate, decimal AnnualRate);   // §17
 ```
 
 A rule's **kind** follows from its fields:
@@ -63,7 +68,7 @@ Element conditions (type, family, param) apply to every kind; specificity counts
 - rule unit mismatch: `Area→SF`, `Volume→CY`, `Length→LF`, `Count→EA` only;
 - `ParamKey` without `ParamValue` or the reverse;
 - `LocationFactor <= 0`, negative rate, waste outside `[0, 1)`, markup percent outside `[0, 1]`;
-- negative carbon factor; `BudgetNearPercent` outside `[0, 1)`;
+- negative carbon factor; `BudgetNearPercent` outside `[0, 1)`; `Escalation.AnnualRate` outside `[0, 1)`; a computed escalation above 100%;
 - layer rules: category not in `OST_Walls`, `OST_Floors`, `OST_Roofs`, `OST_Ceilings`; quantity other than `Area`/`Volume`; unknown `LayerFunction`;
 - `LayerFunction` without `MaterialContains`;
 - finish rules: category not `OST_Rooms`, a `LayerFunction`, or a quantity other than `Area` (floor, wall, ceiling) / `Length` (base);
@@ -139,7 +144,7 @@ cost = GFA × (1 + waste) × rate × locationFactor
 2. **Lines**: group priced lines of included elements by `CostItemCode`. `Quantity` = Σ qty, rounded to 2. `Total` = round(Σ cost, 2). `UnitRate` = round(rate × locationFactor, 2). `ElementIds` = distinct element ids, ascending; `ElementCount` = their count (an element with two layers of the same item counts once). `Source` = §12. Add one line per allowance item (`IsAllowance = true`, `Source = Allowance`, `ElementIds` empty, `Quantity` = GFA rounded to 2). Skip allowance lines when GFA = 0.
 3. **Divisions**: a line's division code = first 3 characters of the item's `Uniformat` (`"B2010"` → `"B20"`). Division total = Σ rounded line totals. Divisions sorted by code; lines inside by `Total` descending, then code.
 4. **Direct cost** = Σ division totals.
-5. **Markups**, sorted by `SortOrder`, **compounding**: `amount = round(runningSubtotal × percent, 2)`, `runningSubtotal += amount`.
+5. **Markups** (`PricingContext.EffectiveMarkups`, §17), sorted by `SortOrder`, **compounding**: `amount = round(runningSubtotal × percent, 2)`, `runningSubtotal += amount`.
 6. **Total** = direct + Σ markup amounts.
 7. **CostPerSf** = round(total / GFA, 2), or null when GFA = 0.
 8. **Variance** = total − budget, or null without a budget.
@@ -358,6 +363,20 @@ Suggestions are computed once per unpriced type per pricing context (cached in t
 `HeatmapBuilder` (spec 01 §7.5, spec 06 §12): values are the direct cost of included, priced building elements (Σ line cost, rounded to cents; rooms, areas, unpriced and secondary elements are left out). Metric `cost` uses the element cost; `costPerSf` divides by the element's `AreaSf` and skips elements without area. Sort by value then element id; with n values, an element's bucket is `⌊firstRank × 5 / n⌋`, where `firstRank` is the index of the first element with the same value, so equal values always share a bucket. Empty buckets are omitted. Colors (cheapest first, ColorBrewer YlOrRd): `#FFFFB2`, `#FECC5C`, `#FD8D3C`, `#F03B20`, `#BD0026`. `From`/`To` are the bucket's lowest and highest values.
 
 **E21: Heatmap.** Values 10, 10, 20, 30, …, 90 for ids 1–10 → five buckets of two: `[1, 2]` (10–10) … `[9, 10]` (80–90). Three equal values → one `#FFFFB2` bucket.
+
+## 17. Escalation to the midpoint of construction (M10)
+
+Rates are current as of the pinned library version's **cost index date** (spec 03 `cost_library_versions`). A project can set a **construction midpoint** and an **annual escalation rate**; the API passes both dates in (`CostIndexDate`, `Escalation`), so the engine still never reads a clock.
+
+```
+days    = MidpointDate − CostIndexDate            (≤ 0 → percent 0)
+n, d    = days ÷ 365, days mod 365                (whole 365-day years, remaining days)
+percent = round((1 + r)ⁿ × (1 + r × d / 365) − 1, 4)     // decimal only: compound per year, linear inside the last part-year
+```
+
+**Relation to the Escalation markup.** The default markups end with a fixed `Escalation 3%` (appendix B). When the project has an escalation setting **and** the version has a cost index date, `EffectiveMarkups` replaces the percent of the markup named `Escalation` (case-insensitive, trimmed) with the computed one, keeping its position; a project without such a markup gets one appended last (`SortOrder` = max + 1). Without the setting, the markups apply as configured. The computed markup shows in `EstimateDto.Markups` like any other (its `Percent` is the computed value), so the dashboard, option totals (§14) and exports need nothing extra. Escalating line rates instead was rejected: it would hide escalation inside every unit rate and break "rate × quantity" traceability (architecture R3).
+
+**E23: Escalation.** Index date 2026-01-01, midpoint 2028-07-01 (912 days = 2 years + 182 days), rate 4%: `1.04² × (1 + 0.04 × 182/365) − 1 = 0.1032`. E3's markups with this escalation: Escalation `0.1032 × 130,680.00 = 13,486.18` → **total 144,166.18**. Midpoint 2027-01-01 at 5% → exactly 0.05. A midpoint on or before the index date → 0. Without a midpoint or without an index date → E3's 134,600.40.
 
 ## Appendix A: Sample library (SAMPLE, illustrative rates and carbon factors, not from any licensed source)
 

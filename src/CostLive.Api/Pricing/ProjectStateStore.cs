@@ -61,6 +61,7 @@ public sealed class ProjectStateStore(IDbContextFactory<CostLiveDbContext> dbFac
 
         state.Estimate = state.Revision == 0 && state.ElementCount == 0
             ? EstimateDto.Empty(projectId, clock.GetUtcNow(), pricer.Context.IsSampleData, project.Budget)
+                with { LibraryName = pricer.Context.LibraryName, CostIndexDate = pricer.Context.CostIndexDate }
             : state.Aggregate().ToDto(projectId, state.Revision, clock.GetUtcNow(), lastChange);
 
         return state;

@@ -17,6 +17,10 @@ public sealed class CostLiveDbContext(DbContextOptions<CostLiveDbContext> option
     public DbSet<ChangeEvent> ChangeEvents => Set<ChangeEvent>();
     public DbSet<EstimateSnapshot> EstimateSnapshots => Set<EstimateSnapshot>();
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
+    public DbSet<CostLibraryVersion> CostLibraryVersions => Set<CostLibraryVersion>();
+    public DbSet<RateImport> RateImports => Set<RateImport>();
+    public DbSet<EstimateMilestone> EstimateMilestones => Set<EstimateMilestone>();
+    public DbSet<Benchmark> Benchmarks => Set<Benchmark>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -47,12 +51,23 @@ public sealed class CostLiveDbContext(DbContextOptions<CostLiveDbContext> option
             e.Property(x => x.Currency).HasColumnType("char(3)").HasDefaultValue("USD");
             e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
             e.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.CostLibraryId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<CostLibrary>().WithMany().HasForeignKey(x => x.BasedOnLibraryId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CostLibraryVersion>(e =>
+        {
+            e.ToTable("cost_library_versions");
+            e.HasIndex(x => new { x.CostLibraryId, x.Version }).IsUnique();
+            e.HasOne(x => x.CostLibrary).WithMany().HasForeignKey(x => x.CostLibraryId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy);
         });
 
         b.Entity<CostItemEntity>(e =>
         {
             e.ToTable("cost_items");
-            e.HasIndex(x => new { x.CostLibraryId, x.Code }).IsUnique();
+            e.HasIndex(x => new { x.CostLibraryVersionId, x.Code }).IsUnique();
+            e.HasIndex(x => x.CostLibraryId);
+            e.HasOne<CostLibraryVersion>().WithMany().HasForeignKey(x => x.CostLibraryVersionId).OnDelete(DeleteBehavior.Cascade);
             e.Property(x => x.Rate).HasPrecision(12, 4);
             e.Property(x => x.WasteFactor).HasPrecision(6, 4).HasDefaultValue(0m);
             e.Property(x => x.CarbonFactor).HasPrecision(12, 4);
@@ -64,6 +79,8 @@ public sealed class CostLiveDbContext(DbContextOptions<CostLiveDbContext> option
             e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
             e.HasOne(x => x.CostLibrary).WithMany().HasForeignKey(x => x.CostLibraryId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.LocationFactor).WithMany().HasForeignKey(x => x.LocationFactorId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.CostLibraryVersion).WithMany().HasForeignKey(x => x.CostLibraryVersionId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.EscalationRate).HasPrecision(6, 4);
             e.Property(x => x.Budget).HasPrecision(14, 2);
             e.Property(x => x.DesignStage).HasDefaultValue("SchematicDesign");
             // Default for existing rows; the sentinel makes EF always send the value, so an explicit 0 is kept.
@@ -134,6 +151,39 @@ public sealed class CostLiveDbContext(DbContextOptions<CostLiveDbContext> option
             e.Property(x => x.TotalCost).HasPrecision(14, 2);
             e.Property(x => x.CostPerSf).HasPrecision(14, 2);
             e.Property(x => x.Payload).HasColumnType("jsonb");
+        });
+
+        b.Entity<RateImport>(e =>
+        {
+            e.ToTable("rate_imports");
+            e.HasIndex(x => new { x.OrganizationId, x.CreatedAt });
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+            e.HasOne<CostLibrary>().WithMany().HasForeignKey(x => x.CostLibraryId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<CostLibraryVersion>().WithMany().HasForeignKey(x => x.CommittedVersionId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy);
+            e.Property(x => x.Payload).HasColumnType("jsonb");
+        });
+
+        b.Entity<EstimateMilestone>(e =>
+        {
+            e.ToTable("estimate_milestones");
+            e.HasIndex(x => new { x.ProjectId, x.FrozenAt });
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<CostLibraryVersion>().WithMany().HasForeignKey(x => x.CostLibraryVersionId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.FrozenBy);
+            e.Property(x => x.TotalCost).HasPrecision(14, 2);
+            e.Property(x => x.CostPerSf).HasPrecision(14, 2);
+            e.Property(x => x.Payload).HasColumnType("jsonb");
+        });
+
+        b.Entity<Benchmark>(e =>
+        {
+            e.ToTable("benchmarks");
+            e.HasIndex(x => x.BuildingType).IsUnique();
+            e.Property(x => x.LowPerSf).HasPrecision(14, 2);
+            e.Property(x => x.MedianPerSf).HasPrecision(14, 2);
+            e.Property(x => x.HighPerSf).HasPrecision(14, 2);
+            e.HasData(SampleBenchmarks.All);
         });
 
         b.Entity<AuditLogEntry>(e =>

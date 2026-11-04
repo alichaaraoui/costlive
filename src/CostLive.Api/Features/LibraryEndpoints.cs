@@ -14,11 +14,16 @@ public static class LibraryEndpoints
                 .Select(l => new CostLibraryDto(l.Id, l.Name, l.Source, l.IsSample))
                 .ToListAsync(ct));
 
-        app.MapGet("/api/cost-libraries/{id:guid}/items", async (Guid id, string? search, string? unit, CostLiveDbContext db, CancellationToken ct) =>
+        // M10: items of one version; latest when versionId is omitted (spec 04 §7).
+        app.MapGet("/api/cost-libraries/{id:guid}/items", async (Guid id, string? search, string? unit, Guid? versionId, CostLiveDbContext db, CancellationToken ct) =>
         {
             if (!await ProjectEndpoints.LibraryVisibleAsync(db, id, ct)) return Results.NotFound();
+            var version = versionId is { } vid
+                ? await db.CostLibraryVersions.AsNoTracking().SingleOrDefaultAsync(v => v.Id == vid && v.CostLibraryId == id, ct)
+                : await LibraryVersions.LatestAsync(db, id, ct);
+            if (version is null) return Results.NotFound();
 
-            var query = db.CostItems.AsNoTracking().Where(i => i.CostLibraryId == id);
+            var query = db.CostItems.AsNoTracking().Where(i => i.CostLibraryVersionId == version.Id);
             if (!string.IsNullOrWhiteSpace(unit)) query = query.Where(i => i.Unit == unit);
             if (!string.IsNullOrWhiteSpace(search))
             {

@@ -62,9 +62,10 @@ Deltas never use status green/red: text stays ink, the sign is explicit (`+$46,3
 web/src/
   main.tsx, App.tsx, routes.tsx
   types/contracts.ts        mirror of spec 01 (incl. §7 extensions)
-  types/api.ts              spec 04 §2 types + planned M10–M11 types
+  types/api.ts              spec 04 §2 and §7–9 types + planned M11 types
   api/client.ts             fetch wrapper, ProblemDetails → ApiError, swappable transport (demo)
   api/queries.ts            React Query hooks for endpoints that exist
+  api/reporting.ts          M10: library versions, rate import, milestones, export, benchmark (spec 04 §7–9)
   api/pending.ts            endpoints the API does not serve yet (§9)
   live/                     connection.ts, useLiveEstimate.ts (§5)
   lib/                      format, budget, theme, motion, categories, demoFlag, useNow
@@ -131,15 +132,15 @@ Coverage header (`98.8% of the model is priced. 3 types unpriced (9 elements) ar
 
 ### Rates
 
-Library strip (library + version + SAMPLE, cost index date, location factor), cost item browser (works today: `/cost-libraries/{id}/items?search=`, marks items used in the estimate), *Import your rates* (placeholder drop zone and the upload → preview → commit steps, `Arrives with M10`), *Library versions* (from `fetchLibraryVersions`, placeholder when absent).
+Library strip (library + pinned version + SAMPLE, cost index date or escalation midpoint, location factor), cost item browser (items of the pinned version, `?versionId=`; marks items used in the estimate). *Import your rates* (UC7): drop zone or *Choose file* (.xlsx), cost index date, "the sheet is the whole library" (replace vs merge), *Template* download; upload → *Review the import* (counts added / changed / removed / same / errors / warnings, a diff table filtered Changes · Issues · All rows with old → new rate and row issues, removed items struck through) → *Save as vN* (disabled while there are errors) → *Upgrade project to vN*. *Library versions*: the project's library family (`GET /projects/{id}/library-versions`), pinned tag, *Upgrade* for newer versions and *Use* for older ones (`PUT /projects/{id}/library-version`, re-prices live).
 
 ### Reports
 
-Printable estimate summary laid out like a sheet with a title block (stage, revision, date, library, data). **Print summary** works now (`window.print()`, rail and controls hidden by `@media print`). PDF / Excel buttons are disabled until M10. Milestones: list, *Freeze current* (name + stage), compare two milestones by division.
+Printable estimate summary laid out like a sheet with a title block (stage, revision, date, library, data). **Print summary** works now (`window.print()`, rail and controls hidden by `@media print`). Header PDF / Excel download the current estimate (`GET /projects/{id}/export`); the *Exports* card downloads the current estimate or any milestone. Milestones: list (stage, revision, date, library, delta vs now), *Freeze current* (name + SD/DD/CD/Concept/Custom), compare any milestone with another or with the current estimate by division (expand a division for its line deltas, quantities A → B), markup deltas and total.
 
 ### Settings
 
-Two-column groups (explanation left, controls right): Budget, Design stage (with its range), Location factor, GFA override, Markups (rename, %, reorder, add, remove). One sticky save bar; saving PATCHes the project and PUTs markups, the estimate updates through the hub. Then Team and *Share with your contractor* (M11 placeholders unless the endpoints answer).
+Two-column groups (explanation left, controls right): Budget (with the near band %), Design stage (with its range), Escalation (construction midpoint + annual rate, preview of the computed percent from the cost index date; empty = fixed Escalation markup), Location factor, GFA override, Markups (rename, %, reorder, add, remove). One sticky save bar; saving PATCHes the project and PUTs markups, the estimate updates through the hub. Then Team and *Share with your contractor* (M11 placeholders unless the endpoints answer).
 
 ## 5. Live data (`useLiveEstimate(projectId)`)
 
@@ -149,7 +150,7 @@ Two-column groups (explanation left, controls right): Budget, Design stage (with
 - `ConnectorStatus`: update the status pill and `canSelect`.
 - `BudgetAlert` (contracts §7.5): kept in `alerts` (deduped by revision, 5 max); `ProjectProvider` turns each into a toast (`Over budget by $18k` / `Near budget · $40k left` / `Back under budget`, with total vs budget); dismissing the toast calls `dismissAlert`.
 - `selectInRevit(ids)` → `RequestSelect` (max 5,000 ids), only while Revit is connected; the UI confirms with a toast.
-- `requestHeatmap(metric)` / `clearHeatmap()` → `RequestHeatmap(projectId, 'cost' | 'costPerSf')` / `ClearHeatmap(projectId)`. The dashboard never receives `HeatmapDto` (it goes to connectors), so the on/off state and metric live in `ProjectProvider` (per tab, `sessionStorage`) and the legend is a fixed 5-step sequential blue ramp, light = lower cost.
+- `requestHeatmap(metric)` / `clearHeatmap()` → `RequestHeatmap(projectId, 'cost' | 'costPerSf')` / `ClearHeatmap(projectId)`. `RequestHeatmap` returns the `HeatmapDto` it sent to the connector (spec 04 §3); the legend draws its buckets (the same colors Revit shows, cheapest first, each with its value range and element count) in the popover and under the embedded switch. The on/off state and metric live in `ProjectProvider` (per tab, `sessionStorage`); after a reload the legend waits for the next request.
 - The change feed on screen merges the live feed with `/timeline` (deduped by revision, newest first, 50 max); pricing changes carry a tag icon.
 
 ## 6. States
@@ -177,7 +178,7 @@ Single column for Revit's dock pane (designed at 360 px, min 300): project name 
 
 - `installDemo()` swaps the REST transport (`setTransport`) for one that answers every spec 04 path and every `api/pending.ts` path from a `DemoServer`, and swaps the hub factory for a `DemoHub`.
 - `DemoServer` holds the Demo Building model (`test/fixtures/demoModel.ts`: line specs priced by a small display-only engine, so totals always add up) and, every 4.5 s, applies the next scripted modeling move (partitions, windows, slab, facade swap…), re-prices, pushes `EstimateUpdated`, appends the timeline, and sends a `BudgetAlert` when the status crosses Near / Over / Under. The script drifts over budget and back.
-- Settings, markups, accepting suggestions and assigning cost items all work and re-price live; milestones, members, share links, library versions and benchmarks answer with sample data; rate import and export answer 501 so their placeholders show.
+- Settings, markups, accepting suggestions and assigning cost items all work and re-price live; milestones (freeze, compare with scaled division and line deltas), library versions (pin re-prices), rate import (a plausible preview for any .xlsx; a file name containing "error" shows the blocked path), benchmarks and the heatmap answer from `demo/demoReporting.ts`. Exports download a one-page text PDF or a CSV (the real API returns QuestPDF and .xlsx); members and share links answer with sample data.
 - Three projects: Demo Building (live), plus two that were never connected (no-model state).
 - The top bar shows a DEMO tag.
 
@@ -185,18 +186,10 @@ Single column for Revit's dock pane (designed at 360 px, min 300): project name 
 
 | Function | Request | Milestone |
 |---|---|---|
-| `fetchLibraryVersions(libraryId)` | `GET /api/cost-libraries/{id}/versions` | M10 |
-| `previewRateImport(libraryId, file)` | `POST /api/cost-libraries/{id}/imports` | M10 |
-| `commitRateImport(libraryId, importId)` | `POST /api/cost-libraries/{id}/imports/{importId}/commit` | M10 |
-| `fetchMilestones(projectId)` | `GET /api/projects/{id}/milestones` | M10 |
-| `createMilestone(projectId, body)` | `POST /api/projects/{id}/milestones` | M10 |
-| `compareMilestones(projectId, a, b)` | `GET /api/projects/{id}/milestones/compare?a=&b=` | M10 |
-| `exportEstimateUrl(projectId, format)` | `GET /api/projects/{id}/export?format=pdf\|xlsx` | M10 |
-| `fetchBenchmark(buildingType)` | `GET /api/benchmarks?buildingType=` | M10 |
 | `fetchMembers(projectId)` / `inviteMember` | `GET/POST /api/projects/{id}/members` | M11 |
 | `fetchShareLinks(projectId)` / `createShareLink` | `GET/POST /api/projects/{id}/share-links` | M11 |
 
-Also expected: `ProjectDetail.designStage` and `UpdateProject.designStage` (M9 range by stage). Response shapes are in `types/api.ts` (planned section); spec 04 is authoritative once the endpoints land.
+M10 endpoints moved to `api/reporting.ts` when the API shipped them (spec 04 §7–9). Response shapes are in `types/api.ts` (planned section); spec 04 is authoritative once the endpoints land.
 
 ## 10. Formatting
 
@@ -213,6 +206,6 @@ WCAG AA contrast for text in both themes; color is never the only signal (status
 - `format.ts` unit tests (money, compact millions, deltas, percent, carbon, ranges, stages).
 - `useLiveEstimate`: ignores older revisions, caps the feed at 50, appends the timeline, budget alerts (dedupe, other projects, dismiss), heatmap gated on the connector.
 - Unpriced dialog filters units by category.
-- App tests on demo mode (`test/renderApp.tsx`): overview figures and plain-language budget, division order and links, select-in-Revit + toast, live tick + budget-crossing toast, disconnected banner, v1 estimate degradation, no-model state, breakdown expand/filter/search/`?open=`, options comparison, one-click suggestion accept, embedded pane + heatmap switch, rail navigation, reports placeholders, settings save, theme toggle.
+- App tests on demo mode (`test/renderApp.tsx`): overview figures and plain-language budget, division order and links, select-in-Revit + toast, live tick + budget-crossing toast, disconnected banner, v1 estimate degradation, no-model state, breakdown expand/filter/search/`?open=`, options comparison, one-click suggestion accept, embedded pane + heatmap switch and bucket legend, rail navigation, rate import (upload → preview → commit → upgrade; blocked by errors), reports (export download, freeze, compare with current), settings save, escalation, theme toggle.
 - Demo server: ticks are consistent revisions, budget alerts on crossings; fixtures add up.
 - `npm run build` has zero type errors.

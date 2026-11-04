@@ -5,7 +5,7 @@ import type { DesignStage } from '../../types/contracts'
 import { useLocationFactors, useMarkups, useSaveMarkups, useUpdateProject } from '../../api/queries'
 import { isNotAvailable, useCreateShareLink, useMembers, useShareLinks } from '../../api/pending'
 import { ApiError } from '../../api/client'
-import { formatDate, formatSignedPercent, formatStage } from '../../lib/format'
+import { escalationPercent, formatDate, formatPercent, formatSignedPercent, formatStage } from '../../lib/format'
 import { PageHeader } from '../../components/Card'
 import { Button, IconButton } from '../../components/Button'
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, SpinnerIcon, TrashIcon } from '../../components/Icons'
@@ -64,7 +64,7 @@ const labelCls = 'mb-1.5 block text-[12.5px] font-medium text-ink-2'
 const hintCls = 'mt-1.5 text-[12px] text-muted'
 
 function EstimateSettings({ project }: { project: ProjectDetail }) {
-  const ids = { budget: useId(), location: useId(), gfa: useId(), stage: useId() }
+  const ids = { budget: useId(), near: useId(), location: useId(), gfa: useId(), stage: useId(), midpoint: useId(), escRate: useId() }
   const ctx = useProjectContext()
   const factors = useLocationFactors()
   const markupsQ = useMarkups(project.id)
@@ -74,6 +74,10 @@ function EstimateSettings({ project }: { project: ProjectDetail }) {
   const [budget, setBudget] = useState(project.budget != null ? project.budget.toLocaleString('en-US') : '')
   const [gfa, setGfa] = useState(project.gfaOverrideSf != null ? project.gfaOverrideSf.toLocaleString('en-US') : '')
   const [stage, setStage] = useState<DesignStage>(project.designStage ?? 'SchematicDesign')
+  const savedNear = project.budgetNearPercent ?? 0.03
+  const [near, setNear] = useState(trimPct(savedNear * 100))
+  const [midpoint, setMidpoint] = useState(project.escalationMidpoint ?? '')
+  const [escRate, setEscRate] = useState(project.escalationRate != null ? trimPct(project.escalationRate * 100) : '')
   const [locationId, setLocationId] = useState(project.locationFactor.id)
   const [rows, setRows] = useState<MarkupRow[] | null>(null)
   const loadedRows = useMemo(() => (markupsQ.data ? toRows(markupsQ.data) : null), [markupsQ.data])
@@ -118,6 +122,20 @@ function EstimateSettings({ project }: { project: ProjectDetail }) {
     }
     if (locationId !== project.locationFactor.id) body.locationFactorId = locationId
     if (stage !== (project.designStage ?? 'SchematicDesign')) body.designStage = stage
+    const nearN = Number(near)
+    if (near.trim() === '' || !Number.isFinite(nearN) || nearN < 0 || nearN >= 100) return setFormError('Near budget band must be a percent from 0 to below 100.')
+    if (toFraction(near) !== savedNear) body.budgetNearPercent = toFraction(near)
+    if (midpoint === '' && escRate.trim() === '') {
+      if (project.escalationMidpoint != null || project.escalationRate != null) body.clearEscalation = true
+    } else {
+      const r = Number(escRate)
+      if (midpoint === '' || escRate.trim() === '') return setFormError('Escalation needs both the construction midpoint and the annual rate.')
+      if (!Number.isFinite(r) || r < 0 || r >= 100) return setFormError('Escalation rate must be a percent from 0 to below 100.')
+      if (midpoint !== project.escalationMidpoint || toFraction(escRate) !== project.escalationRate) {
+        body.escalationMidpoint = midpoint
+        body.escalationRate = toFraction(escRate)
+      }
+    }
 
     let markupsBody: MarkupDto[] | null = null
     if (rows) {
@@ -143,10 +161,13 @@ function EstimateSettings({ project }: { project: ProjectDetail }) {
 
   const selectedFactor = factors.data?.find((f) => f.id === locationId) ?? project.locationFactor
   const stageRange = STAGES.find((s) => s.value === stage)!.range
+  const indexDate = project.libraryVersion?.costIndexDate ?? ctx.estimate?.costIndexDate ?? null
+  const escPreview =
+    indexDate && midpoint && escRate.trim() !== '' && Number.isFinite(Number(escRate)) ? escalationPercent(indexDate, midpoint, toFraction(escRate)) : null
 
   return (
     <form onSubmit={submit} noValidate>
-      <Group title="Budget" description="The target the estimate is measured against. Near budget means within 3% under it.">
+      <Group title="Budget" description={`The target the estimate is measured against. Near budget means within ${formatPercent(savedNear, 0)} under it.`}>
         <label htmlFor={ids.budget} className={labelCls}>
           Construction budget
         </label>
@@ -162,6 +183,14 @@ function EstimateSettings({ project }: { project: ProjectDetail }) {
           />
         </div>
         <p className={hintCls}>Leave empty to clear the budget.</p>
+        <label htmlFor={ids.near} className={`${labelCls} mt-4`}>
+          Near budget band
+        </label>
+        <div className="relative max-w-[120px]">
+          <input id={ids.near} inputMode="decimal" value={near} onChange={(e) => setNear(e.target.value)} className="field num pr-7 text-right" />
+          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[13px] text-muted">%</span>
+        </div>
+        <p className={hintCls}>Totals this close under the budget show as Near.</p>
       </Group>
 
       <Group title="Design stage" description="Sets how wide the accuracy range is. Narrow it as the design firms up.">
@@ -177,6 +206,34 @@ function EstimateSettings({ project }: { project: ProjectDetail }) {
         </select>
         <p className={`${hintCls} num`}>
           Range {formatSignedPercent(stageRange[0], 0)} / {formatSignedPercent(stageRange[1], 0)} around the estimate.
+        </p>
+      </Group>
+
+      <Group
+        title="Escalation"
+        description="Escalates rates from the library’s cost index date to the midpoint of construction. While set, it replaces the fixed Escalation markup."
+      >
+        <div className="flex flex-wrap gap-3">
+          <div>
+            <label htmlFor={ids.midpoint} className={labelCls}>
+              Construction midpoint
+            </label>
+            <input id={ids.midpoint} type="date" value={midpoint} onChange={(e) => setMidpoint(e.target.value)} className="field num w-[180px]" />
+          </div>
+          <div>
+            <label htmlFor={ids.escRate} className={labelCls}>
+              Annual rate
+            </label>
+            <div className="relative w-[120px]">
+              <input id={ids.escRate} inputMode="decimal" value={escRate} onChange={(e) => setEscRate(e.target.value)} placeholder="None" className="field num pr-7 text-right" />
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[13px] text-muted">%</span>
+            </div>
+          </div>
+        </div>
+        <p className={`${hintCls} num`}>
+          {escPreview != null && indexDate
+            ? `Escalation ${formatSignedPercent(escPreview, 2)} from the cost index date, ${formatDate(`${indexDate}T12:00:00Z`)}.`
+            : 'Leave both empty to use the fixed Escalation markup.'}
         </p>
       </Group>
 

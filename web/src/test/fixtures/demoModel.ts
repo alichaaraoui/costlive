@@ -52,6 +52,9 @@ export interface DemoModel {
   optionSets: { name: string; options: OptionSpec[] }[]
   lastChange: EstimateDto['lastChange']
   warnings: string[]
+  /** Pinned library version (M10); defaults to SAMPLE v3. */
+  libraryName?: string
+  costIndexDate?: string
 }
 
 export const DIVISIONS: Record<string, string> = {
@@ -197,8 +200,8 @@ export function priceModel(model: DemoModel): EstimateDto {
     budgetStatus: budgetStatusFor(totalCost, model.budget, model.nearBand),
     carbon: { totalKgCo2e: carbonTotal, kgCo2ePerSf: gfa > 0 ? Math.round((carbonTotal / gfa) * 10) / 10 : null, isSampleData: true },
     optionSets,
-    libraryName: 'Sample Library 2026 · v3',
-    costIndexDate: '2026-10-01',
+    libraryName: model.libraryName ?? 'Sample Library 2026 · v3',
+    costIndexDate: model.costIndexDate ?? '2026-10-01',
   }
 }
 

@@ -72,6 +72,180 @@ namespace CostLive.Api.Data.Migrations
                     b.ToTable("audit_log", (string)null);
                 });
 
+            modelBuilder.Entity("CostLive.Api.Data.Benchmark", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BuildingType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("building_type");
+
+                    b.Property<decimal>("HighPerSf")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("high_per_sf");
+
+                    b.Property<bool>("IsSample")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_sample");
+
+                    b.Property<decimal>("LowPerSf")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("low_per_sf");
+
+                    b.Property<decimal>("MedianPerSf")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("median_per_sf");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("SourceNote")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source_note");
+
+                    b.HasKey("Id")
+                        .HasName("pk_benchmarks");
+
+                    b.HasIndex("BuildingType")
+                        .IsUnique()
+                        .HasDatabaseName("ix_benchmarks_building_type");
+
+                    b.ToTable("benchmarks", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-0000000f0001"),
+                            BuildingType = "office",
+                            HighPerSf = 380m,
+                            IsSample = true,
+                            LowPerSf = 210m,
+                            MedianPerSf = 280m,
+                            Name = "Office",
+                            SourceNote = "SAMPLE: illustrative national $/SF ranges for the prototype, not from any licensed source"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-0000000f0002"),
+                            BuildingType = "mixed-use",
+                            HighPerSf = 340m,
+                            IsSample = true,
+                            LowPerSf = 200m,
+                            MedianPerSf = 255m,
+                            Name = "Mixed-use",
+                            SourceNote = "SAMPLE: illustrative national $/SF ranges for the prototype, not from any licensed source"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-0000000f0003"),
+                            BuildingType = "multifamily",
+                            HighPerSf = 300m,
+                            IsSample = true,
+                            LowPerSf = 170m,
+                            MedianPerSf = 225m,
+                            Name = "Multifamily residential",
+                            SourceNote = "SAMPLE: illustrative national $/SF ranges for the prototype, not from any licensed source"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-0000000f0004"),
+                            BuildingType = "retail",
+                            HighPerSf = 260m,
+                            IsSample = true,
+                            LowPerSf = 140m,
+                            MedianPerSf = 190m,
+                            Name = "Retail",
+                            SourceNote = "SAMPLE: illustrative national $/SF ranges for the prototype, not from any licensed source"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-0000000f0005"),
+                            BuildingType = "k12-school",
+                            HighPerSf = 420m,
+                            IsSample = true,
+                            LowPerSf = 260m,
+                            MedianPerSf = 320m,
+                            Name = "K-12 school",
+                            SourceNote = "SAMPLE: illustrative national $/SF ranges for the prototype, not from any licensed source"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-0000000f0006"),
+                            BuildingType = "higher-ed",
+                            HighPerSf = 560m,
+                            IsSample = true,
+                            LowPerSf = 320m,
+                            MedianPerSf = 420m,
+                            Name = "Higher education",
+                            SourceNote = "SAMPLE: illustrative national $/SF ranges for the prototype, not from any licensed source"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-0000000f0007"),
+                            BuildingType = "healthcare",
+                            HighPerSf = 850m,
+                            IsSample = true,
+                            LowPerSf = 450m,
+                            MedianPerSf = 600m,
+                            Name = "Healthcare",
+                            SourceNote = "SAMPLE: illustrative national $/SF ranges for the prototype, not from any licensed source"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-0000000f0008"),
+                            BuildingType = "laboratory",
+                            HighPerSf = 950m,
+                            IsSample = true,
+                            LowPerSf = 500m,
+                            MedianPerSf = 680m,
+                            Name = "Laboratory",
+                            SourceNote = "SAMPLE: illustrative national $/SF ranges for the prototype, not from any licensed source"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-0000000f0009"),
+                            BuildingType = "hotel",
+                            HighPerSf = 450m,
+                            IsSample = true,
+                            LowPerSf = 250m,
+                            MedianPerSf = 330m,
+                            Name = "Hotel",
+                            SourceNote = "SAMPLE: illustrative national $/SF ranges for the prototype, not from any licensed source"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-0000000f000a"),
+                            BuildingType = "warehouse",
+                            HighPerSf = 180m,
+                            IsSample = true,
+                            LowPerSf = 90m,
+                            MedianPerSf = 130m,
+                            Name = "Warehouse",
+                            SourceNote = "SAMPLE: illustrative national $/SF ranges for the prototype, not from any licensed source"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-0000000f000b"),
+                            BuildingType = "civic",
+                            HighPerSf = 520m,
+                            IsSample = true,
+                            LowPerSf = 300m,
+                            MedianPerSf = 400m,
+                            Name = "Civic and cultural",
+                            SourceNote = "SAMPLE: illustrative national $/SF ranges for the prototype, not from any licensed source"
+                        });
+                });
+
             modelBuilder.Entity("CostLive.Api.Data.ChangeEvent", b =>
                 {
                     b.Property<long>("Id")
@@ -163,6 +337,10 @@ namespace CostLive.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("cost_library_id");
 
+                    b.Property<Guid>("CostLibraryVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cost_library_version_id");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("text")
@@ -197,9 +375,12 @@ namespace CostLive.Api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_cost_items");
 
-                    b.HasIndex("CostLibraryId", "Code")
+                    b.HasIndex("CostLibraryId")
+                        .HasDatabaseName("ix_cost_items_cost_library_id");
+
+                    b.HasIndex("CostLibraryVersionId", "Code")
                         .IsUnique()
-                        .HasDatabaseName("ix_cost_items_cost_library_id_code");
+                        .HasDatabaseName("ix_cost_items_cost_library_version_id_code");
 
                     b.ToTable("cost_items", (string)null);
                 });
@@ -210,6 +391,10 @@ namespace CostLive.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<Guid?>("BasedOnLibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("based_on_library_id");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -243,10 +428,62 @@ namespace CostLive.Api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_cost_libraries");
 
+                    b.HasIndex("BasedOnLibraryId")
+                        .HasDatabaseName("ix_cost_libraries_based_on_library_id");
+
                     b.HasIndex("OrganizationId")
                         .HasDatabaseName("ix_cost_libraries_organization_id");
 
                     b.ToTable("cost_libraries", (string)null);
+                });
+
+            modelBuilder.Entity("CostLive.Api.Data.CostLibraryVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("CostIndexDate")
+                        .HasColumnType("date")
+                        .HasColumnName("cost_index_date");
+
+                    b.Property<Guid>("CostLibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cost_library_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("IsSample")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_sample");
+
+                    b.Property<string>("SourceNote")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source_note");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cost_library_versions");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_cost_library_versions_created_by");
+
+                    b.HasIndex("CostLibraryId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cost_library_versions_cost_library_id_version");
+
+                    b.ToTable("cost_library_versions", (string)null);
                 });
 
             modelBuilder.Entity("CostLive.Api.Data.ElementEntity", b =>
@@ -345,6 +582,73 @@ namespace CostLive.Api.Data.Migrations
                         .HasDatabaseName("ix_elements_project_id_category_type_name");
 
                     b.ToTable("elements", (string)null);
+                });
+
+            modelBuilder.Entity("CostLive.Api.Data.EstimateMilestone", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CostLibraryVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cost_library_version_id");
+
+                    b.Property<decimal?>("CostPerSf")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("cost_per_sf");
+
+                    b.Property<DateTimeOffset>("FrozenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("frozen_at");
+
+                    b.Property<Guid?>("FrozenBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("frozen_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("stage");
+
+                    b.Property<decimal>("TotalCost")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("total_cost");
+
+                    b.HasKey("Id")
+                        .HasName("pk_estimate_milestones");
+
+                    b.HasIndex("CostLibraryVersionId")
+                        .HasDatabaseName("ix_estimate_milestones_cost_library_version_id");
+
+                    b.HasIndex("FrozenBy")
+                        .HasDatabaseName("ix_estimate_milestones_frozen_by");
+
+                    b.HasIndex("ProjectId", "FrozenAt")
+                        .HasDatabaseName("ix_estimate_milestones_project_id_frozen_at");
+
+                    b.ToTable("estimate_milestones", (string)null);
                 });
 
             modelBuilder.Entity("CostLive.Api.Data.EstimateSnapshot", b =>
@@ -684,6 +988,10 @@ namespace CostLive.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("cost_library_id");
 
+                    b.Property<Guid>("CostLibraryVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cost_library_version_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -700,6 +1008,15 @@ namespace CostLive.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasDefaultValue("SchematicDesign")
                         .HasColumnName("design_stage");
+
+                    b.Property<DateOnly?>("EscalationMidpoint")
+                        .HasColumnType("date")
+                        .HasColumnName("escalation_midpoint");
+
+                    b.Property<decimal?>("EscalationRate")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("numeric(6,4)")
+                        .HasColumnName("escalation_rate");
 
                     b.Property<double?>("GfaOverrideSf")
                         .HasColumnType("double precision")
@@ -728,6 +1045,9 @@ namespace CostLive.Api.Data.Migrations
                     b.HasIndex("CostLibraryId")
                         .HasDatabaseName("ix_projects_cost_library_id");
 
+                    b.HasIndex("CostLibraryVersionId")
+                        .HasDatabaseName("ix_projects_cost_library_version_id");
+
                     b.HasIndex("LocationFactorId")
                         .HasDatabaseName("ix_projects_location_factor_id");
 
@@ -735,6 +1055,79 @@ namespace CostLive.Api.Data.Migrations
                         .HasDatabaseName("ix_projects_organization_id");
 
                     b.ToTable("projects", (string)null);
+                });
+
+            modelBuilder.Entity("CostLive.Api.Data.RateImport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("BaseVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("base_version_id");
+
+                    b.Property<Guid?>("CommittedVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("committed_version_id");
+
+                    b.Property<DateOnly>("CostIndexDate")
+                        .HasColumnType("date")
+                        .HasColumnName("cost_index_date");
+
+                    b.Property<Guid>("CostLibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cost_library_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("file_name");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("mode");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload");
+
+                    b.Property<string>("SourceNote")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source_note");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rate_imports");
+
+                    b.HasIndex("CommittedVersionId")
+                        .HasDatabaseName("ix_rate_imports_committed_version_id");
+
+                    b.HasIndex("CostLibraryId")
+                        .HasDatabaseName("ix_rate_imports_cost_library_id");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_rate_imports_created_by");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .HasDatabaseName("ix_rate_imports_organization_id_created_at");
+
+                    b.ToTable("rate_imports", (string)null);
                 });
 
             modelBuilder.Entity("CostLive.Api.Data.User", b =>
@@ -804,14 +1197,44 @@ namespace CostLive.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_cost_items_cost_libraries_cost_library_id");
+
+                    b.HasOne("CostLive.Api.Data.CostLibraryVersion", null)
+                        .WithMany()
+                        .HasForeignKey("CostLibraryVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cost_items_cost_library_versions_cost_library_version_id");
                 });
 
             modelBuilder.Entity("CostLive.Api.Data.CostLibrary", b =>
                 {
+                    b.HasOne("CostLive.Api.Data.CostLibrary", null)
+                        .WithMany()
+                        .HasForeignKey("BasedOnLibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cost_libraries_cost_libraries_based_on_library_id");
+
                     b.HasOne("CostLive.Api.Data.Organization", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")
                         .HasConstraintName("fk_cost_libraries_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("CostLive.Api.Data.CostLibraryVersion", b =>
+                {
+                    b.HasOne("CostLive.Api.Data.CostLibrary", "CostLibrary")
+                        .WithMany()
+                        .HasForeignKey("CostLibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cost_library_versions_cost_libraries_cost_library_id");
+
+                    b.HasOne("CostLive.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .HasConstraintName("fk_cost_library_versions_users_created_by");
+
+                    b.Navigation("CostLibrary");
                 });
 
             modelBuilder.Entity("CostLive.Api.Data.ElementEntity", b =>
@@ -822,6 +1245,27 @@ namespace CostLive.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_elements_models_model_id");
+                });
+
+            modelBuilder.Entity("CostLive.Api.Data.EstimateMilestone", b =>
+                {
+                    b.HasOne("CostLive.Api.Data.CostLibraryVersion", null)
+                        .WithMany()
+                        .HasForeignKey("CostLibraryVersionId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_estimate_milestones_cost_library_versions_cost_library_vers");
+
+                    b.HasOne("CostLive.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("FrozenBy")
+                        .HasConstraintName("fk_estimate_milestones_users_frozen_by");
+
+                    b.HasOne("CostLive.Api.Data.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_estimate_milestones_projects_project_id");
                 });
 
             modelBuilder.Entity("CostLive.Api.Data.EstimateSnapshot", b =>
@@ -891,6 +1335,13 @@ namespace CostLive.Api.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_projects_cost_libraries_cost_library_id");
 
+                    b.HasOne("CostLive.Api.Data.CostLibraryVersion", "CostLibraryVersion")
+                        .WithMany()
+                        .HasForeignKey("CostLibraryVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_projects_cost_library_versions_cost_library_version_id");
+
                     b.HasOne("CostLive.Api.Data.LocationFactor", "LocationFactor")
                         .WithMany()
                         .HasForeignKey("LocationFactorId")
@@ -907,7 +1358,37 @@ namespace CostLive.Api.Data.Migrations
 
                     b.Navigation("CostLibrary");
 
+                    b.Navigation("CostLibraryVersion");
+
                     b.Navigation("LocationFactor");
+                });
+
+            modelBuilder.Entity("CostLive.Api.Data.RateImport", b =>
+                {
+                    b.HasOne("CostLive.Api.Data.CostLibraryVersion", null)
+                        .WithMany()
+                        .HasForeignKey("CommittedVersionId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_rate_imports_cost_library_versions_committed_version_id");
+
+                    b.HasOne("CostLive.Api.Data.CostLibrary", null)
+                        .WithMany()
+                        .HasForeignKey("CostLibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_rate_imports_cost_libraries_cost_library_id");
+
+                    b.HasOne("CostLive.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .HasConstraintName("fk_rate_imports_users_created_by");
+
+                    b.HasOne("CostLive.Api.Data.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_rate_imports_organizations_organization_id");
                 });
 
             modelBuilder.Entity("CostLive.Api.Data.User", b =>

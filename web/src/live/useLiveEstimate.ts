@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../api/queries'
 import type { TimelinePoint } from '../types/api'
-import { HubNames, type BudgetAlertDto, type ChangeSummary, type ConnectorStatus, type EstimateDto } from '../types/contracts'
+import { HubNames, type BudgetAlertDto, type ChangeSummary, type ConnectorStatus, type EstimateDto, type HeatmapDto } from '../types/contracts'
 import { getLiveConnection, type ConnectionState } from './connection'
 
 export type HubState = 'connecting' | 'live' | 'reconnecting' | 'offline'
@@ -101,8 +101,11 @@ export interface UseLiveEstimate extends LiveState {
   selectInRevit: (elementIds: readonly number[]) => void
   canSelect: boolean
   retry: () => void
-  /** RequestHeatmap / ClearHeatmap (contracts §7.5). Resolve false when the hub is offline. */
-  requestHeatmap: (metric: HeatmapMetric) => Promise<boolean>
+  /**
+   * RequestHeatmap / ClearHeatmap (contracts §7.5). RequestHeatmap resolves with the HeatmapDto the
+   * connector received (its buckets draw the legend), or null when the hub or Revit is offline.
+   */
+  requestHeatmap: (metric: HeatmapMetric) => Promise<HeatmapDto | null>
   clearHeatmap: () => Promise<boolean>
   dismissAlert: (revision: number) => void
 }
@@ -231,11 +234,11 @@ export function useLiveEstimate(projectId: string): UseLiveEstimate {
 
   const requestHeatmap = useCallback(
     (metric: HeatmapMetric) => {
-      if (!canSelect) return Promise.resolve(false)
+      if (!canSelect) return Promise.resolve(null)
       return getLiveConnection()
-        .hub.invoke(HubNames.RequestHeatmap, projectId, metric)
-        .then(() => true)
-        .catch(() => false)
+        .hub.invoke<HeatmapDto | undefined>(HubNames.RequestHeatmap, projectId, metric)
+        .then((dto): HeatmapDto => dto ?? { projectId, metric, buckets: [] })
+        .catch(() => null)
     },
     [canSelect, projectId],
   )

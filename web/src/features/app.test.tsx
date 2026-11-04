@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { uninstallDemo } from '../demo'
@@ -174,6 +174,11 @@ describe('Embedded Revit pane', () => {
     await user.click(sw)
     await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'))
     expect(server.heatmap).toBe('cost')
+    // The legend draws the buckets the hub returned (spec 04 §3), not a fixed ramp.
+    const legend = await screen.findByRole('list', { name: 'Heatmap legend' })
+    const buckets = server.heatmapFor('cost').buckets
+    expect(within(legend).getAllByRole('listitem')).toHaveLength(buckets.length)
+    expect(legend).toHaveTextContent(`${buckets[0]!.elementIds.length} elements`)
     await user.click(sw)
     await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'false'))
     expect(server.heatmap).toBeNull()
@@ -190,14 +195,65 @@ describe('Shell, placeholders and settings', () => {
     expect(await screen.findByRole('heading', { name: 'Design options' }, slow)).toBeInTheDocument()
     await user.click(within(nav).getByRole('link', { name: /Rates/ }))
     expect(await screen.findByRole('heading', { name: 'Rates' }, slow)).toBeInTheDocument()
-    expect(screen.getByText('Arrives with M10')).toBeInTheDocument()
+    expect(await screen.findByText('Pinned', {}, slow)).toBeInTheDocument()
   })
 
-  it('reports: prints today, export buttons wait for M10, milestones come from the API', async () => {
-    renderApp(`${base}/reports`)
+  it('rates: upload → preview diff → commit a version → upgrade the project', async () => {
+    const user = userEvent.setup()
+    const { server } = renderApp(`${base}/rates`)
+    const card = (await screen.findByRole('heading', { name: 'Import your rates' }, slow)).closest('section')!
+    const file = new File(['xlsx'], 'firm-rates.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    await user.upload(card.querySelector('input[type="file"]') as HTMLInputElement, file)
+
+    const review = (await screen.findByRole('heading', { name: 'Review the import' }, slow)).closest('section')!
+    expect(review).toHaveTextContent('firm-rates.xlsx')
+    const diff = within(review).getByRole('table', { name: /uploaded rate sheet/ })
+    expect(within(diff).getAllByText('Changed').length).toBe(4)
+    expect(within(diff).getByText('Added')).toBeInTheDocument()
+
+    await user.click(within(review).getByRole('button', { name: 'Save as v1' }))
+    expect(await screen.findByText('Saved as Demo Firm rates · v1', {}, slow)).toBeInTheDocument()
+    const before = server.estimate.totalCost
+    await user.click(screen.getByRole('button', { name: 'Upgrade project to v1' }))
+    await waitFor(() => expect(server.project.libraryVersion?.id).toBe('libv-firm-1'), slow)
+    expect(server.estimate.libraryName).toBe('Demo Firm rates · v1')
+    expect(server.estimate.totalCost).toBeGreaterThan(before)
+    expect(await screen.findByRole('button', { name: 'Project upgraded' }, slow)).toBeDisabled()
+  })
+
+  it('rates: a sheet with errors cannot be committed', async () => {
+    const user = userEvent.setup()
+    renderApp(`${base}/rates`)
+    const card = (await screen.findByRole('heading', { name: 'Import your rates' }, slow)).closest('section')!
+    await user.upload(card.querySelector('input[type="file"]') as HTMLInputElement, new File(['x'], 'rates-with-error.xlsx'))
+    const review = (await screen.findByRole('heading', { name: 'Review the import' }, slow)).closest('section')!
+    expect(within(review).getByText(/Unknown unit "bags"/)).toBeInTheDocument()
+    expect(within(review).getByRole('button', { name: 'Save as v1' })).toBeDisabled()
+  })
+
+  it('reports: exports download, milestones freeze and compare with the current estimate', async () => {
+    const user = userEvent.setup()
+    const created: Blob[] = []
+    const createObjectURL = vi.fn((b: Blob) => (created.push(b), 'blob:demo'))
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() })
+    const { server } = renderApp(`${base}/reports`)
     expect(await screen.findByRole('button', { name: /Print summary/ }, slow)).toBeEnabled()
-    expect(screen.getByRole('button', { name: /PDF/ })).toBeDisabled()
     expect((await screen.findAllByText('SD 50% set', {}, slow)).length).toBeGreaterThan(0)
+
+    await user.click(screen.getAllByRole('button', { name: /PDF/ })[0]!)
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1), slow)
+    expect(created[0]!.type).toBe('application/pdf')
+
+    await user.type(screen.getByLabelText('Name'), 'DD kickoff')
+    await user.selectOptions(screen.getByLabelText('Stage'), 'DesignDevelopment')
+    await user.click(screen.getByRole('button', { name: /Freeze current/ }))
+    await waitFor(() => expect(server.milestones[0]?.name).toBe('DD kickoff'), slow)
+    expect(server.milestones[0]?.stage).toBe('DesignDevelopment')
+
+    await user.selectOptions(screen.getByLabelText('From milestone'), 'ms-sd50')
+    const cmp = await screen.findByRole('table', { name: /SD 50% set compared with Current estimate/ }, slow)
+    const totalRow = within(cmp).getByText('Total').closest('tr')!
+    expect(totalRow).toHaveTextContent(/\+\$/)
   })
 
   it('settings save the budget and design stage through the API', async () => {
@@ -213,6 +269,20 @@ describe('Shell, placeholders and settings', () => {
     expect(server.project.designStage).toBe('DesignDevelopment')
     expect(server.estimate.range?.stage).toBe('DesignDevelopment')
     expect(server.estimate.budgetStatus).toBe('Over')
+  })
+
+  it('settings: escalation to the construction midpoint replaces the fixed markup', async () => {
+    const user = userEvent.setup()
+    const { server } = renderApp(`${base}/settings`)
+    const midpoint = await screen.findByLabelText('Construction midpoint', {}, slow)
+    await user.type(screen.getByLabelText('Annual rate'), '4')
+    expect(screen.getByText(/Leave both empty/)).toBeInTheDocument()
+    await user.type(midpoint, '2028-07-01')
+    expect(screen.getByText(/Escalation \+7\.12% from the cost index date/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(server.project.escalationRate).toBe(0.04), slow)
+    expect(server.project.escalationMidpoint).toBe('2028-07-01')
+    expect(server.estimate.markups.find((m) => m.name === 'Escalation')?.percent).toBe(0.0712)
   })
 
   it('switches theme with the toggle', async () => {

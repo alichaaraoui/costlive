@@ -35,8 +35,8 @@ export class DemoHub implements HubConnectionLike {
         s.selections.push((args[1] as number[]) ?? [])
         return Promise.resolve(undefined as T)
       case HubNames.RequestHeatmap:
-        s.heatmap = String(args[1] ?? 'cost')
-        return Promise.resolve(undefined as T)
+        // Spec 04 §3: the hub returns the HeatmapDto it sent to the connector (the legend draws its buckets).
+        return Promise.resolve(s.heatmapFor(String(args[1] ?? 'cost')) as T)
       case HubNames.ClearHeatmap:
         s.heatmap = null
         return Promise.resolve(undefined as T)

@@ -250,6 +250,7 @@ function UnpricedBody({ estimate }: { estimate: EstimateDto }) {
         <AssignCostItemDialog
           projectId={ctx.projectId}
           libraryId={ctx.project.data?.costLibrary.id}
+          versionId={ctx.project.data?.libraryVersion?.id}
           isSampleLibrary={ctx.project.data?.costLibrary.isSample}
           type={assigning}
           onClose={() => setAssigning(null)}

@@ -43,6 +43,8 @@
 | Styling | Tailwind CSS v4 with CSS-variable tokens | Component library | Fast to build; consistent tokens; light and dark |
 | Charts | Recharts (following skill `dataviz`) | D3 by hand | Enough for bars and a timeline |
 | 3D (later) | three.js via react-three-fiber | Autodesk Viewer | Free, full control, no per-use fees |
+| Excel import/export | ClosedXML (MIT) | EPPlus (commercial license), NPOI | Free for commercial use, reads and writes .xlsx with typed cell values |
+| PDF export | QuestPDF, **Community license** | iText (AGPL), a headless browser | Fluent C# layout, no native browser in the container. Community license is free for individuals, non-profits and companies under US$1M annual gross revenue; set in code (`QuestPDF.Settings.License = LicenseType.Community` in `EstimateReport`). Buy the Professional license before CostLive's revenue passes that line |
 | Auth (after prototype) | WorkOS or Auth0 | Build our own | Firms need SSO; don't hand-roll security |
 | Hosting | Docker containers + managed Postgres (Azure or AWS) | Single VPS | Portable; backups; SOC 2 path |
 | Data and AI (later) | Separate Python service reading Postgres | ML in C# | Python's ML ecosystem; stays off the live path |
@@ -98,4 +100,5 @@ Everything is opt-in: without `Redis:ConnectionString`, one instance owns every 
 | SignalR client's dependencies conflict with other Revit add-ins | M5 starts with a load spike on Windows; fallback is a minimal `ClientWebSocket` client speaking the SignalR JSON protocol |
 | Messy models (wrong types, missing parameters) | Unpriced list, rules by keyword and parameter, coverage % on the dashboard |
 | No Windows machine during development | Fake Revit driver covers everything except the connector itself |
-| Sample rates mistaken for real ones | SAMPLE label on library, dashboard and exports |
+| Sample rates mistaken for real ones | SAMPLE label on library, dashboard and exports (PDF watermark, red notice on every sheet) |
+| Rates change under a running project | Library versions are immutable and pinned per project; upgrading is explicit and shows in the change feed |

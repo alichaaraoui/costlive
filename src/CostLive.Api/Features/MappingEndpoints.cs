@@ -35,7 +35,7 @@ public static class MappingEndpoints
                 errors["quantitySource"] = ["Must be Area, Volume, Length or Count"];
 
             var item = await db.CostItems.AsNoTracking()
-                .SingleOrDefaultAsync(i => i.CostLibraryId == project.CostLibraryId && i.Code == req.CostItemCode, ct);
+                .SingleOrDefaultAsync(i => i.CostLibraryVersionId == project.CostLibraryVersionId && i.Code == req.CostItemCode, ct);
             if (item is null) errors["costItemCode"] = [$"Cost item {req.CostItemCode} does not exist in this project's library"];
             else if (item.Unit == nameof(CostUnit.GSF)) errors["costItemCode"] = [$"{item.Code} is a GSF allowance and cannot be mapped"];
             else if (!errors.ContainsKey("quantitySource") && item.Unit != PricingContext.UnitFor(source).ToString())

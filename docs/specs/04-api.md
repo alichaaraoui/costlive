@@ -32,7 +32,7 @@ Base `/api`. Errors are RFC 7807 ProblemDetails; validation errors are 400 with 
 | GET | `/api/projects` | | `ProjectSummary[]` |
 | GET | `/api/projects/{id}` | | `ProjectDetail` |
 | POST | `/api/projects` | `CreateProject { name, buildingType?, locationFactorId, costLibraryId, budget? }` | 201 `ProjectDetail` |
-| PATCH | `/api/projects/{id}` | `UpdateProject { name?, budget?, clearBudget?, gfaOverrideSf?, clearGfaOverride?, locationFactorId?, costLibraryId?, designStage?, budgetNearPercent? }` | `ProjectDetail`; triggers re-price |
+| PATCH | `/api/projects/{id}` | `UpdateProject { name?, budget?, clearBudget?, gfaOverrideSf?, clearGfaOverride?, locationFactorId?, costLibraryId?, designStage?, budgetNearPercent?, escalationMidpoint?, escalationRate?, clearEscalation? }` | `ProjectDetail`; triggers re-price. `costLibraryId` pins that library's latest version (§7) |
 | GET | `/api/projects/{id}/estimate` | | `EstimateDto` (current) |
 | GET | `/api/projects/{id}/timeline` | `?limit=200` (max 1000) | `TimelinePoint[]` newest last |
 | GET | `/api/projects/{id}/markups` | | `MarkupDto[]` |
@@ -41,7 +41,7 @@ Base `/api`. Errors are RFC 7807 ProblemDetails; validation errors are 400 with 
 | POST | `/api/projects/{id}/mapping-rules` | `CreateMappingRule` | 201 `MappingRuleDto`; triggers re-price |
 | DELETE | `/api/projects/{id}/mapping-rules/{ruleId}` | | 204; triggers re-price |
 | GET | `/api/cost-libraries` | | `CostLibraryDto[]` |
-| GET | `/api/cost-libraries/{id}/items` | `?search=&unit=` | `CostItemDto[]` |
+| GET | `/api/cost-libraries/{id}/items` | `?search=&unit=&versionId=` | `CostItemDto[]` of that version (default: latest) |
 | GET | `/api/location-factors` | | `LocationFactorDto[]` |
 
 Types (API-only, live in `Features/*`; mirrored in `web/src/types/api.ts`):
@@ -50,7 +50,8 @@ Types (API-only, live in `Features/*`; mirrored in `web/src/types/api.ts`):
 ProjectSummary   { id, name, buildingType, totalCost, costPerSf, updatedAt, connector: ConnectorStatus }
 ProjectDetail    { id, name, buildingType, budget, gfaOverrideSf, locationFactor: LocationFactorDto,
                    costLibrary: CostLibraryDto, connector: ConnectorStatus,
-                   designStage: DesignStage, budgetNearPercent }                    // M9
+                   designStage: DesignStage, budgetNearPercent,                    // M9
+                   libraryVersion: LibraryVersionDto, escalationMidpoint?, escalationRate? }   // M10 (§7, spec 02 §17)
 TimelinePoint    { at, revision, totalCost, deltaCost, description, kind }
 MarkupDto        { name, percent, sortOrder }
 MappingRuleDto   { id, scope: "firm"|"project", category, typeNameEquals?, typeNameContains?,
@@ -62,7 +63,7 @@ CostItemDto      { code, uniformat, description, unit, rate, wasteFactor, carbon
 LocationFactorDto { id, regionCode, name, factor, isSample }
 ```
 
-M9 fields are additive. `UpdateProject.designStage` is a `DesignStage` name (spec 01 §7.4); `budgetNearPercent` must be in `[0, 1)` (400 otherwise). The `web/src/types/api.ts` mirror of the M9 fields belongs to the dashboard v2 work (M13).
+M9 fields are additive. `UpdateProject.designStage` is a `DesignStage` name (spec 01 §7.4); `budgetNearPercent` must be in `[0, 1)` (400 otherwise). M10 escalation: `escalationMidpoint` (yyyy-mm-dd) and `escalationRate` (fraction in `[0, 1)`) are set together (400 if the result would have only one); `clearEscalation` removes both and the fixed Escalation markup applies again (spec 02 §17). `web/src/types/api.ts` mirrors the M9 and M10 fields.
 
 `CreateMappingRule` rules: the API sets `priority = 1000`, `project_id = {id}`, the project's library; validates that the code exists, is not `GSF`, and the unit matches `quantitySource` (spec 02 §1). If a project rule with the same `category + typeNameEquals` exists, replace it (one exact rule per type).
 
@@ -134,7 +135,94 @@ Server-side targets: delta of 50 elements → broadcast ≤ 150 ms p95 (excludin
 
 Prototype: no auth, Development only, everything runs as Demo Firm. A startup check refuses to run outside Development without auth configured. Later (backlog 1): JWT from WorkOS/Auth0 for dashboards; per-connector device tokens; organization id taken from the token, never from the request body.
 
-## 7. Tests (`tests/CostLive.Api.Tests`)
+## 7. Versioned libraries and rate import (M10, UC7)
+
+Files: `Features/Reporting/LibraryVersions.cs`, `RateSheet.cs`, `RateImportEndpoints.cs`. Tables: spec 03 `cost_library_versions`, `rate_imports`.
+
+| Method | Path | Body / query | Response |
+|---|---|---|---|
+| GET | `/api/cost-libraries/{libraryId}/versions` | `?projectId=` (sets `isPinned`) | `LibraryVersionDto[]`, newest first |
+| GET | `/api/projects/{id}/library-versions` | | `LibraryVersionDto[]` of the project's library family: its library, the one it was copied from, and the organization's copies; current library first |
+| PUT | `/api/projects/{id}/library-version` | `PinLibraryVersion { versionId }` | `ProjectDetail`; re-prices (`kind = pricing`, `Rates → Demo Firm rates · v2`). 409 when the project's rules don't validate against the version (spec 02 §1); a version of another library moves the project's own rules to it |
+| GET | `/api/cost-libraries/{libraryId}/import-template` | | `.xlsx`: the latest version of the library the import would land in, in the sheet format, plus a "How to import" sheet |
+| POST | `/api/cost-libraries/{libraryId}/imports` | multipart: `file` (.xlsx, ≤ 5 MB), `mode?` (`replace` default \| `merge`), `costIndexDate?` (yyyy-mm-dd, default today UTC), `sourceNote?` | `RateImportPreview`; nothing is applied. 400 not an .xlsx / unreadable, 413 over 5 MB |
+| GET | `/api/cost-libraries/{libraryId}/imports/{importId}` | | the stored `RateImportPreview` |
+| POST | `/api/cost-libraries/{libraryId}/imports/{importId}/commit` | | 201 `LibraryVersionDto` (the new version). 409 when the preview has errors, was already committed, or the target library got a newer version since the preview |
+
+```
+LibraryVersionDto  { id, libraryId, libraryName, version, label ("Sample Library 2026 · v1"), costIndexDate (yyyy-mm-dd),
+                     sourceNote, itemCount, createdAt, createdBy?, isPinned, isLatest, isSample }
+PinLibraryVersion  { versionId }
+RateImportPreview  { importId, libraryId, targetLibraryId? (null = the commit creates the firm's copy), targetLibraryName,
+                     baseVersion?, newVersion, fileName, mode, costIndexDate, sourceNote,
+                     rows, added, changed, unchanged, removed, errorCount, warningCount, canCommit,
+                     items: RateImportRow[], removedItems: RemovedItemDto[], issues: RateImportIssue[] }
+RateImportRow      { row, code?, uniformat?, description?, unit?, rate?, wasteFactor?, carbonFactor?, notes?,
+                     status: "added"|"changed"|"unchanged"|"invalid", oldRate?, issues }
+RateImportIssue    { row (Excel row, 0 = whole sheet), column, severity: "error"|"warning", message }
+RemovedItemDto     { code, description, unit, rate }
+```
+
+### 7.1 Where an import lands (copy-on-write)
+
+- Library owned by the organization → a new version of it.
+- Shared library (SAMPLE) → the organization's copy of it (`based_on_library_id`); the first commit creates that copy (`{Org} rates`, `source = firm`) and copies the organization's firm-wide rules for the shared library, in id order (so the engine's tie-break is unchanged). SAMPLE rows are never written.
+- Versions are immutable. Projects keep their pinned version until someone pins another ("upgrade"); new projects and `PATCH costLibraryId` pin the library's latest version.
+
+### 7.2 Sheet format and validation (`RateSheet`, ClosedXML)
+
+- The first worksheet with a header row in its first 10 rows (a sheet named `Rates` is tried first). Headers match ignoring case, spaces and punctuation: code (`code`, `item code`, `cost code`…), UniFormat, description, unit (`unit`, `UoM`…), rate (`rate`, `unit rate`, `unit cost`, `price`…), waste, carbon (`carbon`, `kgCO2e`…), notes. Required: code, description, unit, rate.
+- Rows: blank rows skipped; at most 5,000. Per row, **errors** (block the commit): missing code/description/unit/rate, duplicate code, unknown unit (SF, CY, LF, EA, GSF; `sq ft`, `each`, `LIN FT`… accepted), rate not a number or negative, waste outside [0, 1) (`0.05` or `5%`), negative carbon, bad UniFormat, no UniFormat and none derivable from the code. **Warnings**: UniFormat taken from the code (`B2010.20` → `B2010`, `D20.ALW` → `D2000`), unknown division, rate 0, rate changed by more than 50%, values rounded to 4 decimals.
+- Rates are `decimal`: number cells via `(decimal)double` (exact for anything typed into Excel), text cells parsed invariant with `$` and `,` stripped.
+- Diff against the latest version of the target library (for a first import against SAMPLE: SAMPLE's latest): `added`, `changed` (any of UniFormat, description, unit, rate, waste, carbon differ; `oldRate` shown), `unchanged`, and in `replace` mode `removedItems` = codes missing from the sheet. `merge` keeps missing codes.
+- Mapping rules must still price: every rule (firm and project) on the target library whose code would be removed, or whose quantity source no longer matches the unit, is an error. Commit re-checks this inside its transaction.
+- A row whose notes contain `SAMPLE` keeps the label; the version's `is_sample` is true when any item is SAMPLE (the downloaded SAMPLE template carries the notes).
+
+## 8. Estimate milestones (M10)
+
+| Method | Path | Body / query | Response |
+|---|---|---|---|
+| GET | `/api/projects/{id}/milestones` | | `MilestoneDto[]`, newest first |
+| POST | `/api/projects/{id}/milestones` | `CreateMilestone { name, stage }` | 201 `MilestoneDto`: freezes the current `EstimateDto` (payload copy); stage = a `DesignStage` name or `Custom` |
+| GET | `/api/projects/{id}/milestones/{milestoneId}/estimate` | | the frozen `EstimateDto` |
+| GET | `/api/projects/{id}/milestones/compare` | `?a=&b=`: milestone ids or `current` | `MilestoneComparison` (B − A) |
+
+```
+MilestoneDto         { id, name, stage, revision, totalCost, costPerSf?, frozenAt, frozenBy?, libraryName?, isSampleData }
+MilestoneComparison  { a: ComparedEstimate, b: ComparedEstimate, directDelta, totalDelta,
+                       divisions: { code, name, a, b, delta, lines: { costItemCode, description, unit, quantityA, quantityB, a, b, delta }[] }[],
+                       markups: { name, a, b, delta }[] }
+ComparedEstimate     { id ("current" for the live estimate), name, stage, revision, totalCost, costPerSf?, at }
+```
+
+Every division and line on either side appears once (missing side = 0); divisions by code, lines by |delta| descending. Σ division deltas = `directDelta`; `directDelta` + Σ markup deltas = `totalDelta`. Numbers come from the stored payloads, never re-priced, so a milestone keeps its totals after rates change.
+
+## 9. Export and benchmarks (M10, UC9)
+
+| Method | Path | Query | Response |
+|---|---|---|---|
+| GET | `/api/projects/{id}/export` | `format=pdf\|xlsx` (default pdf), `milestone?` | file download `{project-slug}-rev{n}.pdf` / `{project-slug}-{milestone-slug}.xlsx` |
+| GET | `/api/benchmarks` | | `BenchmarkDto[]` (national, SAMPLE) |
+| GET | `/api/projects/{id}/benchmark` | | `ProjectBenchmarkDto`; 404 when the building type has no benchmark |
+
+```
+BenchmarkDto         { buildingType, name, lowPerSf, medianPerSf, highPerSf, isSample, sourceNote }
+ProjectBenchmarkDto  { buildingType, name, lowPerSf, medianPerSf, highPerSf (× location factor, rounded to cents),
+                       locationFactor, isSample, sourceNote, projectCostPerSf?, position?: "below"|"within"|"above" }
+```
+
+**Content** (`Features/Reporting/EstimateReport.cs`), current estimate or a milestone's frozen payload:
+- Title block: project, report (current / milestone name), stage, revision, date (computed / frozen), library + version (`EstimateDto.LibraryName`), cost index date, location, data (SAMPLE or project rates). SAMPLE estimates carry a large `SAMPLE` watermark on every PDF page and a red SAMPLE notice row on every sheet.
+- Summary (total, likely range, $/SF, GFA, budget, variance, coverage), divisions ($/SF, share), lines by division, markups with amounts, unpriced types, option sets, embodied carbon.
+- **Match to the cent**: both formats print the DTO's own rounded values (line totals, division totals, markup amounts, total) and recompute nothing but $/SF of a division (display only). Excel cells are numbers, not formulas. Test `Excel_export_sums_equal_the_estimate_to_the_cent` reads the workbook back: Σ lines per division = division totals, Σ = direct cost, direct + markups = total, all equal to the `EstimateDto`.
+- Excel sheets: `Summary` (label / value / note), `Divisions`, `Lines`, `Markups`, `Unpriced`, `Options`, `Carbon`; row 1 title, row 2 SAMPLE notice, row 4 headers.
+- PDF: QuestPDF, Community license (`QuestPDF.Settings.License` set in code; see `docs/architecture.md`), Letter, page x / y footer.
+
+## 10. Sharing (M11)
+
+Reserved for M11 (GC share links, comments, proposed rate changes).
+
+## 11. Tests (`tests/CostLive.Api.Tests`)
 
 `WebApplicationFactory<Program>` + Testcontainers `postgres:17-alpine`, fake `TimeProvider`.
 1. Health returns ok.
@@ -161,3 +249,14 @@ M12 (`PlatformApiTests`, `ScaleOutTests`; spec 08 §7–9):
 18. REST rate limit → 429 + `Retry-After`, health exempt; hub negotiate limit refuses the next connection; an oversized REST body is 413.
 19. Shutdown flush sends a coalesced `EstimateUpdated` at once; deltas are counted and timed on meter `CostLive.Api`.
 20. Two instances on one Postgres + Redis: backplane broadcast across instances, fresh reads on the non-owner, writes refused on the non-owner, takeover after release.
+
+M10 (`RatesAndReportingApiTests`):
+21. SAMPLE is version 1 (index 2026-01-01), new projects pin it, the estimate carries `LibraryName` / `CostIndexDate`.
+22. Escalation midpoint + rate replace the Escalation markup with spec 02 E23's 0.1032; clearing restores the total; a rate ≥ 1 or a lone half is a 400.
+23. Import: a bad sheet lists errors and its commit is a 409; a good sheet (renamed headers, `$4.25`, `5%`, `sq ft`) previews 1 added / n changed / 0 removed, commits the firm's copy v1, leaves SAMPLE untouched, and pinning it re-prices the top line; a merge import makes v2.
+24. A replace import that removes codes used by rules cannot commit.
+25. Not an .xlsx → 400; over 5 MB → 413; unknown library → 404.
+26. Milestones freeze, list newest first, compare by division and line (Σ deltas consistent), compare against `current`, reject unknown stages.
+27. Excel export sums equal the `EstimateDto` to the cent; PDF export of the estimate and of a milestone are PDFs.
+28. Benchmarks are SAMPLE; the project benchmark is national × location factor with a position; unknown building type → 404.
+29. Migration `RatesAndReporting` upgrades an M9 database (versions, pinned projects, benchmarks, unique code per version).

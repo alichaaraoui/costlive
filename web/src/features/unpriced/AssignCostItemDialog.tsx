@@ -28,6 +28,7 @@ export function buildMappingRule(type: UnpricedTypeDto, item: CostItemDto): Crea
 export function AssignCostItemDialog({
   projectId,
   libraryId,
+  versionId,
   isSampleLibrary,
   type,
   onClose,
@@ -35,6 +36,8 @@ export function AssignCostItemDialog({
 }: {
   projectId: string
   libraryId: string | undefined
+  /** M10: the project's pinned library version (latest when missing). */
+  versionId?: string | null
   isSampleLibrary?: boolean
   type: UnpricedTypeDto
   onClose: () => void
@@ -43,7 +46,7 @@ export function AssignCostItemDialog({
   const [search, setSearch] = useState('')
   const deferred = useDeferredValue(search.trim())
   const [selected, setSelected] = useState<string | null>(null)
-  const items = useCostItems(libraryId, deferred)
+  const items = useCostItems(libraryId, deferred, versionId)
   const save = useCreateMappingRule(projectId)
 
   const units = allowedUnits(type.category)

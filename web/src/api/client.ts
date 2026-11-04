@@ -22,6 +22,12 @@ export class ApiError extends Error {
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
+/** A file the API sent (exports, templates). */
+export interface DownloadedFile {
+  blob: Blob
+  fileName: string
+}
+
 /**
  * Replaces `fetch` for every API call. Demo mode installs one that answers from fixtures
  * (web/src/demo); it resolves with the parsed body or throws an `ApiError`.
@@ -34,14 +40,22 @@ export function setTransport(t: Transport | null) {
   transport = t
 }
 
-async function request<T>(method: Method, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+async function request<T>(
+  method: Method,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+  as: 'json' | 'file' = 'json',
+): Promise<T> {
   if (transport) return (await transport(method, path, body)) as T
+  const form = typeof FormData !== 'undefined' && body instanceof FormData
   let res: Response
   try {
     res = await fetch(path, {
       method,
-      headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      // Multipart bodies set their own Content-Type (with the boundary).
+      headers: body === undefined || form ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : form ? (body as FormData) : JSON.stringify(body),
       signal,
     })
   } catch (e) {
@@ -63,6 +77,13 @@ async function request<T>(method: Method, path: string, body?: unknown, signal?:
     throw new ApiError(res.status, message, problem)
   }
 
+  if (as === 'file') {
+    const disposition = res.headers.get('content-disposition') ?? ''
+    const star = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
+    const plain = /filename="?([^";]+)"?/i.exec(disposition)?.[1]
+    const fileName = star ? decodeURIComponent(star) : (plain ?? path.split('?')[0]!.split('/').pop()!)
+    return { blob: await res.blob(), fileName } as T
+  }
   if (res.status === 204) return undefined as T
   const text = await res.text()
   return (text ? JSON.parse(text) : undefined) as T
@@ -74,4 +95,20 @@ export const api = {
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   delete: <T = void>(path: string) => request<T>('DELETE', path),
+  /** POST multipart/form-data (file uploads). */
+  upload: <T>(path: string, form: FormData) => request<T>('POST', path, form),
+  /** GET a file; resolves with its bytes and the server's file name. */
+  download: (path: string, signal?: AbortSignal) => request<DownloadedFile>('GET', path, undefined, signal, 'file'),
+}
+
+/** Hands a downloaded file to the browser as a download. */
+export function saveFile(file: DownloadedFile) {
+  const url = URL.createObjectURL(file.blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = file.fileName
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

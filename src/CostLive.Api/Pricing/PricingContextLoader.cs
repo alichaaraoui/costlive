@@ -10,9 +10,15 @@ public static class PricingContextLoader
 {
     public static async Task<PricingContext> LoadAsync(CostLiveDbContext db, Project project, CancellationToken ct)
     {
-        var library = await db.CostLibraries.AsNoTracking()
-            .Include(l => l.Items)
-            .SingleAsync(l => l.Id == project.CostLibraryId, ct);
+        // M10: items come from the project's pinned library version (spec 03 cost_library_versions).
+        var version = await db.CostLibraryVersions.AsNoTracking()
+            .Include(v => v.CostLibrary)
+            .SingleAsync(v => v.Id == project.CostLibraryVersionId, ct);
+        var library = version.CostLibrary!;
+        var items = await db.CostItems.AsNoTracking()
+            .Where(i => i.CostLibraryVersionId == version.Id)
+            .OrderBy(i => i.Code)
+            .ToListAsync(ct);
 
         var factor = await db.LocationFactors.AsNoTracking()
             .Where(f => f.Id == project.LocationFactorId)
@@ -31,15 +37,18 @@ public static class PricingContextLoader
             .ToListAsync(ct);
 
         return new PricingContext(
-            library.Items.Select(ToItem).ToList(),
+            items.Select(ToItem).ToList(),
             rules.Select(ToRule).ToList(),
             factor,
             markups.Select(m => new Markup(m.Name, m.Percent, m.SortOrder)).ToList(),
             project.Budget,
             project.GfaOverrideSf,
-            library.IsSample,
+            version.IsSample || library.IsSample,
             Enum.Parse<DesignStage>(project.DesignStage),
-            project.BudgetNearPercent);
+            project.BudgetNearPercent,
+            version.CostIndexDate,
+            project is { EscalationMidpoint: { } midpoint, EscalationRate: { } rate } ? new Escalation(midpoint, rate) : null,
+            Features.LibraryVersions.Label(library.Name, version.Version));
     }
 
     public static CostItem ToItem(CostItemEntity i) =>
