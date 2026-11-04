@@ -15,27 +15,41 @@ async function overviewReady() {
 }
 
 describe('Overview (demo data)', () => {
-  it('leads with the total, its range and the budget in plain words', async () => {
+  it('leads with the total, its range and the budget in one sentence', async () => {
     renderApp(base)
     const total = await overviewReady()
     expect(total).toHaveTextContent('$9.96M')
     expect(total).toHaveAttribute('title', '$9,956,591')
     const hero = screen.getByRole('region', { name: 'Estimated total' })
-    expect(within(hero).getByRole('img', { name: /Likely between \$8,463,102 and \$11,947,909 at Schematic Design/ })).toBeInTheDocument()
+    expect(within(hero).getByTestId('range')).toHaveTextContent('Likely $8.46M – $11.95M · Schematic design')
+    expect(within(hero).getByTestId('range')).toHaveAttribute('title', 'Likely between $8,463,102 and $11,947,909 at Schematic Design')
     expect(within(hero).getByText('+$46,344')).toBeInTheDocument()
-    expect(screen.getByTestId('budget-headline')).toHaveTextContent('Near budget: $143k left')
+    expect(screen.getByTestId('budget-headline')).toHaveTextContent('$143k under the $10.10M budget')
+    expect(screen.getByText('Near budget')).toBeInTheDocument()
     expect(screen.getByRole('meter', { name: 'Estimate against budget' })).toHaveAttribute('aria-valuetext', expect.stringContaining('98.6%'))
   })
 
-  it('gives every figure context: $/SF, coverage, carbon', async () => {
+  it('keeps context to one quiet line: $/SF, priced share and the coverage link', async () => {
     renderApp(base)
     await overviewReady()
-    const kpis = screen.getByRole('region', { name: 'Key figures' })
-    expect(within(kpis).getByText('$226.29')).toBeInTheDocument()
-    expect(within(kpis).getByText('44,000 SF GFA')).toBeInTheDocument()
-    expect(within(kpis).getByTestId('coverage')).toHaveTextContent('98.8%')
-    expect(within(kpis).getByRole('link', { name: /3 types unpriced \(9 elements\)/ })).toHaveAttribute('href', `${base}/unpriced`)
-    expect(within(kpis).getByText('1,705 tCO₂e')).toBeInTheDocument()
+    const hero = screen.getByRole('region', { name: 'Estimated total' })
+    expect(within(hero).getByTestId('context-line')).toHaveTextContent('$226.29 per SF · 98.8% priced')
+    expect(within(hero).getByTestId('coverage')).toHaveTextContent('98.8%')
+    expect(within(hero).getByRole('link', { name: '3 types unpriced (9 elements)' })).toHaveAttribute('href', `${base}/library?tab=mapping`)
+    expect(within(hero).getByRole('button', { name: 'Color model by cost' })).toHaveTextContent('Color model in Revit')
+    // Everything else lives on its own page now.
+    expect(screen.queryByRole('region', { name: 'Top cost drivers' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Cost over time')).not.toBeInTheDocument()
+    expect(screen.queryByText(/tCO₂e/)).not.toBeInTheDocument()
+  })
+
+  it('shows no coverage link once every type is priced', async () => {
+    renderApp(base, (s) => {
+      s.estimate = { ...s.estimate, unpriced: [], pricedCoverage: 1 }
+    })
+    await overviewReady()
+    const hero = screen.getByRole('region', { name: 'Estimated total' })
+    expect(within(hero).queryByRole('link', { name: /unpriced/ })).not.toBeInTheDocument()
   })
 
   it('lists divisions in UniFormat order, each linking to its lines', async () => {
@@ -50,10 +64,52 @@ describe('Overview (demo data)', () => {
     expect(within(card).getByText('$9,956,591')).toBeInTheDocument()
   })
 
-  it('selects a driver’s elements in Revit and confirms it', async () => {
-    const user = userEvent.setup()
+  it('updates live: new total and a toast when the budget is crossed', async () => {
     const { server } = renderApp(base)
+    const total = await overviewReady()
+    act(() => server.tick())
+    await waitFor(() => expect(total).toHaveAttribute('title', `$${Math.round(server.estimate.totalCost).toLocaleString('en-US')}`))
+    act(() => {
+      for (let i = 0; i < 12 && server.estimate.budgetStatus !== 'Over'; i++) server.tick()
+    })
+    expect(server.estimate.budgetStatus).toBe('Over')
+    const toasts = screen.getByRole('list', { name: 'Notifications' })
+    expect(await within(toasts).findByText(/^Over budget by \$\d+k$/, {}, slow)).toBeInTheDocument()
+    expect(screen.getByTestId('budget-headline')).toHaveTextContent(/^\$\d+k over the \$10\.10M budget$/)
+    expect(screen.getByTestId('total-cost')).toHaveAttribute('title', `$${Math.round(server.estimate.totalCost).toLocaleString('en-US')}`)
+  })
+
+  it('shows the stale banner when Revit disconnects', async () => {
+    renderApp(base, (s) => {
+      s.connector = { ...s.connector, connected: false, lastSeenAt: new Date(Date.now() - 3 * 60_000).toISOString() }
+    })
     await overviewReady()
+    expect(await screen.findByText(/Revit disconnected\. Showing the last estimate from 3 min ago\./)).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: /Revit disconnected/ })).toHaveTextContent('Revit offline')
+  })
+
+  it('hides v2 extras gracefully when a v1 API leaves them out', async () => {
+    renderApp(base, (s) => {
+      s.estimate = demoEstimateV1
+    })
+    await overviewReady()
+    expect(screen.queryByTestId('range')).not.toBeInTheDocument()
+    // Budget status derived from variance when budgetStatus is missing.
+    expect(screen.getByTestId('budget-headline')).toHaveTextContent('$143k under the $10.10M budget')
+    expect(screen.getByText('Near budget')).toBeInTheDocument()
+  })
+
+  it('shows the no-model state for a project Revit never connected', async () => {
+    renderApp('/projects/00000000-0000-0000-0000-00000000b003')
+    expect(await screen.findByText('Open your model in Revit and click Connect', {}, slow)).toBeInTheDocument()
+  })
+})
+
+describe('Breakdown', () => {
+  it('top drivers view selects a driver’s elements in Revit and confirms it', async () => {
+    const user = userEvent.setup()
+    const { server } = renderApp(`${base}/breakdown`)
+    await user.click(await screen.findByRole('button', { name: 'Top drivers' }, slow))
     const drivers = screen.getByRole('region', { name: 'Top cost drivers' })
     const items = within(drivers).getAllByRole('listitem')
     expect(items).toHaveLength(5)
@@ -65,49 +121,24 @@ describe('Overview (demo data)', () => {
     expect(await screen.findByText('Selecting 3 elements in Revit')).toBeInTheDocument()
   })
 
-  it('updates live: new total, feed entry, and a toast when the budget is crossed', async () => {
-    const { server } = renderApp(base)
-    await overviewReady()
-    act(() => server.tick())
-    expect(await screen.findByText('Added 14 partitions on Level 2')).toBeInTheDocument()
-    act(() => {
-      for (let i = 0; i < 12 && server.estimate.budgetStatus !== 'Over'; i++) server.tick()
-    })
-    expect(server.estimate.budgetStatus).toBe('Over')
-    const toasts = screen.getByRole('list', { name: 'Notifications' })
-    expect(await within(toasts).findByText(/^Over budget by \$\d+k$/, {}, slow)).toBeInTheDocument()
-    expect(screen.getByTestId('budget-headline')).toHaveTextContent(/^Over budget by \$\d+k$/)
-    expect(screen.getByTestId('total-cost')).toHaveAttribute('title', `$${Math.round(server.estimate.totalCost).toLocaleString('en-US')}`)
-  })
-
-  it('shows the stale banner and disables selection when Revit disconnects', async () => {
-    renderApp(base, (s) => {
+  it('top drivers cannot select while Revit is disconnected', async () => {
+    renderApp(`${base}/breakdown?view=drivers`, (s) => {
       s.connector = { ...s.connector, connected: false, lastSeenAt: new Date(Date.now() - 3 * 60_000).toISOString() }
     })
-    await overviewReady()
-    expect(await screen.findByText(/Revit disconnected\. Showing the last estimate from 3 min ago\./)).toBeInTheDocument()
-    const drivers = screen.getByRole('region', { name: 'Top cost drivers' })
+    const drivers = await screen.findByRole('region', { name: 'Top cost drivers' }, slow)
     for (const b of within(drivers).getAllByRole('button')) expect(b).toBeDisabled()
   })
 
-  it('hides v2 extras gracefully when a v1 API leaves them out', async () => {
-    renderApp(base, (s) => {
-      s.estimate = demoEstimateV1
-    })
-    await overviewReady()
-    expect(screen.queryByRole('img', { name: /Likely between/ })).not.toBeInTheDocument()
-    expect(screen.getByText('Arrives with carbon factors (M9)')).toBeInTheDocument()
-    // Budget status derived from variance when budgetStatus is missing.
-    expect(screen.getByTestId('budget-headline')).toHaveTextContent('Near budget: $143k left')
+  it('shows carbon only when the column is switched on', async () => {
+    const user = userEvent.setup()
+    renderApp(`${base}/breakdown`)
+    const carbon = await screen.findByRole('button', { name: 'Carbon' }, slow)
+    expect(carbon).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('columnheader', { name: 'Carbon (t)' })).not.toBeInTheDocument()
+    await user.click(carbon)
+    expect(screen.getByRole('columnheader', { name: 'Carbon (t)' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Most carbon' })).toBeInTheDocument()
   })
-
-  it('shows the no-model state for a project Revit never connected', async () => {
-    renderApp('/projects/00000000-0000-0000-0000-00000000b003')
-    expect(await screen.findByText('Open your model in Revit and click Connect', {}, slow)).toBeInTheDocument()
-  })
-})
-
-describe('Breakdown', () => {
   it('expands a division, filters by source and searches', async () => {
     const user = userEvent.setup()
     renderApp(`${base}/breakdown`)
@@ -163,8 +194,9 @@ describe('Embedded Revit pane', () => {
     const user = userEvent.setup()
     const { server } = renderApp(`${base}?embed=revit`)
     expect(await overviewReady()).toHaveTextContent('$9.96M')
-    expect(screen.getByTestId('budget-headline')).toHaveTextContent('Near budget: $143k left')
+    expect(screen.getByTestId('budget-headline')).toHaveTextContent('$143k under the $10.10M budget')
     expect(screen.getByRole('region', { name: 'Top cost drivers' })).toBeInTheDocument()
+    expect(screen.getByText('Sample rates')).toBeInTheDocument()
     expect(screen.queryByText('Cost over time')).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Project' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Open full dashboard/ })).toHaveAttribute('href', `${window.location.origin}${base}`)
@@ -193,9 +225,33 @@ describe('Shell, placeholders and settings', () => {
     const nav = screen.getAllByRole('navigation', { name: 'Project' })[0]!
     await user.click(within(nav).getByRole('link', { name: /Options/ }))
     expect(await screen.findByRole('heading', { name: 'Design options' }, slow)).toBeInTheDocument()
-    await user.click(within(nav).getByRole('link', { name: /Rates/ }))
-    expect(await screen.findByRole('heading', { name: 'Rates' }, slow)).toBeInTheDocument()
+    await user.click(within(nav).getByRole('link', { name: /Library/ }))
+    expect(await screen.findByRole('heading', { name: 'Library' }, slow)).toBeInTheDocument()
     expect(await screen.findByText('Pinned', {}, slow)).toBeInTheDocument()
+    // Mapping is the Library's second tab; its count is the only badge in the rail.
+    expect(within(nav).getByRole('link', { name: /Library/ })).toHaveTextContent('3')
+    await user.click(screen.getByRole('button', { name: /Mapping/ }))
+    expect(await screen.findByRole('list', { name: 'Unpriced types' }, slow)).toBeInTheDocument()
+  })
+
+  it('keeps the top bar to the project, the live dot and the account menu', async () => {
+    renderApp(base)
+    await overviewReady()
+    const banner = screen.getByRole('banner')
+    expect(within(banner).getByRole('button', { name: 'Switch project' })).toHaveTextContent('Demo Building')
+    expect(within(banner).getByRole('status', { name: /Revit connected/ })).toHaveTextContent('Live')
+    expect(await within(banner).findByRole('button', { name: 'Account' }, slow)).toBeInTheDocument()
+    expect(within(banner).queryByText(/Demo$/)).not.toBeInTheDocument()
+    expect(within(banner).queryByText('Near budget')).not.toBeInTheDocument()
+    expect(within(banner).queryByRole('button', { name: 'Color model by cost' })).not.toBeInTheDocument()
+    expect(screen.getAllByText('Sample rates').length).toBeGreaterThan(0)
+  })
+
+  it('old Rates and Unpriced URLs open the Library tabs', async () => {
+    const { router } = renderApp(`${base}/unpriced`)
+    expect(await screen.findByRole('heading', { name: 'Library' }, slow)).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(`${base}/library`)
+    expect(router.state.location.search).toBe('?tab=mapping')
   })
 
   it('rates: upload → preview diff → commit a version → upgrade the project', async () => {
@@ -285,10 +341,11 @@ describe('Shell, placeholders and settings', () => {
     expect(server.estimate.markups.find((m) => m.name === 'Escalation')?.percent).toBe(0.0712)
   })
 
-  it('switches theme with the toggle', async () => {
+  it('switches theme from the account menu', async () => {
     const user = userEvent.setup()
     renderApp(base)
     await overviewReady()
+    await user.click(await screen.findByRole('button', { name: 'Account' }, slow))
     await user.click(screen.getByRole('button', { name: 'Switch to dark theme' }))
     expect(document.documentElement.dataset.theme).toBe('dark')
     await user.click(screen.getByRole('button', { name: 'Switch to light theme' }))

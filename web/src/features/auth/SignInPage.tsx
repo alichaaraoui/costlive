@@ -89,7 +89,7 @@ function ChooseSignIn({ next }: { next: string }) {
           ) : !users.data ? (
             <Skeleton className="mt-4 h-24 w-full" />
           ) : (
-            <ul className="mt-4 divide-y divide-rule rounded-[8px] border border-rule" aria-label="Dev users">
+            <ul className="mt-4 divide-y divide-rule border-y border-rule" aria-label="Dev users">
               {users.data.map((u) => (
                 <li key={u.email}>
                   <button
@@ -99,7 +99,7 @@ function ChooseSignIn({ next }: { next: string }) {
                     className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-sheet-2 disabled:opacity-60"
                     aria-label={`Sign in as ${u.displayName}`}
                   >
-                    <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sheet-3 text-[12px] font-semibold text-ink-2">
+                    <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sheet-3 text-[12px] font-medium text-ink-2">
                       {u.displayName.slice(0, 1)}
                     </span>
                     <span className="min-w-0 flex-1">
@@ -108,7 +108,7 @@ function ChooseSignIn({ next }: { next: string }) {
                         {u.email} · {u.organizationName} · {roleLabel[u.role]}
                       </span>
                     </span>
-                    {busy === u.email ? <SpinnerIcon size={15} /> : <ArrowRight size={15} className="text-faint group-hover:text-ink" aria-hidden="true" />}
+                    {busy === u.email ? <SpinnerIcon size={15} /> : <ArrowRight size={15} className="text-muted group-hover:text-ink" aria-hidden="true" />}
                   </button>
                 </li>
               ))}
@@ -132,7 +132,7 @@ function ChooseSignIn({ next }: { next: string }) {
       )}
       <p className="mt-5 border-t border-rule pt-4 text-[12px] text-muted">
         Just looking?{' '}
-        <a href="/demo?demo=1" className="font-medium text-accent-ink hover:underline">
+        <a href="/demo?demo=1" className="text-ink underline decoration-rule-strong underline-offset-4 hover:decoration-ink">
           Open the demo
         </a>{' '}
         with sample data, no account needed.

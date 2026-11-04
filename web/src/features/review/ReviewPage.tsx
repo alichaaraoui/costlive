@@ -32,14 +32,14 @@ function ProposalRow({ p, canDecide, overrideActive, projectId }: { p: RatePropo
   const [note, setNote] = useState('')
   const change = changeOf(p)
   return (
-    <li className="px-5 py-4 sm:px-6">
+    <li className="py-5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <p className="text-[13.5px] font-medium text-ink">
             <span className="mono text-[12px] text-muted">{p.costItemCode}</span> {p.description}
           </p>
           <p className="num mt-1 text-[13px] text-ink-2">
-            {formatRate(p.currentRate)} → <span className="font-semibold text-ink">{formatRate(p.proposedRate)}</span> / {p.unit}{' '}
+            {formatRate(p.currentRate)} → <span className="font-medium text-ink">{formatRate(p.proposedRate)}</span> / {p.unit}{' '}
             <span className={change < 0 ? 'text-dec' : 'text-inc'}>
               ({change > 0 ? '+' : change < 0 ? '−' : ''}
               {formatPercent(Math.abs(change), 1)})
@@ -115,7 +115,7 @@ function CommentList({ comments, names }: { comments: readonly ProjectCommentDto
     <ol className="flex flex-col gap-4" aria-label="Comments">
       {comments.map((c) => (
         <li key={c.id} className="flex gap-3">
-          <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-sheet-3 text-[11px] font-semibold text-ink-2">
+          <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-sheet-3 text-[11px] font-medium text-ink-2">
             {c.authorName.slice(0, 1).toUpperCase()}
           </span>
           <div className="min-w-0">
@@ -123,7 +123,7 @@ function CommentList({ comments, names }: { comments: readonly ProjectCommentDto
               <span className="font-medium text-ink">{c.authorName}</span>
               {c.authorKind === 'guest' ? ' · contractor' : ''} · {formatRelativeTime(c.createdAt)}
             </p>
-            <p className="mt-0.5 text-[11.5px] text-faint">{targetLabel(c, names)}</p>
+            <p className="mt-0.5 text-[11.5px] text-muted">{targetLabel(c, names)}</p>
             <p className="mt-1 text-[13px] leading-relaxed whitespace-pre-wrap text-ink-2">{c.body}</p>
           </div>
         </li>
@@ -164,7 +164,7 @@ export function ReviewPage() {
         title="Review"
         description="Comments and proposed rates from your contractor’s share link. Accepting a rate overrides it for this project only and re-prices the estimate."
         actions={
-          <Link to={`/projects/${encodeURIComponent(projectId)}/settings?tab=share`} className="text-[13px] font-medium text-accent-ink hover:underline">
+          <Link to={`/projects/${encodeURIComponent(projectId)}/settings?tab=share`} className="text-[13px] text-ink underline decoration-rule-strong underline-offset-4 hover:decoration-ink">
             Manage share links
           </Link>
         }
@@ -187,11 +187,11 @@ export function ReviewPage() {
           bodyClassName="px-0! pb-0!"
         >
           {proposals.isError ? (
-            <div className="px-6 pb-5">
+            <div className="pb-5">
               <ErrorState compact title="Couldn’t load proposals" message={errorText(proposals.error)} onRetry={() => void proposals.refetch()} />
             </div>
           ) : !proposals.data ? (
-            <div className="px-6 pb-5">
+            <div className="pb-5">
               <Skeleton className="h-24 w-full" />
             </div>
           ) : shown.length === 0 ? (

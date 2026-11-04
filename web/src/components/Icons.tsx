@@ -48,16 +48,8 @@ export function SpinnerIcon({ className = '', size = 16, ...p }: IconProps) {
 export function LogoMark({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-      <rect width="32" height="32" rx="7" fill="var(--accent)" />
-      <path
-        d="M7 22.5h18M8.5 19l5-6.5 4 3.5 6-7.5"
-        fill="none"
-        stroke="var(--accent-fg)"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="23.5" cy="8.5" r="2" fill="var(--accent-fg)" />
+      <rect x="1" y="1" width="30" height="30" rx="6" fill="none" stroke="var(--ink)" strokeWidth="1.5" />
+      <path d="M8 23h16M9 19.5l5-6 4 3.5 5.5-7" fill="none" stroke="var(--ink)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }

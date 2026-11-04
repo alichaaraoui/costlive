@@ -6,8 +6,6 @@ import { useNow } from '../../lib/useNow'
 import { StatusPill } from '../../components/StatusPill'
 import { EmptyState, ErrorState } from '../../components/EmptyState'
 import { Skeleton } from '../../components/Skeleton'
-import { LogoMark } from '../../components/Icons'
-import { ThemeToggle } from '../shell/AppShell'
 import { UserMenu } from '../auth/UserMenu'
 
 /** `/`: project list (name, total, $/SF, connector status). With one project, redirect to it. */
@@ -23,28 +21,25 @@ export function ProjectList() {
 
   return (
     <div className="min-h-screen bg-paper">
-      <header className="border-b border-rule">
+      <header>
         <div className="mx-auto flex h-14 max-w-[1040px] items-center gap-2.5 px-4 sm:px-6">
-          <LogoMark size={24} />
-          <span className="display text-[15px] font-semibold text-ink">CostLive</span>
+          <span className="text-[15px] tracking-[-0.01em] text-ink">CostLive</span>
           <span className="ml-auto flex items-center gap-2">
-            <ThemeToggle />
             <UserMenu />
           </span>
         </div>
       </header>
       <main className="mx-auto max-w-[1040px] px-4 py-10 sm:px-6">
-        <p className="eyebrow">Workspace</p>
-        <h1 className="display mt-2 text-[28px] font-semibold text-ink">Projects</h1>
+        <h1 className="display text-[24px] font-normal text-ink">Projects</h1>
         <p className="mt-1.5 text-[14px] text-muted">Live estimates from your Revit models.</p>
 
-        <div className="mt-7 overflow-hidden rounded-[10px] border border-rule bg-sheet">
+        <div className="mt-7 overflow-hidden border-t border-rule">
           {projects.isError ? (
             <ErrorState title="Couldn’t load projects" message={projects.error.message} onRetry={() => void projects.refetch()} />
           ) : projects.isLoading ? (
             <ul aria-busy="true">
               {[0, 1, 2].map((i) => (
-                <li key={i} className="flex items-center gap-4 border-b border-rule px-6 py-5 last:border-0">
+                <li key={i} className="flex items-center gap-4 border-b border-rule py-5 last:border-0">
                   <Skeleton className="h-4 w-48" />
                   <Skeleton className="ml-auto h-4 w-24" />
                 </li>
@@ -53,14 +48,14 @@ export function ProjectList() {
           ) : !projects.data || projects.data.length === 0 ? (
             <EmptyState title="No projects yet">
               Create a project through the API, then connect a model from Revit. Or{' '}
-              <a href="/demo?demo=1" className="font-medium text-accent-ink hover:underline">
+              <a href="/demo?demo=1" className="text-ink underline decoration-rule-strong underline-offset-4 hover:decoration-ink">
                 open the demo
               </a>
               .
             </EmptyState>
           ) : (
             <>
-              <div className="eyebrow hidden grid-cols-[minmax(0,1fr)_120px_100px_minmax(0,280px)_16px] gap-x-5 border-b border-rule px-6 py-2.5 text-[10.5px] md:grid">
+              <div className="eyebrow hidden grid-cols-[minmax(0,1fr)_120px_100px_minmax(0,280px)_16px] gap-x-5 border-b border-rule py-2.5 md:grid">
                 <span>Project</span>
                 <span className="text-right">Estimate</span>
                 <span className="text-right">Per SF</span>
@@ -72,7 +67,7 @@ export function ProjectList() {
                   <li key={p.id} className="border-b border-rule last:border-0">
                     <Link
                       to={`/projects/${p.id}`}
-                      className="group grid grid-cols-[1fr_auto] items-center gap-x-5 gap-y-2 px-6 py-4 hover:bg-sheet-2 md:grid-cols-[minmax(0,1fr)_120px_100px_minmax(0,280px)_16px]"
+                      className="group grid grid-cols-[1fr_auto] items-center gap-x-5 gap-y-2 py-4 hover:bg-sheet-2 md:grid-cols-[minmax(0,1fr)_120px_100px_minmax(0,280px)_16px]"
                     >
                       <span className="min-w-0">
                         <span className="block truncate text-[14px] font-medium text-ink">{p.name}</span>
@@ -87,7 +82,7 @@ export function ProjectList() {
                       <span className="col-span-2 min-w-0 md:col-span-1">
                         <StatusPill connector={p.connector} hubState="live" now={now} />
                       </span>
-                      <ChevronRight size={16} className="hidden text-faint group-hover:text-ink md:block" aria-hidden="true" />
+                      <ChevronRight size={16} className="hidden text-muted group-hover:text-ink md:block" aria-hidden="true" />
                     </Link>
                   </li>
                 ))}

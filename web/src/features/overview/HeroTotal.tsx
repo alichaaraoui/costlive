@@ -1,17 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import type { CostRangeDto, EstimateDto } from '../../types/contracts'
-import {
-  formatMoney,
-  formatMoneyCompact,
-  formatRelativeTime,
-  formatSignedPercent,
-  formatStage,
-} from '../../lib/format'
+import { formatCoverage, formatMoney, formatMoneyCompact, formatPerSf, formatRelativeTime, formatStage } from '../../lib/format'
 import { useTweenedNumber } from '../../lib/motion'
 import { Delta } from '../../components/ui'
-import { SampleBadge } from '../../components/SampleBadge'
+import { HeatmapLink } from '../shell/HeatmapControl'
 
-/** True for a moment after a newer revision arrives (drives the delta highlight). */
+/** True for a moment after a newer revision arrives (drives the quiet highlight). */
 export function useJustChanged(revision: number, ms = 2200): boolean {
   const [on, setOn] = useState(false)
   const last = useRef(revision)
@@ -29,7 +24,7 @@ export function useJustChanged(revision: number, ms = 2200): boolean {
 export function TotalFigure({ value, className = '' }: { value: number; className?: string }) {
   const tweened = useTweenedNumber(value)
   return (
-    <span data-testid="total-cost" title={formatMoney(value)} className={`display num font-medium text-ink ${className}`}>
+    <span data-testid="total-cost" title={formatMoney(value)} className={`display num block font-normal text-ink ${className}`}>
       {formatMoneyCompact(tweened)}
     </span>
   )
@@ -40,117 +35,82 @@ export function FullTotal({ value, className = '' }: { value: number; className?
   return <span className={`num ${className}`}>{formatMoney(tweened)}</span>
 }
 
-/** Delta of the latest change with its age: `▲ +$46,344 since the last change · 2 min ago`. */
+/** `Schematic Design` → `Schematic design`. */
+export const stageSentence = (stage: string) => {
+  const s = formatStage(stage)
+  return s.charAt(0) + s.slice(1).toLowerCase()
+}
+
+/** The accuracy range as one quiet line: `Likely $8.46M – $11.95M · Schematic design`. */
+export function RangeLine({ range, className = '' }: { range: CostRangeDto; className?: string }) {
+  return (
+    <p
+      className={`num ${className}`}
+      data-testid="range"
+      title={`Likely between ${formatMoney(range.low)} and ${formatMoney(range.high)} at ${formatStage(range.stage)}`}
+    >
+      Likely {formatMoneyCompact(range.low)} – {formatMoneyCompact(range.high)} · {stageSentence(range.stage)}
+    </p>
+  )
+}
+
+/** Latest change as a small grey line: `+$46,344 since the last change · 2 min ago`. */
 export function LastChange({ estimate, now, compact = false }: { estimate: EstimateDto; now: number; compact?: boolean }) {
   const flash = useJustChanged(estimate.revision)
   const c = estimate.lastChange
   if (!c || Math.abs(c.deltaCost) >= estimate.totalCost * 0.999) return null
   return (
-    <p aria-live="polite" className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 ${compact ? 'text-[12px]' : 'text-[13px]'}`}>
-      <span
-        key={estimate.revision}
-        className={`rounded-[5px] bg-sheet-2 px-1.5 py-0.5 font-medium ${flash ? 'animate-chip-flash' : ''}`}
-      >
+    <p aria-live="polite" className={`text-muted ${compact ? 'text-[12px]' : 'text-[13px]'}`}>
+      <span key={estimate.revision} className={`rounded-[4px] ${flash ? 'animate-chip-flash' : ''}`}>
         <Delta value={c.deltaCost} />
-      </span>
-      <span className="text-muted">
-        {compact ? '' : 'since the last change · '}
-        {formatRelativeTime(c.at, now)}
-      </span>
+      </span>{' '}
+      {compact ? '' : 'since the last change · '}
+      {formatRelativeTime(c.at, now)}
     </p>
   )
 }
 
-/**
- * Accuracy range as a band on one scale with the estimate and the budget (contracts §7.4).
- * Labels: range ends below the track, budget above it, so they never collide.
- */
-export function RangeBand({ range, total, budget, compact = false }: { range: CostRangeDto; total: number; budget?: number | null; compact?: boolean }) {
-  const lo = Math.min(range.low, budget ?? Infinity)
-  const hi = Math.max(range.high, budget ?? -Infinity)
-  const pad = (hi - lo) * 0.1
-  const d0 = lo - pad
-  const span = hi + pad - d0
-  const x = (v: number) => `${((v - d0) / span) * 100}%`
-  const w = (a: number, b: number) => `${((b - a) / span) * 100}%`
-  const label = `Likely between ${formatMoney(range.low)} and ${formatMoney(range.high)} at ${formatStage(range.stage)}`
-  return (
-    <figure className="m-0">
-      <div role="img" aria-label={label} className={`relative h-[46px]`}>
-        {/* budget label above the track */}
-        {budget != null && (
-          <span
-            className="num absolute top-0 -translate-x-1/2 text-[11px] whitespace-nowrap text-ink-2"
-            style={{ left: `clamp(36px, ${x(budget)}, calc(100% - 36px))` }}
-          >
-            Budget {formatMoneyCompact(budget)}
-          </span>
-        )}
-        <div className={`absolute inset-x-0 top-[21px] h-px bg-rule-strong`} />
-        <div
-          className={`absolute top-[17px] h-[9px] rounded-full bg-accent-wash-2`}
-          style={{ left: x(range.low), width: w(range.low, range.high) }}
-        />
-        {budget != null && (
-          <div className={`absolute top-[15px] h-[13px] w-px bg-ink`} style={{ left: x(budget) }} />
-        )}
-        <div
-          className={`absolute top-[15px] size-[13px] -translate-x-1/2 rounded-full border-2 border-sheet bg-accent`}
-          style={{ left: x(total) }}
-          title={`Estimate ${formatMoney(total)}`}
-        />
-        <span className={`num absolute top-[31px] text-[11px] text-muted`} style={{ left: x(range.low) }}>
-          {formatMoneyCompact(range.low)}
-        </span>
-        <span
-          className={`num absolute top-[31px] -translate-x-full text-[11px] text-muted`}
-          style={{ left: x(range.high) }}
-        >
-          {formatMoneyCompact(range.high)}
-        </span>
-      </div>
-      {!compact && (
-        <figcaption className="mt-2 text-[13px] text-ink-2">
-          Likely <span className="num font-medium text-ink">{formatMoneyCompact(range.low)} – {formatMoneyCompact(range.high)}</span> at{' '}
-          {formatStage(range.stage)}
-          <span className="num text-muted">
-            {' '}
-            ({formatSignedPercent(range.lowPercent, 0)} / {formatSignedPercent(range.highPercent, 0)})
-          </span>
-        </figcaption>
-      )}
-    </figure>
-  )
+export function unpricedSummary(estimate: EstimateDto): string {
+  const types = estimate.unpriced.length
+  const elements = estimate.unpriced.reduce((s, u) => s + u.count, 0)
+  return `${types} ${types === 1 ? 'type' : 'types'} unpriced (${elements} ${elements === 1 ? 'element' : 'elements'})`
 }
 
-export function HeroTotal({ estimate, now }: { estimate: EstimateDto; now: number }) {
+/**
+ * One number first: the total, very large and light, the likely range beneath it, then the
+ * last change and one small line of context ($/SF, priced share, the coverage link only when
+ * something is unpriced) with the "Color model in Revit" action.
+ */
+export function HeroTotal({ estimate, now, mappingHref }: { estimate: EstimateDto; now: number; mappingHref: string }) {
+  const unpriced = estimate.unpriced.length
   return (
-    <section aria-label="Estimated total" className="flex min-w-0 flex-col rounded-[10px] border border-rule bg-sheet px-6 pt-5 pb-6 sm:px-7 lg:col-span-8">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="eyebrow">Estimated total cost</h2>
-        <div className="flex items-center gap-2">
-          {estimate.range && (
-            <span className="inline-flex h-[22px] items-center rounded-full border border-rule px-2 text-[11px] font-medium text-ink-2">
-              {formatStage(estimate.range.stage)}
-            </span>
-          )}
-          {estimate.isSampleData && <SampleBadge compact />}
-        </div>
-      </div>
-      <div className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-2">
-        <TotalFigure value={estimate.totalCost} className="text-[56px] leading-[0.95] tracking-[-0.04em] sm:text-[68px]" />
-        <div className="pb-1.5">
-          <FullTotal value={estimate.totalCost} className="block text-[13px] text-muted" />
-          <LastChange estimate={estimate} now={now} />
-        </div>
-      </div>
+    <section aria-label="Estimated total" className="min-w-0">
+      <h2 className="eyebrow">Estimated total</h2>
+      <TotalFigure value={estimate.totalCost} className="mt-2 text-[64px] leading-[1] tracking-[-0.035em] sm:text-[88px]" />
       {estimate.range ? (
-        <div className="mt-auto pt-7">
-          <RangeBand range={estimate.range} total={estimate.totalCost} budget={estimate.budget} />
-        </div>
+        <RangeLine range={estimate.range} className="mt-4 text-[16px] text-ink-2" />
       ) : (
-        <p className="mt-6 text-[13px] text-muted">Direct cost {formatMoney(estimate.directCost)} plus markups.</p>
+        <p className="mt-4 text-[16px] text-ink-2">
+          <FullTotal value={estimate.totalCost} />
+        </p>
       )}
+      <div className="mt-1.5">
+        <LastChange estimate={estimate} now={now} />
+      </div>
+      <div className="mt-8 flex flex-wrap items-baseline gap-x-6 gap-y-2 text-[13px] text-muted">
+        <p className="num" data-testid="context-line">
+          {formatPerSf(estimate.costPerSf)} per SF · <span data-testid="coverage">{formatCoverage(estimate.pricedCoverage)}</span> priced
+          {unpriced > 0 && (
+            <>
+              {' · '}
+              <Link to={mappingHref} className="text-ink-2 underline decoration-rule-strong underline-offset-4 hover:text-ink hover:decoration-ink">
+                {unpricedSummary(estimate)}
+              </Link>
+            </>
+          )}
+        </p>
+        <HeatmapLink />
+      </div>
     </section>
   )
 }

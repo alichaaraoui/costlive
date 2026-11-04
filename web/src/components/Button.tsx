@@ -5,14 +5,14 @@ type Size = 'sm' | 'md'
 
 const variants: Record<Variant, string> = {
   primary: 'bg-accent text-accent-fg hover:bg-accent-hover border border-transparent',
-  secondary: 'bg-sheet text-ink border border-rule-strong hover:border-muted hover:bg-sheet-2',
+  secondary: 'bg-paper text-ink border border-rule-strong hover:bg-sheet-2',
   ghost: 'bg-transparent text-ink-2 border border-transparent hover:bg-sheet-2 hover:text-ink',
-  link: 'bg-transparent text-accent-ink border border-transparent hover:underline underline-offset-4 px-0!',
+  link: 'bg-transparent text-ink border border-transparent underline decoration-rule-strong underline-offset-4 hover:decoration-ink px-0!',
 }
 
 const sizes: Record<Size, string> = {
-  sm: 'h-7 px-2.5 text-[12px] gap-1.5 rounded-[6px]',
-  md: 'h-9 px-3.5 text-[13px] gap-2 rounded-[7px]',
+  sm: 'h-7 px-2.5 text-[12.5px] gap-1.5 rounded-[6px]',
+  md: 'h-9 px-3.5 text-[13px] gap-2 rounded-[6px]',
 }
 
 export const buttonClass = (variant: Variant = 'secondary', size: Size = 'md', className = '') =>

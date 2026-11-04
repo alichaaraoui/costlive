@@ -43,6 +43,9 @@ describe('budgetView', () => {
     expect(at(9_956_591, 10_100_000).headline).toBe('Near budget: $143k left')
     expect(at(9_000_000, 10_100_000).headline).toBe('Under budget by $1.10M')
     expect(at(9_000_000, null).headline).toBe('No budget set')
+    expect(at(10_314_000, 10_100_000).sentence).toBe('$214k over the $10.10M budget')
+    expect(at(9_956_591, 10_100_000).sentence).toBe('$143k under the $10.10M budget')
+    expect(at(9_000_000, null).sentence).toBe('No budget set')
   })
 
   it('derives the status when a v1 API leaves budgetStatus out, and trusts it when sent', () => {

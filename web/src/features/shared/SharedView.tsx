@@ -23,7 +23,7 @@ import { formatArea, formatDate, formatMoney, formatMoneyCompact, formatPerSf, f
 import { Card } from '../../components/Card'
 import { Button, IconButton } from '../../components/Button'
 import { EmptyState, ErrorState } from '../../components/EmptyState'
-import { LogoMark, SpinnerIcon } from '../../components/Icons'
+import { SpinnerIcon } from '../../components/Icons'
 import { Modal } from '../../components/Modal'
 import { SampleBadge } from '../../components/SampleBadge'
 import { Skeleton } from '../../components/Skeleton'
@@ -93,10 +93,9 @@ export function SharedView() {
 
 function SharedHeader({ session, live }: { session?: ShareSession; live?: string }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-rule bg-paper/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 bg-paper/95 backdrop-blur-sm">
       <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-3 px-4 sm:px-6 lg:px-8">
-        <LogoMark size={24} />
-        <span className="display text-[15px] font-semibold text-ink">CostLive</span>
+        <span className="text-[15px] tracking-[-0.01em] text-ink">CostLive</span>
         {session && (
           <span className="hidden min-w-0 truncate text-[12.5px] text-muted sm:inline">
             Shared by {session.organizationName}
@@ -116,7 +115,7 @@ function SharedFrame({ children }: { children: React.ReactNode }) {
     <>
       <SharedHeader />
       <main className="mx-auto max-w-[720px] px-4 py-12">
-        <div className="rounded-[10px] border border-rule bg-sheet px-6 py-6">{children}</div>
+        <div className="border-t border-rule pt-8">{children}</div>
       </main>
     </>
   )
@@ -160,7 +159,7 @@ function SharedEstimate({ session }: { session: ShareSession }) {
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 pb-6">
           <div className="min-w-0">
             <div className="eyebrow mb-2">Shared estimate · {session.label}</div>
-            <h1 className="display text-[26px] leading-tight font-semibold text-ink">{session.projectName}</h1>
+            <h1 className="display text-[26px] leading-tight font-medium text-ink">{session.projectName}</h1>
             <p className="mt-1.5 max-w-[680px] text-[14px] text-muted">
               {session.organizationName} shared this live estimate with you. It updates as they design in Revit.{' '}
               {session.canProposeRates
@@ -223,7 +222,7 @@ function SharedEstimate({ session }: { session: ShareSession }) {
                           <span className="font-medium text-ink">{c.authorName}</span>
                           {c.authorKind === 'member' ? ` · ${session.organizationName}` : ''} · {formatRelativeTime(c.createdAt, now)}
                         </p>
-                        <p className="mt-0.5 text-[11.5px] text-faint">{targetLabel(c, names)}</p>
+                        <p className="mt-0.5 text-[11.5px] text-muted">{targetLabel(c, names)}</p>
                         <p className="mt-1 text-[13px] leading-relaxed whitespace-pre-wrap text-ink-2">{c.body}</p>
                       </li>
                     ))}
@@ -243,11 +242,11 @@ function SharedEstimate({ session }: { session: ShareSession }) {
 function Summary({ estimate }: { estimate: EstimateDto }) {
   const budget = budgetView(estimate)
   return (
-    <section aria-label="Estimate summary" className="rounded-[10px] border border-rule bg-sheet px-5 py-5 sm:px-6">
+    <section aria-label="Estimate summary" className="border-t border-rule pt-8">
       <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
         <div>
           <div className="eyebrow">Estimated total</div>
-          <div className="num display mt-2 text-[34px] leading-none font-semibold tracking-[-0.02em] text-ink" data-testid="shared-total" title={formatMoney(estimate.totalCost)}>
+          <div className="num display mt-2 text-[40px] leading-none font-normal tracking-[-0.03em] text-ink" data-testid="shared-total" title={formatMoney(estimate.totalCost)}>
             {formatMoneyCompact(estimate.totalCost)}
           </div>
           {estimate.range && (
@@ -543,7 +542,7 @@ function ProposeDialog({ projectId, line, onClose }: { projectId: string; line: 
             )
           }}
         >
-          <dl className="grid grid-cols-2 gap-3 rounded-[8px] border border-rule bg-sheet-2 px-4 py-3 text-[12.5px]">
+          <dl className="grid grid-cols-2 gap-3 rounded-[6px] bg-sheet-2 px-4 py-3 text-[12.5px]">
             <div>
               <dt className="text-muted">Rate in this estimate</dt>
               <dd className="num mt-0.5 text-[15px] font-medium text-ink">

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Palette } from 'lucide-react'
 import type { HeatmapMetric } from '../../live/useLiveEstimate'
 import { Popover } from '../../components/Popover'
 import { Button } from '../../components/Button'
@@ -56,7 +55,7 @@ function HeatmapPanel({ close }: { close?: () => void }) {
   const showing = heatmap.metric === metric
   return (
     <div className="w-[300px] p-4">
-      <p className="text-[13px] font-semibold text-ink">Color the Revit view by cost</p>
+      <p className="text-[13px] font-medium text-ink">Color the Revit view by cost</p>
       <p className="mt-1 text-[12.5px] leading-snug text-muted">
         Temporary overrides in the active view, so the expensive parts of the model stand out.
       </p>
@@ -73,7 +72,7 @@ function HeatmapPanel({ close }: { close?: () => void }) {
         />
       </div>
       <HeatLegend className="mt-4" buckets={showing ? heatmap.buckets : []} metric={heatmap.metric} />
-      {disabled && <p className="mt-3 text-[12px] text-near">Connect Revit to color the model.</p>}
+      {disabled && <p className="mt-3 text-[12px] text-muted">Connect Revit to color the model.</p>}
       <div className="mt-4 flex justify-end gap-2">
         {heatmap.metric && (
           <Button
@@ -105,22 +104,19 @@ function HeatmapPanel({ close }: { close?: () => void }) {
   )
 }
 
-/** Top bar control (contracts §7.5: RequestHeatmap / ClearHeatmap). */
-export function HeatmapControl() {
+/**
+ * Overview text action beside the total (contracts §7.5: RequestHeatmap / ClearHeatmap):
+ * `Color model in Revit`, or `Model colored by total cost` while it is on.
+ */
+export function HeatmapLink() {
   const { heatmap } = useProjectContext()
   const on = heatmap.metric != null
   return (
     <Popover
       label="Color model by cost"
-      triggerClassName={`inline-flex h-8 items-center gap-2 rounded-[7px] border px-2.5 text-[12.5px] font-medium transition-colors ${
-        on ? 'border-accent/40 bg-accent-wash text-accent-ink' : 'border-rule bg-sheet text-ink-2 hover:border-rule-strong hover:text-ink'
-      }`}
-      trigger={
-        <>
-          <Palette size={15} strokeWidth={1.7} aria-hidden="true" />
-          <span className="hidden lg:inline">{on ? `Colored by ${metricLabel[heatmap.metric!].toLowerCase()}` : 'Color model'}</span>
-        </>
-      }
+      align="start"
+      triggerClassName="text-[13px] text-ink-2 underline decoration-rule-strong underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
+      trigger={on ? `Model colored by ${metricLabel[heatmap.metric!].toLowerCase()}` : 'Color model in Revit'}
     >
       {(close) => <HeatmapPanel close={close} />}
     </Popover>

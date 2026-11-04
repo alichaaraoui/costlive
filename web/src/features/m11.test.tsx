@@ -187,7 +187,7 @@ describe('Shared GC view (M11, demo)', () => {
     const { server } = renderApp('/share/demo')
     expect(await screen.findByTestId('shared-total', {}, slow)).toHaveTextContent('$9.96M')
     expect(screen.getByRole('heading', { name: 'Demo Building' })).toBeInTheDocument()
-    expect(screen.getByText('Sample data')).toBeInTheDocument()
+    expect(screen.getByText('Sample rates, not a licensed cost database')).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Project' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /^B20\s*Exterior Enclosure/ }))

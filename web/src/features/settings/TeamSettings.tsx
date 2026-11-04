@@ -42,12 +42,12 @@ export function TeamSettings() {
         ) : !members.data ? (
           <Skeleton className="h-28 w-full" />
         ) : (
-          <ul className="divide-y divide-rule rounded-[8px] border border-rule" aria-label="Members">
+          <ul className="divide-y divide-rule border-y border-rule" aria-label="Members">
             {members.data.map((m) => {
               const self = m.userId != null && m.userId === me.data?.id
               return (
-                <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5">
-                  <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-sheet-3 text-[11px] font-semibold text-ink-2">
+                <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5  py-3">
+                  <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-sheet-3 text-[11px] font-medium text-ink-2">
                     {(m.name || m.email).slice(0, 1).toUpperCase()}
                   </span>
                   <span className="min-w-0 flex-1">

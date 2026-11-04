@@ -59,7 +59,7 @@ export function FeedList({
           key={r.revision}
           className={`animate-fade-up grid grid-cols-[14px_minmax(0,1fr)_auto] items-start gap-x-3 rounded-[6px] px-2 ${dense ? 'py-1.5' : 'py-2'}`}
         >
-          <span className="flex h-[19px] items-center justify-center text-faint">
+          <span className="flex h-[19px] items-center justify-center text-muted">
             {r.kind === 'pricing' ? (
               <Tag size={12} aria-label="Pricing change" role="img" />
             ) : r.kind === 'snapshot' ? (
@@ -76,7 +76,7 @@ export function FeedList({
               {formatRelativeTime(r.at, now)}
             </span>
           </span>
-          <Delta value={r.deltaCost} compact={dense} className={`${dense ? 'text-[12px]' : 'text-[13px]'} font-medium`} />
+          <Delta value={r.deltaCost} compact={dense} className={dense ? 'text-[12px]' : 'text-[13px]'} />
         </li>
       ))}
     </ol>
@@ -91,7 +91,7 @@ export function ChangeFeed({ rows, now, changesHref, limit = 7 }: { rows: FeedRo
       subtitle="Each edit in Revit, with what it did to the total"
       action={
         changesHref && rows.length > limit ? (
-          <Link to={changesHref} className="text-[12.5px] font-medium text-accent-ink hover:underline">
+          <Link to={changesHref} className="text-[12.5px] text-ink underline decoration-rule-strong underline-offset-4 hover:decoration-ink">
             All →
           </Link>
         ) : undefined
