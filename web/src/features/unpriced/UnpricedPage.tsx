@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CircleCheck, MousePointer2, Sparkles } from 'lucide-react'
+import { CircleCheck } from 'lucide-react'
 import type { CreateMappingRule } from '../../types/api'
 import type { EstimateDto, MappingSuggestionDto, UnpricedTypeDto } from '../../types/contracts'
 import { useCreateMappingRule } from '../../api/queries'
@@ -12,7 +12,7 @@ import { SpinnerIcon } from '../../components/Icons'
 import { EmptyState } from '../../components/EmptyState'
 import { EstimateGate } from '../dashboard/DashboardStates'
 import { useProjectContext } from '../shell/ProjectContext'
-import { unpricedSummary } from '../overview/KpiStrip'
+import { unpricedSummary } from '../overview/HeroTotal'
 import { AssignCostItemDialog } from './AssignCostItemDialog'
 
 export const unpricedKey = (t: Pick<UnpricedTypeDto, 'category' | 'familyName' | 'typeName'>) =>
@@ -32,12 +32,12 @@ function Confidence({ value }: { value: number }) {
   const word = value >= 0.75 ? 'Strong match' : value >= 0.5 ? 'Likely match' : 'Weak match'
   return (
     <span className="flex items-center gap-2" title={`${formatPercent(value, 0)} confidence`}>
-      <span className="flex gap-[3px]" aria-hidden="true">
+      <span className="flex gap-[2px]" aria-hidden="true">
         {Array.from({ length: steps }, (_, i) => (
-          <span key={i} className={`h-[10px] w-[4px] rounded-[1px] ${i < on ? 'bg-series' : 'bg-series-track'}`} />
+          <span key={i} className={`h-[2px] w-[8px] ${i < on ? 'bg-ink-2' : 'bg-rule-strong'}`} />
         ))}
       </span>
-      <span className="text-[11.5px] text-muted">
+      <span className="text-[12px] text-muted">
         {word} <span className="num">· {formatPercent(value, 0)}</span>
       </span>
     </span>
@@ -62,11 +62,11 @@ function TypeRow({
   return (
     <li
       aria-busy={pending}
-      className={`grid gap-x-8 gap-y-4 border-t border-rule px-6 py-5 first:border-t-0 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] ${pending ? 'opacity-60' : ''}`}
+      className={`grid gap-x-12 gap-y-4 border-b border-rule py-7 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] ${pending ? 'opacity-60' : ''}`}
     >
       <div className="min-w-0">
         <p className="eyebrow">{categoryLabel(type.category)}</p>
-        <p className="mt-1.5 text-[15px] font-semibold text-ink">{type.typeName}</p>
+        <p className="mt-1 text-[15px] font-medium text-ink">{type.typeName}</p>
         <p className="text-[12.5px] text-muted">{type.familyName}</p>
         <div className="mt-3 flex items-center gap-3 text-[12.5px]">
           <span className="num text-ink-2">
@@ -77,10 +77,9 @@ function TypeRow({
             disabled={!ctx.live.canSelect || type.elementIds.length === 0}
             onClick={() => ctx.select(type.elementIds, type.typeName)}
             aria-label={`Select ${type.count} ${type.typeName} elements in Revit`}
-            className="inline-flex items-center gap-1 font-medium text-accent-ink enabled:hover:underline disabled:text-faint"
+            className="text-ink-2 underline decoration-rule-strong underline-offset-4 enabled:hover:text-ink enabled:hover:decoration-ink disabled:text-muted disabled:no-underline"
           >
-            <MousePointer2 size={12} aria-hidden="true" />
-            Select
+            Select in Revit
           </button>
         </div>
       </div>
@@ -93,20 +92,17 @@ function TypeRow({
           <>
             {suggestions.length > 0 ? (
               <>
-                <p className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-ink-2">
-                  <Sparkles size={13} className="text-accent-ink" aria-hidden="true" />
-                  Suggested cost items
-                </p>
-                <ul className="flex flex-col gap-2">
+                <p className="eyebrow mb-1">Suggested cost items</p>
+                <ul className="flex flex-col">
                   {suggestions.map((s, i) => (
-                    <li key={s.costItemCode} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[8px] border border-rule px-3.5 py-2.5">
+                    <li key={s.costItemCode} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] text-ink">
-                          {s.description} <span className="mono text-[11px] text-faint">{s.costItemCode}</span>
+                          {s.description} <span className="mono text-[11px] text-muted">{s.costItemCode}</span>
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                           <Confidence value={s.confidence} />
-                          <span className="text-[11.5px] text-faint">{s.reason}</span>
+                          <span className="text-[11.5px] text-muted">{s.reason}</span>
                         </div>
                       </div>
                       <Button
@@ -116,18 +112,18 @@ function TypeRow({
                         onClick={() => onAccept(s)}
                         aria-label={`Accept ${s.description} for ${type.typeName}`}
                       >
-                        {accepting === s.costItemCode ? <SpinnerIcon size={12} /> : <CircleCheck size={13} aria-hidden="true" />}
+                        {accepting === s.costItemCode && <SpinnerIcon size={12} />}
                         Accept
                       </Button>
                     </li>
                   ))}
                 </ul>
-                <button type="button" onClick={onChoose} className="mt-2.5 text-[12.5px] font-medium text-accent-ink hover:underline">
+                <button type="button" onClick={onChoose} className="mt-2 text-[13px] text-muted underline decoration-rule-strong underline-offset-4 hover:text-ink hover:decoration-ink">
                   Choose a different item…
                 </button>
               </>
             ) : (
-              <div className="flex h-full flex-col items-start justify-center gap-2 rounded-[8px] border border-dashed border-rule-strong px-4 py-3">
+              <div className="flex h-full flex-col items-start justify-center gap-2">
                 <p className="text-[13px] text-muted">
                   {type.suggestions == null ? 'Pick the cost item that prices this type.' : 'No close match in the library.'}
                 </p>
@@ -143,7 +139,7 @@ function TypeRow({
   )
 }
 
-function UnpricedBody({ estimate }: { estimate: EstimateDto }) {
+function UnpricedBody({ estimate, bare }: { estimate: EstimateDto; bare: boolean }) {
   const ctx = useProjectContext()
   const save = useCreateMappingRule(ctx.projectId)
   const [assigning, setAssigning] = useState<UnpricedTypeDto | null>(null)
@@ -187,14 +183,16 @@ function UnpricedBody({ estimate }: { estimate: EstimateDto }) {
 
   return (
     <>
-      <PageHeader
-        title="Unpriced types"
-        description="Types the estimate can’t price yet. Accept a suggestion or pick a cost item; the rule is remembered for this project."
-      />
-      <section aria-label="Coverage" className="mb-5 flex flex-wrap items-end gap-x-10 gap-y-4 rounded-[10px] border border-rule bg-sheet px-6 py-5">
+      {!bare && (
+        <PageHeader
+          title="Unpriced types"
+          description="Types the estimate can’t price yet. Accept a suggestion or pick a cost item; the rule is remembered for this project."
+        />
+      )}
+      <section aria-label="Coverage" className="mb-10 flex flex-wrap items-end gap-x-12 gap-y-4">
         <div>
           <p className="eyebrow">Model priced</p>
-          <p className="display num mt-2 text-[40px] leading-none font-medium tracking-[-0.03em] text-ink">{formatCoverage(estimate.pricedCoverage)}</p>
+          <p className="display num mt-1 text-[40px] leading-none font-normal text-ink">{formatCoverage(estimate.pricedCoverage)}</p>
         </div>
         <div className="min-w-[220px] flex-1 pb-1">
           <p className="text-[13.5px] text-ink-2">
@@ -202,13 +200,13 @@ function UnpricedBody({ estimate }: { estimate: EstimateDto }) {
               'Every included element is priced.'
             ) : (
               <>
-                <span className="font-medium text-ink">{formatCoverage(estimate.pricedCoverage)} of the model is priced.</span>{' '}
+                <span className="text-ink">{formatCoverage(estimate.pricedCoverage)} of the model is priced.</span>{' '}
                 {unpricedSummary(estimate)} are left out of the total.
               </>
             )}
           </p>
-          <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-sheet-3" aria-hidden="true">
-            <span className="h-full rounded-full bg-series" style={{ width: `${estimate.pricedCoverage * 100}%` }} />
+          <div className="mt-3 flex h-[2px] overflow-hidden bg-series-track" aria-hidden="true">
+            <span className="h-full bg-series" style={{ width: `${estimate.pricedCoverage * 100}%` }} />
           </div>
           <p className="num mt-1.5 text-[11.5px] text-muted">
             Target: 90% or more after a 10-minute mapping pass · {elements} unpriced of {estimate.elementCount} elements
@@ -221,7 +219,7 @@ function UnpricedBody({ estimate }: { estimate: EstimateDto }) {
         </p>
       )}
       {rows.length === 0 ? (
-        <div className="rounded-[10px] border border-rule bg-sheet">
+        <div className="border-t border-rule">
           <EmptyState
             title="Nothing to map"
             icon={<CircleCheck size={36} strokeWidth={1.2} aria-hidden="true" />}
@@ -230,7 +228,7 @@ function UnpricedBody({ estimate }: { estimate: EstimateDto }) {
           </EmptyState>
         </div>
       ) : (
-        <ul aria-label="Unpriced types" className="rounded-[10px] border border-rule bg-sheet">
+        <ul aria-label="Unpriced types" className="border-t border-rule">
           {rows.map((t) => {
             const key = unpricedKey(t)
             return (
@@ -261,6 +259,6 @@ function UnpricedBody({ estimate }: { estimate: EstimateDto }) {
   )
 }
 
-export function UnpricedPage() {
-  return <EstimateGate>{(estimate) => <UnpricedBody estimate={estimate} />}</EstimateGate>
+export function UnpricedPage({ bare = false }: { bare?: boolean }) {
+  return <EstimateGate>{(estimate) => <UnpricedBody estimate={estimate} bare={bare} />}</EstimateGate>
 }

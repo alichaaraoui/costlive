@@ -44,9 +44,9 @@ function TimelineTooltip({ active, payload }: TooltipContentProps) {
   const d = payload?.[0]?.payload as Datum | undefined
   if (!active || !d) return null
   return (
-    <div className="max-w-[260px] rounded-[8px] border border-rule bg-sheet px-3 py-2 text-[12px] shadow-pop">
+    <div className="max-w-[260px] rounded-[6px] bg-sheet px-3 py-2 text-[12px] shadow-pop">
       <div className="text-muted">{formatClock(d.at)}</div>
-      <div className="num mt-0.5 text-[13px] font-semibold text-ink">{formatMoney(d.totalCost)}</div>
+      <div className="num mt-0.5 text-[13px] font-medium text-ink">{formatMoney(d.totalCost)}</div>
       {d.description && <div className="mt-1 text-ink-2">{d.description}</div>}
       {Math.round(d.deltaCost) !== 0 && (
         <div className="mt-0.5 font-medium">
@@ -107,7 +107,7 @@ export function CostTimeline({
         <table className="w-full text-[13px]">
           <caption className="sr-only">Total cost over time</caption>
           <thead>
-            <tr className="eyebrow border-b border-rule text-[10.5px]">
+            <tr className="eyebrow border-b border-rule">
               <th scope="col" className="py-1.5 text-left font-medium">Time</th>
               <th scope="col" className="py-1.5 text-left font-medium">Change</th>
               <th scope="col" className="py-1.5 text-right font-medium">Delta</th>
@@ -163,7 +163,7 @@ export function CostTimeline({
             {budget != null && (
               <ReferenceLine
                 y={budget}
-                stroke="var(--muted)"
+                stroke="var(--muted)" strokeDasharray="3 3"
                 strokeWidth={1}
                 label={{
                   value: `Budget ${formatMoneyCompact(budget)}`,
@@ -181,8 +181,8 @@ export function CostTimeline({
             <Line
               type="stepAfter"
               dataKey="totalCost"
-              stroke="var(--series)"
-              strokeWidth={2}
+              stroke="var(--ink-2)"
+              strokeWidth={1.5}
               strokeLinejoin="round"
               strokeLinecap="round"
               dot={(p) =>
@@ -192,7 +192,7 @@ export function CostTimeline({
                     cx={p.cx}
                     cy={p.cy}
                     r={4}
-                    fill="var(--series)"
+                    fill="var(--ink-2)"
                     stroke="var(--sheet)"
                     strokeWidth={2}
                   />
@@ -200,7 +200,7 @@ export function CostTimeline({
                   <g key={p.index} />
                 )
               }
-              activeDot={{ r: 4, fill: 'var(--series)', stroke: 'var(--sheet)', strokeWidth: 2 }}
+              activeDot={{ r: 4, fill: 'var(--ink-2)', stroke: 'var(--sheet)', strokeWidth: 2 }}
               isAnimationActive={false}
             />
           </LineChart>

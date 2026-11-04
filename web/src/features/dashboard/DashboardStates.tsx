@@ -19,20 +19,14 @@ export function DashboardSkeleton({ compact = false }: { compact?: boolean }) {
     )
   }
   return (
-    <div className="flex flex-col gap-5" aria-busy="true" aria-label="Loading estimate">
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="rounded-[10px] border border-rule bg-sheet px-6 py-6 lg:col-span-8">
-          <Skeleton className="h-2.5 w-32" />
-          <Skeleton className="mt-5 h-14 w-64" />
-          <Skeleton className="mt-6 h-2 w-full" />
-          <Skeleton className="mt-3 h-3 w-56" />
-        </div>
-        <SkeletonCard lines={4} className="lg:col-span-4" />
-      </div>
-      <SkeletonCard lines={3} />
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <SkeletonCard lines={9} className="lg:col-span-8" />
-        <SkeletonCard lines={7} className="lg:col-span-4" />
+    <div className="flex max-w-[1000px] flex-col pt-4 sm:pt-6" aria-busy="true" aria-label="Loading estimate">
+      <Skeleton className="h-3 w-28" />
+      <Skeleton className="mt-4 h-[72px] w-72" />
+      <Skeleton className="mt-5 h-3.5 w-80" />
+      <div className="mt-16 flex flex-col gap-5 border-t border-rule pt-10">
+        {Array.from({ length: 8 }, (_, i) => (
+          <Skeleton key={i} className="h-3 w-full" />
+        ))}
       </div>
     </div>
   )
@@ -41,7 +35,7 @@ export function DashboardSkeleton({ compact = false }: { compact?: boolean }) {
 /** revision = 0: nothing has been pushed for this project yet. */
 export function NoModelYet({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="rounded-[10px] border border-dashed border-rule-strong bg-sheet">
+    <div className="border-t border-rule">
       <EmptyState
         compact={compact}
         title="Open your model in Revit and click Connect"
@@ -57,12 +51,12 @@ export function NoModelYet({ compact = false }: { compact?: boolean }) {
       >
         <p>The estimate appears a moment after the CostLive add-in sends the model. Every change you make in Revit updates it live.</p>
         {import.meta.env.DEV && !compact && (
-          <div className="mt-5 rounded-[8px] border border-rule bg-sheet-2 px-4 py-3 text-left">
+          <div className="mt-5 rounded-[6px] bg-sheet-2 px-4 py-3 text-left">
             <p className="text-[12px] font-medium text-ink-2">No Revit at hand? Run the fake driver, or open the demo:</p>
             <code className="mono mt-1.5 block overflow-x-auto text-[12px] whitespace-nowrap text-ink">
               dotnet run --project tools/CostLive.FakeRevit -- --loop
             </code>
-            <a href="/demo?demo=1" className="mt-2 inline-block text-[12px] font-medium text-accent-ink hover:underline">
+            <a href="/demo?demo=1" className="mt-2 inline-block text-[12px] text-ink underline decoration-rule-strong underline-offset-4 hover:decoration-ink">
               Open the demo →
             </a>
           </div>
@@ -120,7 +114,7 @@ export function EstimateGate({ children, compact = false }: { children: (estimat
   if (!estimate) {
     body =
       live.error && live.hubState === 'offline' ? (
-        <div className="rounded-[10px] border border-rule bg-sheet">
+        <div className="border-t border-rule">
           <ErrorState title="Can’t reach the CostLive server" message={live.error.message} onRetry={live.retry} />
         </div>
       ) : (
@@ -154,7 +148,7 @@ export function EstimateGate({ children, compact = false }: { children: (estimat
 export function BackToOverview() {
   const { projectId } = useProjectContext()
   return (
-    <Link to={`/projects/${projectId}`} className="text-[13px] font-medium text-accent-ink hover:underline">
+    <Link to={`/projects/${projectId}`} className="text-[13px] text-ink underline decoration-rule-strong underline-offset-4 hover:decoration-ink">
       Back to overview
     </Link>
   )

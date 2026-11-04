@@ -1,5 +1,5 @@
 import { useDeferredValue, useId, useMemo, useRef, useState } from 'react'
-import { Download, FileSpreadsheet, Search, Upload } from 'lucide-react'
+import { Download, Search, Upload } from 'lucide-react'
 import type { LibraryVersionDto, RateImportIssue, RateImportPreview, RateImportStatus } from '../../types/api'
 import { useCostItems } from '../../api/queries'
 import { downloadRateTemplate, useCommitRateImport, useLibraryVersions, usePinLibraryVersion, usePreviewRateImport } from '../../api/reporting'
@@ -9,12 +9,11 @@ import { Card, PageHeader } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { ErrorState } from '../../components/EmptyState'
 import { SpinnerIcon } from '../../components/Icons'
-import { SampleBadge } from '../../components/SampleBadge'
 import { Skeleton } from '../../components/Skeleton'
 import { Segmented, Stat } from '../../components/ui'
 import { useProjectContext } from '../shell/ProjectContext'
 
-const pillCls = 'inline-flex h-[20px] items-center rounded-full px-2 text-[10.5px] font-semibold tracking-[0.06em] uppercase'
+const pillCls = 'inline-flex items-center text-[12px]'
 
 const errorText = (e: unknown) => (e instanceof ApiError ? e.messages.join(' ') : e instanceof Error ? e.message : 'Something went wrong')
 
@@ -47,14 +46,14 @@ function Versions({ projectId }: { projectId: string }) {
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2">
                 <span className="truncate text-[13px] text-ink">{libraries > 1 ? v.label : v.sourceNote}</span>
-                {v.isSample && <SampleBadge compact />}
+                {v.isSample && <span className="text-[12px] text-muted">Sample</span>}
               </span>
               <span className="num block text-[11.5px] text-muted">
                 Index {indexDateLabel(v.costIndexDate)} · {formatCount(v.itemCount)} items · {formatDate(v.createdAt)}
               </span>
             </span>
             {v.isPinned ? (
-              <span className={`${pillCls} bg-accent-wash text-accent-ink`}>Pinned</span>
+              <span className={`${pillCls} text-muted`}>Pinned</span>
             ) : (
               <Button
                 size="sm"
@@ -75,11 +74,11 @@ function Versions({ projectId }: { projectId: string }) {
 }
 
 const statusStyle: Record<RateImportStatus | 'removed', { label: string; cls: string }> = {
-  added: { label: 'Added', cls: 'bg-accent-wash text-accent-ink' },
-  changed: { label: 'Changed', cls: 'bg-near-wash text-near' },
-  unchanged: { label: 'Same', cls: 'border border-rule text-muted' },
-  invalid: { label: 'Error', cls: 'bg-over-wash text-over' },
-  removed: { label: 'Removed', cls: 'bg-over-wash text-over' },
+  added: { label: 'Added', cls: 'text-ink' },
+  changed: { label: 'Changed', cls: 'text-ink-2' },
+  unchanged: { label: 'Same', cls: 'text-muted' },
+  invalid: { label: 'Error', cls: 'text-over' },
+  removed: { label: 'Removed', cls: 'text-muted' },
 }
 
 type PreviewFilter = 'changes' | 'issues' | 'all'
@@ -103,7 +102,7 @@ function PreviewTable({ preview }: { preview: RateImportPreview }) {
   return (
     <div>
       {sheetIssues.length > 0 && (
-        <ul className="mb-3 flex flex-col gap-1 rounded-[8px] border border-rule bg-sheet-2/60 px-3 py-2.5">
+        <ul className="mb-3 flex flex-col gap-1 rounded-[6px] bg-sheet-2 px-3 py-2.5">
           {sheetIssues.map((i, k) => (
             <IssueLine key={k} issue={i} />
           ))}
@@ -122,23 +121,23 @@ function PreviewTable({ preview }: { preview: RateImportPreview }) {
         />
         <span className="num text-[11.5px] text-muted">{formatCount(preview.rows)} rows read</span>
       </div>
-      <div className="relative max-h-[340px] overflow-auto rounded-[8px] border border-rule">
+      <div className="relative max-h-[340px] overflow-auto border-t border-rule">
         <table className="w-full min-w-[380px] border-collapse text-[12.5px]">
           <caption className="sr-only">Rows in the uploaded rate sheet</caption>
           <thead className="sticky top-0 bg-sheet">
-            <tr className="eyebrow border-b border-rule text-left text-[10px]">
-              <th scope="col" className="py-2 pr-2 pl-3 font-semibold">Code</th>
-              <th scope="col" className="px-2 py-2 font-semibold">Description</th>
-              <th scope="col" className="px-2 py-2 text-right font-semibold">Rate</th>
-              <th scope="col" className="py-2 pr-3 pl-2 text-right font-semibold">Status</th>
+            <tr className="eyebrow border-b border-rule text-left">
+              <th scope="col" className="py-2 pr-2 pl-0 font-normal">Code</th>
+              <th scope="col" className="px-2 py-2 font-normal">Description</th>
+              <th scope="col" className="px-2 py-2 text-right font-normal">Rate</th>
+              <th scope="col" className="py-2 pr-0 pl-2 text-right font-normal">Status</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.row} className="border-b border-rule/70 align-top last:border-0">
-                <td className="mono py-1.5 pr-2 pl-3 text-[11.5px] whitespace-nowrap text-muted">{r.code ?? `Row ${r.row}`}</td>
+                <td className="mono py-1.5 pr-2 pl-0 text-[11.5px] whitespace-nowrap text-muted">{r.code ?? `Row ${r.row}`}</td>
                 <td className="px-2 py-1.5 text-ink">
-                  {r.description ?? <span className="text-faint">No description</span>}
+                  {r.description ?? <span className="text-muted">No description</span>}
                   {r.issues.length > 0 && (
                     <ul className="mt-0.5 flex flex-col gap-0.5">
                       {r.issues.map((i, k) => (
@@ -153,26 +152,26 @@ function PreviewTable({ preview }: { preview: RateImportPreview }) {
                   ) : (
                     <>
                       {r.status === 'changed' && r.oldRate != null && r.oldRate !== r.rate && (
-                        <span className="block text-[11.5px] text-faint line-through">{formatRate(r.oldRate)}</span>
+                        <span className="block text-[11.5px] text-muted line-through">{formatRate(r.oldRate)}</span>
                       )}
                       {formatRate(r.rate)}
-                      {r.unit && <span className="text-faint">/{r.unit}</span>}
+                      {r.unit && <span className="text-muted">/{r.unit}</span>}
                     </>
                   )}
                 </td>
-                <td className="py-1.5 pr-3 pl-2 text-right">
+                <td className="py-1.5 pr-0 pl-2 text-right">
                   <span className={`${pillCls} ${statusStyle[r.status].cls}`}>{statusStyle[r.status].label}</span>
                 </td>
               </tr>
             ))}
             {removed.map((r) => (
               <tr key={`removed-${r.code}`} className="border-b border-rule/70 last:border-0">
-                <td className="mono py-1.5 pr-2 pl-3 text-[11.5px] whitespace-nowrap text-muted">{r.code}</td>
+                <td className="mono py-1.5 pr-2 pl-0 text-[11.5px] whitespace-nowrap text-muted">{r.code}</td>
                 <td className="px-2 py-1.5 text-muted">{r.description}</td>
-                <td className="num px-2 py-1.5 text-right whitespace-nowrap text-faint line-through">
+                <td className="num px-2 py-1.5 text-right whitespace-nowrap text-muted line-through">
                   {formatRate(r.rate)}/{r.unit}
                 </td>
-                <td className="py-1.5 pr-3 pl-2 text-right">
+                <td className="py-1.5 pr-0 pl-2 text-right">
                   <span className={`${pillCls} ${statusStyle.removed.cls}`}>{statusStyle.removed.label}</span>
                 </td>
               </tr>
@@ -230,37 +229,10 @@ function ImportCard({ projectId, libraryId }: { projectId: string; libraryId: st
     }
   }
 
-  const steps = (
-    <ol className="mt-5 grid gap-3 text-[12.5px] sm:grid-cols-3">
-      {[
-        ['Upload', 'An .xlsx sheet with your rates'],
-        ['Preview', 'Validation per row, before and after'],
-        ['Commit', 'Saved as a new library version'],
-      ].map(([t, d], i) => {
-        const at = saved ? 2 : p ? 1 : 0
-        return (
-          <li key={t} className="flex gap-2.5">
-            <span
-              className={`num flex size-5 shrink-0 items-center justify-center rounded-full border text-[11px] ${
-                i === at ? 'border-accent bg-accent-wash text-accent-ink' : 'border-rule-strong text-muted'
-              }`}
-            >
-              {i + 1}
-            </span>
-            <span>
-              <span className="block font-medium text-ink">{t}</span>
-              <span className="text-muted">{d}</span>
-            </span>
-          </li>
-        )
-      })}
-    </ol>
-  )
-
   if (saved) {
     return (
       <Card title="Import your rates" subtitle="Use your firm’s or your contractor’s costs (UC7)">
-        <div className="rounded-[9px] border border-rule bg-sheet-2/50 px-5 py-5">
+        <div className="rounded-[6px] bg-sheet-2 px-5 py-5">
           <p className="text-[13.5px] font-medium text-ink">Saved as {saved.label}</p>
           <p className="num mt-1 text-[12.5px] text-muted">
             {formatCount(saved.itemCount)} items · index {indexDateLabel(saved.costIndexDate)}. This project still prices with its pinned version until you upgrade it.
@@ -288,7 +260,7 @@ function ImportCard({ projectId, libraryId }: { projectId: string; libraryId: st
             </p>
           )}
         </div>
-        {steps}
+
       </Card>
     )
   }
@@ -320,7 +292,7 @@ function ImportCard({ projectId, libraryId }: { projectId: string; libraryId: st
             ] as const
           ).map(([label, n, cls]) => (
             <div key={label}>
-              <dt className="eyebrow text-[9.5px]">{label}</dt>
+              <dt className="eyebrow">{label}</dt>
               <dd className={`num mt-0.5 text-[18px] font-medium ${cls}`}>{formatCount(n)}</dd>
             </div>
           ))}
@@ -342,7 +314,7 @@ function ImportCard({ projectId, libraryId }: { projectId: string; libraryId: st
             {errorText(commit.error)}
           </p>
         )}
-        {steps}
+
       </Card>
     )
   }
@@ -368,12 +340,11 @@ function ImportCard({ projectId, libraryId }: { projectId: string; libraryId: st
           setDragging(false)
           upload(e.dataTransfer.files[0])
         }}
-        className={`flex flex-col items-center rounded-[9px] border border-dashed px-6 py-8 text-center transition-colors ${
-          dragging ? 'border-accent bg-accent-wash/60' : 'border-rule-strong bg-sheet-2/50'
+        className={`flex flex-col items-center rounded-[6px] border border-dashed px-6 py-8 text-center transition-colors ${
+          dragging ? 'border-ink bg-sheet-2' : 'border-rule-strong'
         }`}
       >
-        <FileSpreadsheet size={28} strokeWidth={1.3} className="text-faint" aria-hidden="true" />
-        <p className="mt-3 text-[13.5px] font-medium text-ink">Drop an Excel rate sheet</p>
+        <p className="text-[13.5px] text-ink">Drop an Excel rate sheet</p>
         <p className="mt-1 max-w-[340px] text-[12.5px] text-muted">
           Columns: code, description, unit, rate (UniFormat, waste and carbon optional). You’ll see every added, changed and invalid row before anything is priced.
         </p>
@@ -404,7 +375,6 @@ function ImportCard({ projectId, libraryId }: { projectId: string; libraryId: st
           The sheet is the whole library (remove items it leaves out)
         </label>
       </div>
-      {steps}
     </Card>
   )
 }
@@ -415,19 +385,19 @@ function ItemBrowser({ libraryId, versionId, usedCodes }: { libraryId: string | 
   const items = useCostItems(libraryId, deferred, versionId)
   return (
     <Card title="Cost items" subtitle="Base rates of the pinned version, before the location factor" bodyClassName="px-0! pb-0!">
-      <div className="px-5 pb-3 sm:px-6">
+      <div className="pb-4">
         <label className="relative block max-w-[360px]">
           <span className="sr-only">Search cost items</span>
-          <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" aria-hidden="true" />
+          <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden="true" />
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by description or code" className="field pl-9" />
         </label>
       </div>
       {items.isError && !items.data ? (
-        <div className="px-6 pb-5">
+        <div className="pb-5">
           <ErrorState compact title="Couldn’t load cost items" message={items.error.message} onRetry={() => void items.refetch()} />
         </div>
       ) : items.isLoading ? (
-        <div className="flex flex-col gap-2 px-6 pb-5">
+        <div className="flex flex-col gap-2 pb-5">
           <Skeleton className="h-8 w-full" />
           <Skeleton className="h-8 w-full" />
           <Skeleton className="h-8 w-full" />
@@ -437,28 +407,28 @@ function ItemBrowser({ libraryId, versionId, usedCodes }: { libraryId: string | 
           <table className="w-full min-w-[560px] border-collapse text-[13px]">
             <caption className="sr-only">Cost items</caption>
             <thead className="sticky top-0 bg-sheet">
-              <tr className="eyebrow border-b border-rule text-left text-[10.5px]">
-                <th scope="col" className="py-2.5 pr-3 pl-6 font-semibold">Code</th>
-                <th scope="col" className="px-3 py-2.5 font-semibold">Description</th>
-                <th scope="col" className="px-3 py-2.5 text-right font-semibold">Rate</th>
-                <th scope="col" className="py-2.5 pr-6 pl-3 text-right font-semibold">In use</th>
+              <tr className="eyebrow border-b border-rule text-left">
+                <th scope="col" className="py-2.5 pr-3 pl-0 font-normal">Code</th>
+                <th scope="col" className="px-3 py-2.5 font-normal">Description</th>
+                <th scope="col" className="px-3 py-2.5 text-right font-normal">Rate</th>
+                <th scope="col" className="py-2.5 pr-0 pl-3 text-right font-normal">In use</th>
               </tr>
             </thead>
             <tbody>
               {(items.data ?? []).map((i) => (
                 <tr key={i.code} className="border-b border-rule/70 last:border-0">
-                  <td className="mono py-2 pr-3 pl-6 text-[12px] whitespace-nowrap text-muted">{i.code}</td>
+                  <td className="mono py-2 pr-3 pl-0 text-[12px] whitespace-nowrap text-muted">{i.code}</td>
                   <td className="px-3 py-2 text-ink">{i.description}</td>
                   <td className="num px-3 py-2 text-right whitespace-nowrap text-ink-2">
                     {formatRate(i.rate)}
-                    <span className="text-faint">/{i.unit}</span>
+                    <span className="text-muted">/{i.unit}</span>
                   </td>
-                  <td className="py-2 pr-6 pl-3 text-right text-[12px] text-muted">{usedCodes.has(i.code) ? 'Yes' : ''}</td>
+                  <td className="py-2 pr-0 pl-3 text-right text-[12px] text-muted">{usedCodes.has(i.code) ? 'Yes' : ''}</td>
                 </tr>
               ))}
               {items.data?.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-6 py-8 text-center text-muted">
+                  <td colSpan={4} className="py-8 text-center text-muted">
                     No matching cost items.
                   </td>
                 </tr>
@@ -471,7 +441,7 @@ function ItemBrowser({ libraryId, versionId, usedCodes }: { libraryId: string | 
   )
 }
 
-export function RatesPage() {
+export function RatesPage({ bare = false }: { bare?: boolean }) {
   const { projectId, project, estimate } = useProjectContext()
   const p = project.data
   const version = p?.libraryVersion
@@ -479,16 +449,16 @@ export function RatesPage() {
   const indexDate = version?.costIndexDate ?? estimate?.costIndexDate
   return (
     <>
-      <PageHeader title="Rates" description="The cost library pricing this project and where its numbers come from." />
-      <div className="flex flex-col gap-5">
-        <section aria-label="Current library" className="grid grid-cols-1 rounded-[10px] border border-rule bg-sheet sm:grid-cols-3 [&>*]:border-rule [&>*]:px-6 [&>*]:py-5 max-sm:[&>*+*]:border-t sm:[&>*+*]:border-l">
+      {!bare && <PageHeader title="Rates" description="The cost library pricing this project and where its numbers come from." />}
+      <div className="flex flex-col gap-12">
+        <section aria-label="Current library" className="grid grid-cols-1 gap-x-12 gap-y-6 sm:grid-cols-3">
           <Stat
             label="Library"
             value={<span className="text-[18px]">{p?.costLibrary.name ?? '—'}</span>}
             sub={
-              <span className="flex items-center gap-2">
+              <span>
                 {version ? `Version ${version.version}${version.isLatest ? ' (latest)' : ''}` : (estimate?.libraryName ?? p?.costLibrary.source)}
-                {(version?.isSample ?? p?.costLibrary.isSample) && <SampleBadge compact />}
+                {(version?.isSample ?? p?.costLibrary.isSample) && ' · Sample rates'}
               </span>
             }
           />
@@ -503,11 +473,11 @@ export function RatesPage() {
             sub={p ? `${p.locationFactor.name} (${p.locationFactor.regionCode})` : undefined}
           />
         </section>
-        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
+        <div className="grid grid-cols-1 items-start gap-x-12 gap-y-12 xl:grid-cols-12">
           <div className="xl:col-span-7">
             <ItemBrowser libraryId={p?.costLibrary.id} versionId={version?.id} usedCodes={used} />
           </div>
-          <div className="flex flex-col gap-5 xl:col-span-5">
+          <div className="flex flex-col gap-12 xl:col-span-5">
             <ImportCard projectId={projectId} libraryId={p?.costLibrary.id} />
             <Card title="Library versions" subtitle="Versions never change; the project prices with the pinned one">
               <Versions projectId={projectId} />

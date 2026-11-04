@@ -121,12 +121,12 @@ export function ShareLinkSettings({ projectId }: { projectId: string }) {
         ) : links.data.length === 0 ? (
           <p className="text-[13px] text-muted">No share links for this project yet.</p>
         ) : (
-          <ul className="divide-y divide-rule rounded-[8px] border border-rule" aria-label="Share links">
+          <ul className="divide-y divide-rule border-y border-rule" aria-label="Share links">
             {links.data.map((l) => {
               const st = linkState(l)
               const perms = [l.canComment && 'comments', l.canProposeRates && 'rate proposals'].filter(Boolean).join(' and ')
               return (
-                <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
+                <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1  py-3">
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
                       <span className="truncate text-[13px] text-ink">{l.label}</span>

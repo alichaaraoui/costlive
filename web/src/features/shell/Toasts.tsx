@@ -4,7 +4,6 @@ import type { Toast } from './ProjectContext'
 
 const icons = { info: Info, None: Info, Under: CircleCheck, Near: TriangleAlert, Over: CircleAlert }
 const iconTone = { info: 'text-accent-ink', None: 'text-muted', Under: 'text-good', Near: 'text-near', Over: 'text-over' }
-const edge = { info: 'before:bg-accent', None: 'before:bg-rule-strong', Under: 'before:bg-good', Near: 'before:bg-near-fill', Over: 'before:bg-over' }
 
 function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string) => void }) {
   const Icon = icons[toast.tone]
@@ -20,11 +19,11 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string)
     <li
       role={urgent ? 'alert' : 'status'}
       data-tone={toast.tone}
-      className={`animate-toast-in pointer-events-auto relative flex w-full items-start gap-3 overflow-hidden rounded-[10px] border border-rule bg-sheet py-3 pr-2 pl-4 shadow-pop before:absolute before:inset-y-0 before:left-0 before:w-[3px] ${edge[toast.tone]}`}
+      className={`animate-toast-in pointer-events-auto relative flex w-full items-start gap-3 overflow-hidden rounded-[8px] bg-sheet py-3 pr-2 pl-4 shadow-pop`}
     >
-      <Icon size={17} strokeWidth={1.9} className={`mt-px shrink-0 ${iconTone[toast.tone]}`} aria-hidden="true" />
+      <Icon size={16} strokeWidth={1.6} className={`mt-px shrink-0 ${iconTone[toast.tone]}`} aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-semibold text-ink">{toast.title}</p>
+        <p className="text-[13px] font-medium text-ink">{toast.title}</p>
         {toast.body && <p className="mt-0.5 text-[12.5px] leading-snug text-muted">{toast.body}</p>}
       </div>
       <button

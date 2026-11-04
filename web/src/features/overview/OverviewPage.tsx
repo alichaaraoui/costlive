@@ -1,53 +1,35 @@
-import { lazy, Suspense } from 'react'
-import { Skeleton } from '../../components/Skeleton'
 import { EstimateGate } from '../dashboard/DashboardStates'
 import { useProjectContext } from '../shell/ProjectContext'
-import { ChangeFeed, mergeFeed } from '../changes/ChangeFeed'
-import { TopDrivers } from '../drivers/TopDrivers'
 import { HeroTotal } from './HeroTotal'
 import { BudgetGauge } from './BudgetGauge'
-import { KpiStrip } from './KpiStrip'
 import { DivisionChart } from './DivisionChart'
 
-// recharts is the heaviest dependency; the embedded Revit pane never loads it.
-const CostTimeline = lazy(() => import('../changes/CostTimeline').then((m) => ({ default: m.CostTimeline })))
-
+/**
+ * One number first, everything else on demand (spec 05 §4 Overview): the total with its range,
+ * the budget in one sentence, and cost by division. Drivers, carbon, the change feed and the
+ * timeline live on Breakdown and Changes.
+ */
 export function OverviewPage() {
   const ctx = useProjectContext()
   const base = `/projects/${encodeURIComponent(ctx.projectId)}`
-  const { timeline } = ctx
 
   return (
     <EstimateGate>
       {(estimate) => (
-        <div className="flex flex-col gap-5">
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            <HeroTotal estimate={estimate} now={ctx.now} />
+        <div className="flex max-w-[1000px] flex-col pt-4 sm:pt-6">
+          <div className="grid grid-cols-1 gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)] lg:items-end">
+            <HeroTotal estimate={estimate} now={ctx.now} mappingHref={`${base}/library?tab=mapping`} />
             <BudgetGauge estimate={estimate} settingsHref={`${base}/settings`} />
           </div>
-          <KpiStrip estimate={estimate} unpricedHref={`${base}/unpriced`} buildingType={ctx.project.data?.buildingType} />
-          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+          <div className="mt-16 border-t border-rule pt-10">
             <DivisionChart estimate={estimate} breakdownHref={`${base}/breakdown`} />
-            <div className="flex min-w-0 flex-col gap-5 lg:col-span-4">
-              <TopDrivers estimate={estimate} onSelect={ctx.select} canSelect={ctx.live.canSelect} />
-              <ChangeFeed rows={mergeFeed(ctx.live.feed, timeline.data)} now={ctx.now} changesHref={`${base}/changes`} limit={4} />
-            </div>
           </div>
-          <Suspense fallback={<Skeleton className="h-[320px] w-full rounded-[10px]" />}>
-            <CostTimeline
-              points={timeline.data}
-              budget={estimate.budget}
-              isLoading={timeline.isLoading}
-              error={timeline.error}
-              onRetry={() => void timeline.refetch()}
-            />
-          </Suspense>
           {estimate.warnings.length > 0 && (
-            <details className="rounded-[10px] border border-rule bg-sheet px-6 py-4 text-[13px] text-ink-2">
-              <summary className="font-medium text-ink">
-                {estimate.warnings.length} {estimate.warnings.length === 1 ? 'warning' : 'warnings'} from the estimate
+            <details className="mt-10 text-[13px] text-muted">
+              <summary className="w-fit hover:text-ink">
+                {estimate.warnings.length} {estimate.warnings.length === 1 ? 'note' : 'notes'} from the estimate
               </summary>
-              <ul className="mt-2 list-disc pl-5">
+              <ul className="mt-2 list-disc pl-5 text-ink-2">
                 {estimate.warnings.map((w) => (
                   <li key={w}>{w}</li>
                 ))}

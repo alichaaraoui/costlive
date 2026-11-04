@@ -127,11 +127,11 @@ export function InvitePage() {
       ) : (
         <div>
           <div className="flex items-start gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-wash text-accent-ink" aria-hidden="true">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sheet-2 text-ink-2" aria-hidden="true">
               <MailOpen size={16} />
             </span>
             <div className="min-w-0">
-              <p className="text-[14px] font-semibold text-ink">{p.organizationName}</p>
+              <p className="text-[14px] font-medium text-ink">{p.organizationName}</p>
               <p className="mt-0.5 text-[13px] text-ink-2">
                 {p.email} joins as <span className="font-medium">{roleLabel[p.role]}</span>
               </p>

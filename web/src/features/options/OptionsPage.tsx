@@ -5,15 +5,15 @@ import { EmptyState } from '../../components/EmptyState'
 import { Delta } from '../../components/ui'
 import { EstimateGate } from '../dashboard/DashboardStates'
 
-/** Diverging bar around a zero line: decrease (blue) grows left, increase (clay) grows right. */
+/** Diverging bar around a hairline zero: a decrease grows left, an increase grows right. One grey; the sign is in the number. */
 function DivergingBar({ value, max }: { value: number; max: number }) {
   const w = max > 0 ? Math.min(1, Math.abs(value) / max) * 50 : 0
   return (
-    <span className="relative block h-[8px] w-full" aria-hidden="true">
-      <span className="absolute inset-y-[-3px] left-1/2 w-px bg-rule-strong" />
+    <span className="relative block h-[9px] w-full" aria-hidden="true">
+      <span className="absolute inset-y-0 left-1/2 w-px bg-rule-strong" />
       {value !== 0 && (
         <span
-          className={`absolute inset-y-0 ${value < 0 ? 'rounded-l-[3px] bg-dec' : 'rounded-r-[3px] bg-inc'}`}
+          className="absolute top-[3px] h-[3px] bg-series"
           style={value < 0 ? { right: '50%', width: `${w}%` } : { left: '50%', width: `${w}%` }}
         />
       )}
@@ -23,24 +23,14 @@ function DivergingBar({ value, max }: { value: number; max: number }) {
 
 function OptionTile({ option, primary, lowest }: { option: OptionDto; primary: OptionDto | undefined; lowest: boolean }) {
   const pct = primary && primary.total > 0 ? option.deltaVsPrimary / primary.total : 0
+  const tag = option.isPrimary ? 'Primary' : lowest ? 'Lowest' : null
   return (
-    <div className={`flex min-w-0 flex-col rounded-[9px] border px-5 py-4 ${option.isPrimary ? 'border-rule-strong bg-sheet' : 'border-rule bg-sheet'}`}>
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="text-[14px] font-semibold text-ink">{option.name}</h3>
-        <div className="flex shrink-0 gap-1.5">
-          {option.isPrimary && (
-            <span className="inline-flex h-[20px] items-center rounded-full bg-sheet-3 px-2 text-[10.5px] font-semibold tracking-[0.06em] text-ink-2 uppercase">
-              Primary
-            </span>
-          )}
-          {lowest && (
-            <span className="inline-flex h-[20px] items-center rounded-full bg-accent-wash px-2 text-[10.5px] font-semibold tracking-[0.06em] text-accent-ink uppercase">
-              Lowest
-            </span>
-          )}
-        </div>
+    <div className="flex min-w-0 flex-col">
+      <div className="flex items-baseline gap-2">
+        <h3 className="text-[14px] text-ink">{option.name}</h3>
+        {tag && <span className="text-[12px] text-muted">{tag}</span>}
       </div>
-      <p className="display num mt-3 text-[26px] leading-none font-medium tracking-[-0.02em] text-ink" title={formatMoney(option.total)}>
+      <p className="display num mt-2 text-[28px] leading-none font-normal text-ink" title={formatMoney(option.total)}>
         {formatMoneyCompact(option.total)}
       </p>
       <p className="mt-2 text-[13px]">
@@ -48,12 +38,12 @@ function OptionTile({ option, primary, lowest }: { option: OptionDto; primary: O
           <span className="text-muted">In the current estimate</span>
         ) : (
           <>
-            <Delta value={option.deltaVsPrimary} className="font-semibold" />{' '}
+            <Delta value={option.deltaVsPrimary} />{' '}
             <span className="num text-muted">({formatSignedPercent(pct)}) vs primary</span>
           </>
         )}
       </p>
-      <p className="num mt-auto pt-3 text-[11.5px] text-faint">
+      <p className="num mt-1 text-[12px] text-muted">
         {option.elementCount} {option.elementCount === 1 ? 'element' : 'elements'} in this option
       </p>
     </div>
@@ -82,30 +72,28 @@ function OptionSet({ set }: { set: OptionSetDto }) {
   const headline = optionHeadline(set)
 
   return (
-    <section aria-label={`Design option set ${set.name}`} className="rounded-[10px] border border-rule bg-sheet">
-      <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-6 pt-5">
-        <div>
-          <h2 className="eyebrow">Option set</h2>
-          <p className="display mt-1.5 text-[20px] font-semibold text-ink">{set.name}</p>
-        </div>
-        {headline && <p className="num text-[13.5px] text-ink-2">{headline}</p>}
+    <section aria-label={`Design option set ${set.name}`} className="border-t border-rule pt-8">
+      <header>
+        <h2 className="eyebrow">Option set</h2>
+        <p className="display mt-1 text-[20px] font-normal text-ink">{set.name}</p>
+        {headline && <p className="num mt-1 text-[14px] text-ink-2">{headline}</p>}
       </header>
-      <div className="grid gap-3 px-6 pt-5 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-x-12 gap-y-8 pt-8 sm:grid-cols-2 xl:grid-cols-3">
         {set.options.map((o) => (
           <OptionTile key={o.name} option={o} primary={primary} lowest={set.options.length > 1 && o === lowest && !o.isPrimary} />
         ))}
       </div>
       {alts.length > 0 && rows.length > 0 && (
-        <div className="relative overflow-x-auto px-6 pt-6 pb-5">
+        <div className="relative overflow-x-auto pt-10 pb-2">
           <table className="w-full min-w-[520px] border-collapse text-[13px]">
-            <caption className="eyebrow pb-2 text-left text-[10.5px]">Where the difference comes from (direct cost vs {primary?.name ?? 'primary'})</caption>
+            <caption className="eyebrow pb-2 text-left">Where the difference comes from (direct cost vs {primary?.name ?? 'primary'})</caption>
             <thead>
               <tr className="border-b border-rule text-left">
-                <th scope="col" className="py-2 pr-3 text-[12px] font-medium text-muted">
+                <th scope="col" className="py-2 pr-3 text-[12.5px] font-normal text-muted">
                   Division
                 </th>
                 {alts.map((o) => (
-                  <th key={o.name} scope="col" className="px-3 py-2 text-right text-[12px] font-medium text-ink-2">
+                  <th key={o.name} scope="col" className="px-3 py-2 text-right text-[12.5px] font-normal text-muted">
                     {o.name}
                   </th>
                 ))}
@@ -113,7 +101,7 @@ function OptionSet({ set }: { set: OptionSetDto }) {
             </thead>
             <tbody>
               {rows.map(([code, name]) => (
-                <tr key={code} className="border-b border-rule/70">
+                <tr key={code}>
                   <th scope="row" className="py-2.5 pr-3 text-left font-normal">
                     <span className="mono mr-2 text-[11.5px] text-muted">{code}</span>
                     <span className="text-ink">{name}</span>
@@ -126,7 +114,7 @@ function OptionSet({ set }: { set: OptionSetDto }) {
                           <span className="w-full min-w-[60px] flex-1">
                             <DivergingBar value={d} max={max} />
                           </span>
-                          <Delta value={d} compact className="w-[72px] justify-end text-[12.5px]" />
+                          <Delta value={d} compact className="inline-block w-[72px] text-right text-[12.5px]" />
                         </div>
                       </td>
                     )
@@ -134,12 +122,12 @@ function OptionSet({ set }: { set: OptionSetDto }) {
                 </tr>
               ))}
               <tr>
-                <th scope="row" className="pt-3 pr-3 text-left font-semibold text-ink">
+                <th scope="row" className="border-t border-rule pt-3 pr-3 text-left font-normal text-ink">
                   Total with markups
                 </th>
                 {alts.map((o) => (
-                  <td key={o.name} className="px-3 pt-3 text-right">
-                    <Delta value={o.deltaVsPrimary} className="font-semibold" />
+                  <td key={o.name} className="border-t border-rule px-3 pt-3 text-right">
+                    <Delta value={o.deltaVsPrimary} />
                   </td>
                 ))}
               </tr>
@@ -160,7 +148,7 @@ function OptionsBody({ estimate }: { estimate: EstimateDto }) {
         description="Each Revit design option priced against the primary, so you can see what a move costs before you commit to it."
       />
       {sets.length === 0 ? (
-        <div className="rounded-[10px] border border-dashed border-rule-strong bg-sheet">
+        <div className="border-t border-rule">
           <EmptyState
             title={estimate.optionSets == null ? 'Option pricing isn’t on this server yet' : 'No design options in this model'}
             icon={
@@ -177,7 +165,7 @@ function OptionsBody({ estimate }: { estimate: EstimateDto }) {
           </EmptyState>
         </div>
       ) : (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-14">
           {sets.map((s) => (
             <OptionSet key={s.name} set={s} />
           ))}

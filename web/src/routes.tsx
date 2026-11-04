@@ -21,7 +21,7 @@ function NotFound() {
   return (
     <main className="mx-auto max-w-[640px] px-4 py-16">
       <EmptyState title="Page not found">
-        <a className="text-accent-ink hover:underline" href="/">
+        <a className="text-ink underline decoration-rule-strong underline-offset-4 hover:decoration-ink" href="/">
           Back to projects
         </a>
       </EmptyState>
@@ -50,8 +50,10 @@ export const routes: RouteObject[] = [
           { path: 'breakdown', element: page(() => import('./features/breakdown/BreakdownPage'), 'BreakdownPage') },
           { path: 'options', element: page(() => import('./features/options/OptionsPage'), 'OptionsPage') },
           { path: 'changes', element: page(() => import('./features/changes/ChangesPage'), 'ChangesPage') },
-          { path: 'unpriced', element: page(() => import('./features/unpriced/UnpricedPage'), 'UnpricedPage') },
-          { path: 'rates', element: page(() => import('./features/rates/RatesPage'), 'RatesPage') },
+          { path: 'library', element: page(() => import('./features/library/LibraryPage'), 'LibraryPage') },
+          // v2 routes: Rates and Unpriced are tabs of Library now.
+          { path: 'unpriced', element: <Navigate to="../library?tab=mapping" relative="path" replace /> },
+          { path: 'rates', element: <Navigate to="../library?tab=rates" relative="path" replace /> },
           { path: 'reports', element: page(() => import('./features/reports/ReportsPage'), 'ReportsPage') },
           { path: 'review', element: page(() => import('./features/review/ReviewPage'), 'ReviewPage') },
           { path: 'settings', element: page(() => import('./features/settings/SettingsPage'), 'SettingsPage') },

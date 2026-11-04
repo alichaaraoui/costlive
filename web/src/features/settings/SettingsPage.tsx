@@ -265,7 +265,7 @@ function EstimateSettings({ project }: { project: ProjectDetail }) {
           <ol className="flex flex-col gap-2">
             {markupRows.map((r, i) => (
               <li key={r.key} className="flex items-center gap-1.5">
-                <span className="num w-5 shrink-0 text-[11.5px] text-faint">{i + 1}</span>
+                <span className="num w-5 shrink-0 text-[11.5px] text-muted">{i + 1}</span>
                 <input
                   aria-label={`Markup ${i + 1} name`}
                   value={r.name}
@@ -303,7 +303,7 @@ function EstimateSettings({ project }: { project: ProjectDetail }) {
         )}
       </Group>
 
-      <div className="sticky bottom-4 z-10 mt-2 flex items-center justify-end gap-3 rounded-[10px] border border-rule bg-sheet/95 px-4 py-3 backdrop-blur">
+      <div className="sticky bottom-0 z-10 mt-2 flex items-center justify-end gap-3 border-t border-rule bg-paper/95 py-4 backdrop-blur">
         {errorText ? (
           <p role="alert" className="mr-auto text-[12.5px] text-over">
             {errorText}
@@ -347,7 +347,7 @@ export function SettingsPage() {
           />
         }
       />
-      <div className="rounded-[10px] border border-rule bg-sheet px-6 py-7 sm:px-8">
+      <div className="border-t border-rule pt-8">
         {project.isError ? (
           <ErrorState title="Couldn’t load project settings" message={project.error.message} onRetry={() => void project.refetch()} />
         ) : !project.data ? (

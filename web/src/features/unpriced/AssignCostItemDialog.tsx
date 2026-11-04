@@ -144,7 +144,7 @@ export function AssignCostItemDialog({
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-medium text-ink">{item.description}</span>
-                      <span className="block mono text-[11px] text-faint">
+                      <span className="block mono text-[11px] text-muted">
                         {item.code} · {item.uniformat}
                       </span>
                     </span>

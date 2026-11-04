@@ -32,24 +32,24 @@ function SummarySheet({ estimate }: { estimate: EstimateDto }) {
   const p = project.data
   const gfa = estimate.grossFloorAreaSf
   return (
-    <article aria-label="Estimate summary" className="print-area rounded-[10px] border border-rule bg-sheet">
-      <div className="px-6 pt-6 pb-4 sm:px-8">
+    <article aria-label="Estimate summary" className="print-area border-t border-rule">
+      <div className="pt-6 pb-4">
         <p className="eyebrow">Estimate summary</p>
-        <h2 className="display mt-2 text-[24px] font-semibold text-ink">{p?.name ?? 'Project'}</h2>
+        <h2 className="display mt-1 text-[24px] font-normal text-ink">{p?.name ?? 'Project'}</h2>
         <p className="num mt-1 text-[13px] text-muted">
           {formatMoney(estimate.totalCost)} · {formatPerSf(estimate.costPerSf)}/SF · {formatArea(gfa)} GFA
           {estimate.range && ` · likely ${formatRange(estimate.range.low, estimate.range.high)}`}
         </p>
       </div>
-      <div className="relative overflow-x-auto px-6 sm:px-8">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[520px] border-collapse text-[13px]">
           <caption className="sr-only">Cost by division</caption>
           <thead>
-            <tr className="eyebrow border-y border-rule-strong text-left text-[10.5px]">
-              <th scope="col" className="py-2 pr-3 font-semibold">Division</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">Total</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">$/SF</th>
-              <th scope="col" className="py-2 pl-3 text-right font-semibold">Share</th>
+            <tr className="eyebrow border-y border-rule-strong text-left">
+              <th scope="col" className="py-2 pr-3 font-normal">Division</th>
+              <th scope="col" className="px-3 py-2 text-right font-normal">Total</th>
+              <th scope="col" className="px-3 py-2 text-right font-normal">$/SF</th>
+              <th scope="col" className="py-2 pl-3 text-right font-normal">Share</th>
             </tr>
           </thead>
           <tbody>
@@ -75,7 +75,7 @@ function SummarySheet({ estimate }: { estimate: EstimateDto }) {
             {estimate.markups.map((m) => (
               <tr key={m.name} className="border-b border-rule/70">
                 <td className="py-1.5 pr-3 text-muted">
-                  {m.name} <span className="num text-faint">{formatPercent(m.percent)}</span>
+                  {m.name} <span className="num text-muted">{formatPercent(m.percent)}</span>
                 </td>
                 <td className="num px-3 py-1.5 text-right text-ink-2">{formatMoney(m.amount)}</td>
                 <td />
@@ -83,8 +83,8 @@ function SummarySheet({ estimate }: { estimate: EstimateDto }) {
               </tr>
             ))}
             <tr>
-              <td className="py-2.5 pr-3 font-semibold text-ink">Total</td>
-              <td className="num px-3 py-2.5 text-right font-semibold text-ink">{formatMoney(estimate.totalCost)}</td>
+              <td className="py-2.5 pr-3 font-medium text-ink">Total</td>
+              <td className="num px-3 py-2.5 text-right font-medium text-ink">{formatMoney(estimate.totalCost)}</td>
               <td className="num px-3 py-2.5 text-right font-medium text-ink">{formatPerSf(estimate.costPerSf)}</td>
               <td />
             </tr>
@@ -93,25 +93,25 @@ function SummarySheet({ estimate }: { estimate: EstimateDto }) {
       </div>
       {/* title block */}
       <dl className="mt-4 grid grid-cols-2 border-t border-rule-strong text-[11.5px] sm:grid-cols-[1.1fr_0.7fr_0.9fr_1.6fr_0.9fr] [&>div]:border-rule [&>div]:px-4 [&>div]:py-2.5 [&>div+div]:border-l max-sm:[&>div:nth-child(odd)]:border-l-0 max-sm:[&>div:nth-child(n+3)]:border-t">
-        <div className="sm:pl-8">
-          <dt className="eyebrow text-[9.5px]">Stage</dt>
+        <div className="sm:pl-0">
+          <dt className="eyebrow">Stage</dt>
           <dd className="mt-0.5 text-ink">{estimate.range ? formatStage(estimate.range.stage) : '—'}</dd>
         </div>
         <div>
-          <dt className="eyebrow text-[9.5px]">Revision</dt>
+          <dt className="eyebrow">Revision</dt>
           <dd className="num mt-0.5 text-ink">{estimate.revision}</dd>
         </div>
         <div>
-          <dt className="eyebrow text-[9.5px]">Date</dt>
+          <dt className="eyebrow">Date</dt>
           <dd className="mt-0.5 text-ink">{formatDate(new Date(now).toISOString())}</dd>
         </div>
         <div>
-          <dt className="eyebrow text-[9.5px]">Library</dt>
+          <dt className="eyebrow">Library</dt>
           <dd className="mt-0.5 truncate text-ink">{estimate.libraryName ?? p?.costLibrary.name ?? '—'}</dd>
         </div>
         <div>
-          <dt className="eyebrow text-[9.5px]">Data</dt>
-          <dd className="mt-0.5 text-ink">{estimate.isSampleData ? 'SAMPLE rates' : 'Project rates'}</dd>
+          <dt className="eyebrow">Data</dt>
+          <dd className="mt-0.5 text-ink">{estimate.isSampleData ? 'Sample rates' : 'Project rates'}</dd>
         </div>
       </dl>
     </article>
@@ -134,9 +134,9 @@ function Comparison({ projectId, a, b, revision }: { projectId: string; a: strin
         {c.a.name} compared with {c.b.name} by division
       </caption>
       <thead>
-        <tr className="eyebrow border-b border-rule text-left text-[10px]">
-          <th scope="col" className="py-1.5 pr-2 font-semibold">Division</th>
-          <th scope="col" className="py-1.5 text-right font-semibold">Change</th>
+        <tr className="eyebrow border-b border-rule text-left">
+          <th scope="col" className="py-1.5 pr-2 font-normal">Division</th>
+          <th scope="col" className="py-1.5 text-right font-normal">Change</th>
         </tr>
       </thead>
       <tbody>
@@ -160,7 +160,7 @@ function Comparison({ projectId, a, b, revision }: { projectId: string; a: strin
                     onClick={() => setOpen(expanded ? null : d.code)}
                     className="inline-flex items-center gap-1 text-left text-ink hover:text-accent-ink"
                   >
-                    <ChevronIcon size={12} className={`shrink-0 text-faint transition-transform ${expanded ? 'rotate-90' : ''}`} />
+                    <ChevronIcon size={12} className={`shrink-0 text-muted transition-transform ${expanded ? 'rotate-90' : ''}`} />
                     <span className="mono mr-1 text-[11px] text-muted">{d.code}</span>
                     {d.name}
                   </button>
@@ -174,7 +174,7 @@ function Comparison({ projectId, a, b, revision }: { projectId: string; a: strin
                   <tr key={l.costItemCode} className="border-b border-rule/50 text-[12px]">
                     <td className="py-1 pr-2 pl-5 text-muted">
                       <span className="block truncate">{l.description}</span>
-                      <span className="num text-[11px] text-faint">
+                      <span className="num text-[11px] text-muted">
                         {formatQuantity(l.quantityA, l.unit)} → {formatQuantity(l.quantityB, l.unit)}
                       </span>
                     </td>
@@ -197,8 +197,8 @@ function Comparison({ projectId, a, b, revision }: { projectId: string; a: strin
             </tr>
           ))}
         <tr>
-          <td className="pt-2 font-semibold text-ink">Total</td>
-          <td className="pt-2 text-right font-semibold">
+          <td className="pt-2 font-medium text-ink">Total</td>
+          <td className="pt-2 text-right font-medium">
             <Delta value={c.totalDelta} compact />
           </td>
         </tr>
@@ -235,7 +235,7 @@ function Milestones({ estimate }: { estimate: EstimateDto }) {
             <ol className="-mx-2 flex flex-col">
               {items.map((m) => (
                 <li key={m.id} className="grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-3 rounded-[6px] px-2 py-2">
-                  <span className="inline-flex h-[20px] items-center justify-center rounded-full border border-rule px-1.5 text-[10.5px] font-semibold text-ink-2">
+                  <span className="text-[12px] text-muted">
                     {formatStageShort(m.stage)}
                   </span>
                   <span className="min-w-0">
@@ -362,27 +362,6 @@ function Exports() {
   )
 }
 
-function HeaderExports() {
-  const { projectId, notify } = useProjectContext()
-  const exp = useExport(projectId)
-  const run = (format: ExportFormat) =>
-    exp.mutate(
-      { format },
-      { onError: (e) => notify({ tone: 'Over', title: 'Export failed', body: e instanceof ApiError ? e.messages.join(' ') : e.message, duration: 6000 }) },
-    )
-  const busy = exp.isPending ? exp.variables?.format : null
-  return (
-    <>
-      <Button variant="secondary" disabled={exp.isPending} onClick={() => run('pdf')} title="Download the current estimate as PDF">
-        {busy === 'pdf' ? <SpinnerIcon size={13} /> : <FileDown size={14} aria-hidden="true" />} PDF
-      </Button>
-      <Button variant="secondary" disabled={exp.isPending} onClick={() => run('xlsx')} title="Download the current estimate as Excel">
-        {busy === 'xlsx' ? <SpinnerIcon size={13} /> : <FileDown size={14} aria-hidden="true" />} Excel
-      </Button>
-    </>
-  )
-}
-
 export function ReportsPage() {
   return (
     <EstimateGate>
@@ -396,15 +375,15 @@ export function ReportsPage() {
                 <Button variant="secondary" onClick={() => window.print()}>
                   <Printer size={14} aria-hidden="true" /> Print summary
                 </Button>
-                <HeaderExports />
+
               </>
             }
           />
-          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
+          <div className="grid grid-cols-1 items-start gap-x-12 gap-y-12 xl:grid-cols-12">
             <div className="xl:col-span-8">
               <SummarySheet estimate={estimate} />
             </div>
-            <div className="no-print flex flex-col gap-5 xl:col-span-4">
+            <div className="no-print flex flex-col gap-12 xl:col-span-4">
               <Milestones estimate={estimate} />
               <Exports />
             </div>

@@ -24,13 +24,13 @@ export function ChangesPage() {
       {(estimate) => (
         <>
           <PageHeader title="Changes" description="Every edit from Revit and every pricing change, with what it did to the total." />
-          <div className="flex flex-col gap-5">
-            <section aria-label="Change summary" className="grid grid-cols-1 rounded-[10px] border border-rule bg-sheet sm:grid-cols-3 [&>*]:px-6 [&>*]:py-5 max-sm:[&>*+*]:border-t sm:[&>*+*]:border-l [&>*]:border-rule">
+          <div className="flex flex-col gap-14">
+            <section aria-label="Change summary" className="grid grid-cols-1 gap-x-12 gap-y-6 sm:grid-cols-3">
               <Stat label="Changes recorded" value={formatCount(rows.filter((r) => r.kind !== 'snapshot').length)} sub="Since the model was first synced" />
               <Stat label="Added cost" value={<Delta value={ups} compact />} sub="Sum of changes that raised the total" />
               <Stat label="Removed cost" value={<Delta value={downs} compact />} sub="Sum of changes that lowered it" />
             </section>
-            <Suspense fallback={<Skeleton className="h-[380px] w-full rounded-[10px]" />}>
+            <Suspense fallback={<Skeleton className="h-[380px] w-full" />}>
               <CostTimeline
                 points={ctx.timeline.data}
                 budget={estimate.budget}

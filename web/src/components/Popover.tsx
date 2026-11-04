@@ -68,7 +68,7 @@ export function Popover({
           id={id}
           role="dialog"
           aria-label={label}
-          className={`animate-fade-up absolute z-50 rounded-[10px] border border-rule bg-sheet shadow-pop ${placement === 'bottom' ? 'top-[calc(100%+6px)]' : 'bottom-[calc(100%+6px)]'} ${align === 'end' ? 'right-0' : 'left-0'} ${panelClassName}`}
+          className={`animate-fade-up absolute z-50 border-t border-rule shadow-pop ${placement === 'bottom' ? 'top-[calc(100%+6px)]' : 'bottom-[calc(100%+6px)]'} ${align === 'end' ? 'right-0' : 'left-0'} ${panelClassName}`}
         >
           {typeof children === 'function' ? children(close) : children}
         </div>
