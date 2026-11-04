@@ -26,6 +26,9 @@ Base `/api`. Errors are RFC 7807 ProblemDetails; validation errors are 400 with 
 | Method | Path | Body / query | Response |
 |---|---|---|---|
 | GET | `/api/health` | | `{ status: "ok", db: "ok" }` |
+| GET | `/api/health/live` | | M12: `{ status: "ok", checks: {} }`; no dependencies (liveness probe) |
+| GET | `/api/health/ready` | | M12: `{ status, checks: { db, shutdown, redis? } }`; 503 when any fails (readiness probe; spec 08 §9) |
+| GET | `/api/connector/latest` | | M12: `ConnectorRelease { version, downloadUrl?, minSupported? }` from `Connector:*` config; **204** when `Connector:LatestVersion` is unset (spec 06 §13) |
 | GET | `/api/projects` | | `ProjectSummary[]` |
 | GET | `/api/projects/{id}` | | `ProjectDetail` |
 | POST | `/api/projects` | `CreateProject { name, buildingType?, locationFactorId, costLibraryId, budget? }` | 201 `ProjectDetail` |
@@ -117,6 +120,15 @@ Server-side targets: delta of 50 elements → broadcast ≤ 150 ms p95 (excludin
 | `Cors:Origins` | `http://localhost:5174` |
 | `Live:BroadcastIntervalMs` | `250` |
 | `Live:SnapshotIntervalSeconds` | `10` |
+| `Redis:ConnectionString`, `Redis:KeyPrefix`, `Redis:OwnerLeaseSeconds`, `Redis:OwnerIdleSeconds` | unset (off), `costlive`, `30`, `600`: backplane + project leases (spec 08 §7) |
+| `Telemetry:OtlpEndpoint` / `OTEL_EXPORTER_OTLP_ENDPOINT`, `Telemetry:OtlpProtocol`, `Telemetry:ServiceName` | unset (no export), `grpc`, `costlive-api` (spec 08 §8) |
+| `RateLimiting:Enabled`, `RestPermitsPerWindow`, `HubConnectsPerWindow`, `WindowSeconds` | off in Development (on elsewhere), `600`, `60`, `60` |
+| `Limits:MaxRestBodyBytes`, `Limits:MaxHubBodyBytes` | 10 MB, 33 MB |
+| `ForwardedHeaders:Enabled`, `ForwardedHeaders:ForwardLimit` | `false`, `1` (Azure: `true`, `2`) |
+| `Shutdown:TimeoutSeconds` | `20` |
+| `Connector:LatestVersion`, `Connector:DownloadUrl`, `Connector:MinSupported` | unset |
+
+`dotnet CostLive.Api.dll --migrate` applies pending migrations and exits (release step; spec 08 §6). Platform wiring lives in `Platform/` (`builder.AddPlatform()`, `app.UsePlatform()`, `app.MapPlatformEndpoints()`).
 
 ## 6. Auth (prototype vs later)
 
@@ -142,3 +154,10 @@ M9 (`EstimateDepthApiTests`):
 13. `RequestHeatmap` returns the heatmap and the connector receives the same `ApplyHeatmap`; `ClearHeatmap` → `HeatmapCleared`; an unknown metric is a `HubException`.
 14. PATCH `designStage` / `budgetNearPercent` re-prices (range follows the stage); a near band ≥ 1 is a 400; layer/finish rules and carbon factors are visible over REST.
 15. Migration `EstimateDepth` upgrades an M8 database (Initial + old seed) to the M9 SAMPLE data.
+
+M12 (`PlatformApiTests`, `ScaleOutTests`; spec 08 §7–9):
+16. `/api/health/live` is ok without checks; `/api/health/ready` reports `db` + `shutdown` (no `redis` without Redis) and is 503 with an unreachable database while `live` stays 200.
+17. `/api/connector/latest` is 204 until configured, then returns the configured release.
+18. REST rate limit → 429 + `Retry-After`, health exempt; hub negotiate limit refuses the next connection; an oversized REST body is 413.
+19. Shutdown flush sends a coalesced `EstimateUpdated` at once; deltas are counted and timed on meter `CostLive.Api`.
+20. Two instances on one Postgres + Redis: backplane broadcast across instances, fresh reads on the non-owner, writes refused on the non-owner, takeover after release.

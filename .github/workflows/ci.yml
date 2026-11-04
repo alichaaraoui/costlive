@@ -20,6 +20,18 @@ jobs:
       # API tests use Testcontainers; the Ubuntu runner has Docker.
       - run: dotnet test CostLive.sln --no-build -c Release --logger "console;verbosity=normal"
 
+  # M12: the deploy images and the Azure templates must keep building; nothing is pushed or deployed here.
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f src/CostLive.Api/Dockerfile -t costlive-api:ci .
+      - run: docker build -t costlive-web:ci web
+      - name: nginx config renders and passes nginx -t
+        run: docker run --rm -e API_UPSTREAM=http://127.0.0.1:9 costlive-web:ci sh -c '/docker-entrypoint.d/20-envsubst-on-templates.sh && nginx -t'
+      - name: Bicep builds
+        run: az bicep build --file infra/main.bicep --stdout > /dev/null && az bicep build-params --file infra/pilot.bicepparam --stdout > /dev/null
+
   web:
     runs-on: ubuntu-latest
     defaults:
