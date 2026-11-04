@@ -12,11 +12,13 @@ Requirements: Docker Desktop and the .NET SDK (8 or later) for the fake Revit mo
 docker compose up -d --build
 ```
 
-Open http://localhost:8080. Then stream a sample 4-story building into it and watch the cost change:
+Open http://localhost:8080 and sign in: locally the API runs a **Dev sign-in** (no password), so pick **Demo User** (owner of Demo Firm) or **Avery Architect** on the sign-in page. Then stream a sample 4-story building into it and watch the cost change:
 
 ```bash
 dotnet run --project tools/CostLive.FakeRevit -- --server http://localhost:8080 --loop
 ```
+
+The fake model signs itself in as the architect (`--as <email>` to change, `--token cld_…` to use a device token from Settings → Devices). To try the contractor view, create a link in Settings → Share links and open it in a private window. `http://localhost:8080/?demo=1` runs the dashboard on fixtures without the API or a sign-in.
 
 You should see about **$9.90M ($225/SF)**, then a scripted change every 4 seconds (facade swap, extra floor, roof change…).
 
@@ -42,6 +44,7 @@ Working on the code with Claude: start at [CLAUDE.md](CLAUDE.md).
 | Part | State |
 |---|---|
 | Cost engine, API, live updates, database | Working, tested |
+| Accounts, roles, tenancy (RLS), device tokens, contractor share links | Working, tested with dev sign-in; OIDC not yet run against a real IdP |
 | Dashboard | Working, verified in the browser |
 | Fake Revit model | Working |
 | Revit connector | Code complete and compiling; **not yet run inside Revit** |
@@ -49,7 +52,7 @@ Working on the code with Claude: start at [CLAUDE.md](CLAUDE.md).
 
 ## Known limitations (prototype)
 
-- **No login.** The API only runs in Development mode and everything belongs to one demo firm.
+- **Sign-in is dev-only until WorkOS is configured.** Accounts, roles, device tokens and share links work (M11); production needs an OIDC issuer (`docs/deploy-azure.md` §4). Invites return a link; no email is sent.
 - **Sample cost data.** Rates are illustrative and labeled SAMPLE; firms will bring their own rates (rate import is on the backlog).
 - **Revit connector untested in Revit.** It compiles and its logic is unit-tested; the Windows checklist in spec 06 §11 hasn't been run, including the add-in dependency check (§9).
 - **Revit 2025/2026 only**; Revit 2024 needs a separate build.

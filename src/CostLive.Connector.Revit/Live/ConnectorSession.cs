@@ -51,7 +51,7 @@ public sealed class ConnectorSession
 
         _heatmap = new HeatmapPainter(doc);
         _client = new LiveClient(config.HubUrl, hello, _buffer, _sequence, BuildAndSendSnapshot, Select, OnRejected,
-            ApplyHeatmap, ClearHeatmap);
+            ApplyHeatmap, ClearHeatmap, config.DeviceToken);
         _flusher = new DeltaFlusher(_client);
     }
 

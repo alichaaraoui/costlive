@@ -10,8 +10,13 @@ public sealed record DriverOptions(
     bool Loop,
     int? Burst,
     bool DropSeq,
-    bool Once)
+    bool Once,
+    string? Token = null,
+    string DevEmail = DriverOptions.DefaultDevEmail)
 {
+    /// <summary>M11: dev sign-in user when no --token is given (the seeded Demo Firm architect).</summary>
+    public const string DefaultDevEmail = "architect@costlive.local";
+
     public static readonly Guid DemoProjectId = Guid.Parse("00000000-0000-0000-0000-00000000b001");
     public const string DefaultServer = "http://localhost:5080";
 
@@ -27,6 +32,9 @@ public sealed record DriverOptions(
           --burst <n>         after the snapshot, send n random small deltas as fast as acks return, then exit
           --drop-seq          skip one sequence number at step 3 to exercise resync
           --once              snapshot only, then exit
+          --token <token>     access token: a device token (cld_…) from Settings → Devices, or a JWT;
+                              default: dev sign-in (Development API only)
+          --as <email>        dev sign-in user, default architect@costlive.local
           --help              show this text
         """;
 
@@ -70,6 +78,16 @@ public sealed record DriverOptions(
                     if (!int.TryParse(Value(), NumberStyles.None, CultureInfo.InvariantCulture, out var burst) || burst < 1)
                     { error = "--burst needs a positive whole number"; return null; }
                     o = o with { Burst = burst };
+                    break;
+                case "--token":
+                    var token = Value();
+                    if (string.IsNullOrWhiteSpace(token)) { error = "--token needs a token"; return null; }
+                    o = o with { Token = token };
+                    break;
+                case "--as":
+                    var email = Value();
+                    if (string.IsNullOrWhiteSpace(email) || !email.Contains('@')) { error = "--as needs an email address"; return null; }
+                    o = o with { DevEmail = email };
                     break;
                 case "--loop": o = o with { Loop = true }; break;
                 case "--drop-seq": o = o with { DropSeq = true }; break;

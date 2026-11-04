@@ -13,7 +13,12 @@ dotnet run --project tools/CostLive.FakeRevit -- [options]
   --burst <n>         after the snapshot, send n random small deltas as fast as acks return, then exit
   --drop-seq          skip one sequence number at step 3 to exercise resync
   --once              snapshot only, then exit
+  --token <token>     access token: a device token (cld_…) from Settings → Devices, or a JWT
+                      default: dev sign-in (POST /api/dev/sign-in) as --as; Development API only
+  --as <email>        dev sign-in user, default architect@costlive.local (Demo Firm architect)
 ```
+
+M11: the token is the SignalR access token (spec 04 §6). Without `--token` the driver signs in through the API's dev sign-in and fetches a fresh token after 6 hours (`DriverAuth`), so `--loop` runs keep reconnecting. Against an OIDC API, pass a device token.
 
 ## 2. Behaviour
 

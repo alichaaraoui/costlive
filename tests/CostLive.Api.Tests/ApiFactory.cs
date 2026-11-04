@@ -1,3 +1,4 @@
+using CostLive.Api.Auth;
 using CostLive.Api.Data;
 using CostLive.Contracts;
 using Microsoft.AspNetCore.Hosting;
@@ -35,20 +36,25 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Live:BroadcastIntervalMs", "0");
     }
 
-    public HubConnection CreateHubConnection() =>
-        new HubConnectionBuilder()
+    /// <summary>A hub connection signed in as <paramref name="token"/> (default: Demo Firm's owner).</summary>
+    public HubConnection CreateHubConnection(string? token = null)
+    {
+        token ??= this.TokenFor();
+        return new HubConnectionBuilder()
             .WithUrl(new Uri(Server.BaseAddress, HubNames.Path.TrimStart('/')), o =>
             {
                 o.HttpMessageHandlerFactory = _ => Server.CreateHandler();
                 o.Transports = HttpTransportType.LongPolling;
+                o.AccessTokenProvider = () => Task.FromResult<string?>(token);
             })
             .AddJsonProtocol(o => ContractJson.Configure(o.PayloadSerializerOptions))
             .Build();
+    }
 
+    /// <summary>Runs <paramref name="query"/> on the owner connection (no RLS), like the seeder and migrations.</summary>
     public async Task<T> WithDbAsync<T>(Func<CostLiveDbContext, Task<T>> query)
     {
-        await using var scope = Services.CreateAsyncScope();
-        await using var db = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<CostLiveDbContext>>().CreateDbContextAsync();
+        await using var db = Services.GetRequiredService<SystemDb>().Create();
         return await query(db);
     }
 }

@@ -24,14 +24,110 @@ PostgreSQL 17, accessed through EF Core (`Npgsql.EntityFrameworkCore.PostgreSQL`
 ### users
 | Column | Type | Notes |
 |---|---|---|
-| id | uuid PK | |
-| organization_id | uuid FK → organizations not null | |
-| email | text not null unique | |
+| id | uuid PK | dev tokens carry it as `sub` |
+| organization_id | uuid FK → organizations **null** | deprecated in M11 (memberships replace it); not read; dropped in a later release |
+| email | text not null unique | stored lower-case |
 | display_name | text not null | |
-| role | text not null | `owner` \| `member` \| `viewer` |
+| role | text **null** | deprecated in M11 (`organization_members.role`) |
+| idp_subject | text null unique | M11: the identity provider's `sub`; set on the first OIDC sign-in (linked by email when a user with that email exists) |
 | created_at | timestamptz not null | |
 
-Seeded but unused until auth (backlog 1).
+Users are global (one person, many firms). They are created and changed only through the owner connection (`SystemDb`: sign-in, invite accept); tenants can read their colleagues (RLS, §5).
+
+### organization_members (M11)
+| Column | Type | Notes |
+|---|---|---|
+| organization_id | uuid FK → organizations, cascade | PK part 1 |
+| user_id | uuid FK → users, cascade | PK part 2; indexed |
+| role | text not null | `owner` \| `architect` \| `viewer` (check constraint). Contractors (`gc`) never get a membership: they use share links |
+| created_at | timestamptz not null | the oldest membership is the user's default organization |
+
+### invites (M11)
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| organization_id | uuid FK, cascade | |
+| email | text not null | lower-case; index `(organization_id, email)` |
+| role | text not null | `owner` \| `architect` \| `viewer` |
+| token_hash | text not null unique | SHA-256 hex of `cli_…`; the token itself is only in the link |
+| created_at, expires_at | timestamptz not null | 14 days |
+| created_by, accepted_by | uuid FK → users null, set null | |
+| accepted_at, revoked_at | timestamptz null | a new invite to the same address revokes the pending one |
+
+### device_tokens (M11)
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| organization_id | uuid FK, cascade | |
+| project_id | uuid FK → projects null, cascade | null = any project of the organization |
+| name | text not null | ≤ 80, e.g. "Ali's workstation" |
+| token_hash | text not null unique | SHA-256 hex of `cld_…` (32 random bytes): high entropy, so a fast hash is enough |
+| prefix | text not null | first 10 characters, shown in lists |
+| created_at | timestamptz not null | |
+| created_by | uuid FK → users null | |
+| last_used_at | timestamptz null | written at most once a minute |
+| revoked_at | timestamptz null | revoked tokens never authenticate again |
+
+### share_links (M11, UC8)
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| organization_id | uuid FK, cascade | |
+| project_id | uuid FK → projects, cascade | indexed |
+| label | text not null | e.g. the contractor's company; default author name for their comments |
+| token_hash | text not null unique | SHA-256 hex of `cls_…`; shown once, so a lost link is replaced, not recovered |
+| prefix | text not null | |
+| can_comment, can_propose_rates | boolean not null | |
+| expires_at | timestamptz null | null = never |
+| created_at, last_used_at, revoked_at | timestamptz | |
+| created_by | uuid FK → users null | |
+
+### project_comments (M11)
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| organization_id | uuid FK not null | |
+| project_id | uuid FK, cascade | index `(project_id, created_at)` |
+| target_kind | text not null | `project` \| `division` \| `line` (check) |
+| target_code | text null | division code or cost item code |
+| body | text not null | ≤ 2,000 |
+| author_name | text not null | |
+| author_kind | text not null | `member` \| `guest` |
+| author_user_id | uuid FK → users null | members |
+| share_link_id | uuid FK → share_links null | guests |
+| created_at | timestamptz not null | |
+
+### rate_proposals (M11)
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| organization_id | uuid FK not null | |
+| project_id | uuid FK, cascade | index `(project_id, created_at)` |
+| cost_item_code, description, unit | text not null | copied from the pinned version at proposal time |
+| current_rate | numeric(12,4) not null | the rate pricing the project then (override or library) |
+| proposed_rate | numeric(12,4) not null | > 0 |
+| note | text null | |
+| status | text not null | `pending` \| `accepted` \| `rejected` (check) |
+| author_name, author_kind, author_user_id, share_link_id | | as comments |
+| created_at | timestamptz not null | |
+| decided_at | timestamptz null | |
+| decided_by | uuid FK → users null | |
+| decided_by_name | text null | |
+| decision_note | text null | |
+
+### project_rate_overrides (M11)
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| project_id | uuid FK, cascade | unique `(project_id, cost_item_code)` |
+| cost_item_code | text not null | |
+| rate | numeric(12,4) not null | replaces the pinned version's rate for this project (`PricingContextLoader`) |
+| note | text null | |
+| source_proposal_id | uuid FK → rate_proposals null, set null | |
+| created_at | timestamptz not null | |
+| created_by | uuid FK → users null | |
+
+A code the pinned version doesn't have is ignored (the row stays, so pinning back restores it).
 
 ### location_factors
 | Column | Type | Notes |
@@ -66,7 +162,7 @@ A library's items live in **versions** (M10). The shared SAMPLE library (`organi
 | source_note | text not null | e.g. `Imported from firm-rates.xlsx` |
 | is_sample | boolean not null | any item's notes contain `SAMPLE`; drives `EstimateDto.IsSampleData` (with the library flag) |
 | created_at | timestamptz not null | |
-| created_by | uuid FK → users null | null until auth (M11) |
+| created_by | uuid FK → users null | the importing user (M11; null before) |
 
 Immutable: rows and their items are never updated or deleted. A project pins exactly one version (`projects.cost_library_version_id`); "upgrade" = pin a newer one, which re-prices through the pricing-change path (spec 04 §4).
 
@@ -278,7 +374,7 @@ Idempotent `DbSeeder.SeedAsync()`, keyed on fixed GUIDs so ids are stable across
 | Entity | Value |
 |---|---|
 | Organization | `Demo Firm`, slug `demo`, id `00000000-0000-0000-0000-00000000d001` |
-| User | `demo@costlive.local`, owner |
+| Users (M11) | `demo@costlive.local` "Demo User", **owner** of Demo Firm (`…a001`); `architect@costlive.local` "Avery Architect", **architect** (`…a002`). Both sign in with dev sign-in |
 | Location factors (SAMPLE) | `US-NAT` 1.0000, `US-NC-CLT` 0.9200, `US-NY-NYC` 1.3200, `US-CA-SF` 1.2800, `US-TX-AUS` 0.9400 |
 | Cost library | `Sample Library 2026`, system (`organization_id` null), `is_sample = true`; version 1 (`…c101`, index date 2026-01-01, SAMPLE) with items = spec 02 appendix A |
 | Mapping rules | Firm-wide rules for Demo Firm = spec 02 appendix B (ids 1–75: type, layer and finish rules) |
@@ -296,7 +392,31 @@ Idempotent `DbSeeder.SeedAsync()`, keyed on fixed GUIDs so ids are stable across
 | `Initial` | M2 | all tables above as of M2 | none (the seeder fills an empty database) |
 | `EstimateDepth` | M9 | `cost_items.carbon_factor`; `projects.design_stage`, `projects.budget_near_percent`; `mapping_rules.material_contains`, `layer_function`, `room_finish` + 2 check constraints; `elements.layers`, `elements.design_option_set` | Existing databases only (guarded by `WHERE EXISTS` on the sample library / Demo Firm): SAMPLE carbon factors on existing items, `D20.ALW` $14 → $9/GSF, 45 new SAMPLE items, rule 1 → `B2020.24`, 46 new firm rules (identity ids in appendix order), Demo Building budget 9.8M → 10.5M. A fresh database gets the same data from `DbSeeder`. Tested by `Estimate_depth_migration_upgrades_an_m8_database` |
 | `RatesAndReporting` | M10 | new tables `cost_library_versions`, `rate_imports`, `estimate_milestones`, `benchmarks`; `cost_items.cost_library_version_id` (unique `(version, code)` replaces `(library, code)`); `cost_libraries.based_on_library_id`; `projects.cost_library_version_id`, `escalation_midpoint`, `escalation_rate` | Every existing library becomes its own version 1 (SAMPLE gets the fixed `…c101`, index date 2026-01-01; others their `created_at` date); items and projects point at it. 11 SAMPLE benchmarks (`HasData`, so fresh databases get them too). Tested by `Rates_and_reporting_migration_upgrades_an_m9_database` |
+| `AccountsAndSharing` | M11 | new tables `organization_members`, `invites`, `device_tokens`, `share_links`, `project_comments`, `rate_proposals`, `project_rate_overrides`; `users.idp_subject` (unique); `users.organization_id` and `users.role` become nullable (deprecated). Then hand-written SQL (`…AccountsAndSharing.Rls.cs`): role `costlive_app` (NOLOGIN, created if missing, granted to the migrating user), table/sequence privileges + default privileges, function `app_current_org()`, RLS policies (§5) | Every existing user's `organization_id`/`role` becomes a membership (`member` → `architect`); Demo Firm gains the architect user (guarded by `WHERE EXISTS`). Tested by `Accounts_and_sharing_migration_upgrades_an_m10_database` |
 
-## 5. Row-level security (backlog 1, schema ready now)
+## 5. Row-level security (M11)
 
-Each request sets `SET LOCAL app.org_id = '<uuid>'` in its transaction. Policies on tenant tables: `organization_id = current_setting('app.org_id')::uuid` (through `project_id` joins for child tables). The API's DB role is not a table owner, so policies apply.
+Defense in depth behind the API's own checks (spec 04 §6.3): a query that forgets its organization filter still can't read or write another tenant's rows.
+
+- **Who is subject to it.** The API's tenant connections run `SET ROLE costlive_app` (a non-owner role) and `set_config('app.organization_id', <caller's org or ''>, false)` on every open (`TenantConnectionInterceptor`). Migrations, seeding and identity lookups use `SystemDb`: the login role, which owns the tables, so RLS doesn't apply (no `FORCE ROW LEVEL SECURITY`). Superusers bypass RLS anyway, which is why the app drops to `costlive_app` rather than relying on the login.
+- **Key.** `app_current_org()` = `NULLIF(current_setting('app.organization_id', true), '')::uuid`. Unset → null → no tenant rows.
+- **Policies** (`tenant` = `FOR ALL USING … WITH CHECK …`; `tenant_read` = `FOR SELECT`):
+
+| Tables | Policy |
+|---|---|
+| `projects`, `mapping_rules`, `rate_imports`, `audit_log`, `organization_members`, `invites`, `device_tokens`, `share_links`, `project_comments`, `rate_proposals` | `organization_id = app_current_org()` |
+| `markups`, `models`, `change_events`, `estimate_snapshots`, `estimate_milestones`, `project_rate_overrides` | `project_id IN (SELECT id FROM projects)` (itself filtered) |
+| `organizations` | `id = app_current_org()` |
+| `cost_libraries` | read: `organization_id IS NULL OR = app_current_org()`; write: `= app_current_org()` (SAMPLE is read-only to tenants) |
+| `cost_library_versions`, `cost_items` | read: library visible; write: library owned by the tenant |
+| `users` | read only: `id IN (SELECT user_id FROM organization_members)`; no write policy |
+| `elements` | **none**: snapshots are written with `COPY FROM`, which Postgres refuses on RLS tables. Elements are only reached through a model and project the tenant can already see |
+| `location_factors`, `benchmarks` | none (reference data) |
+
+**Trade-offs.**
+- `SET ROLE` can be undone by `RESET ROLE` from SQL injected into the app's own connection. RLS protects against forgotten filters and query bugs, not against arbitrary SQL. A separate login per role would close that, at the cost of a second secret; `Database:AppRole` can be emptied when the connection string already logs in as a non-owner.
+- One extra round trip per connection open, so with pooling it is per query outside transactions. It is acceptable at this scale (the live pipeline holds one connection per commit).
+- The in-memory `ProjectStateStore` is shared across tenants, so the hub and REST checks are the primary guard there. RLS covers everything that reaches Postgres.
+- Background work with no request (none today) would run with no tenant and see nothing; such work must enter `TenantContext` or use `SystemDb` deliberately.
+
+Test: `Row_level_security_hides_rows_without_the_tenant_setting`.

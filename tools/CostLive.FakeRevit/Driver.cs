@@ -31,9 +31,10 @@ public sealed class Driver : IAsyncDisposable
         _options = options;
         _out = output ?? Console.Out;
         _session = new DriverSession(options.ProjectId, Script.ForDemoBuilding(options.Loop), options.DropSeq);
+        var auth = new DriverAuth(options);
 
         _connection = new HubConnectionBuilder()
-            .WithUrl(options.Server + HubNames.Path)
+            .WithUrl(options.Server + HubNames.Path, o => o.AccessTokenProvider = () => auth.GetTokenAsync())
             .WithAutomaticReconnect(new ForeverRetryPolicy())
             .AddJsonProtocol(o => ContractJson.Configure(o.PayloadSerializerOptions))
             .Build();

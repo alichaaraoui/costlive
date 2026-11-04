@@ -45,7 +45,11 @@
 | 3D (later) | three.js via react-three-fiber | Autodesk Viewer | Free, full control, no per-use fees |
 | Excel import/export | ClosedXML (MIT) | EPPlus (commercial license), NPOI | Free for commercial use, reads and writes .xlsx with typed cell values |
 | PDF export | QuestPDF, **Community license** | iText (AGPL), a headless browser | Fluent C# layout, no native browser in the container. Community license is free for individuals, non-profits and companies under US$1M annual gross revenue; set in code (`QuestPDF.Settings.License = LicenseType.Community` in `EstimateReport`). Buy the Professional license before CostLive's revenue passes that line |
-| Auth (after prototype) | WorkOS or Auth0 | Build our own | Firms need SSO; don't hand-roll security |
+| Auth (M11) | OIDC JWT validation against any issuer (WorkOS AuthKit planned); dashboard uses authorization code + PKCE (oidc-client-ts); a Dev sign-in that signs its own tokens in Development only | Build our own login; cookie sessions | Firms need SSO; don't hand-roll passwords. Bearer tokens work the same for REST, SignalR and the connector. Dev sign-in keeps tests, the fake driver and the demo independent of an IdP |
+| Roles and tenancy (M11) | Org memberships (owner > architect > viewer); one authorization helper (`RequireMember` / `ForProject`) + a hub filter; org always from the credential | Per-project ACLs; roles in the token | Small firms share everything inside the office; role changes apply on the next request; 404 across tenants hides existence |
+| Defense in depth (M11) | Postgres RLS keyed on `app.organization_id`, app drops to non-owner role `costlive_app` per connection | App-level filters only; schema per tenant | One forgotten `WHERE` can't leak a firm's estimate; cheap to add; schemas multiply migrations. `elements` stays outside RLS because `COPY` can't write to RLS tables (spec 03 §5) |
+| Connector credentials (M11) | Named device tokens (shown once, SHA-256 at rest, revocable, last used), optionally per project | OAuth device flow inside Revit; user JWT in the add-in | Revit has no browser flow worth trusting; a pasted token is simple, revocable per machine, and never expires mid-model |
+| GC sharing (M11, UC8) | Share link = scoped credential (one project, expiry, comment / propose flags); accepted proposals become **project rate overrides** | GC accounts; accept into a new library version | Contractors shouldn't need an account; a GC's number is about this job, so it shouldn't change the firm's library or other projects |
 | Hosting | Docker containers + managed Postgres (Azure or AWS) | Single VPS | Portable; backups; SOC 2 path |
 | Data and AI (later) | Separate Python service reading Postgres | ML in C# | Python's ML ecosystem; stays off the live path |
 
@@ -102,3 +106,5 @@ Everything is opt-in: without `Redis:ConnectionString`, one instance owns every 
 | No Windows machine during development | Fake Revit driver covers everything except the connector itself |
 | Sample rates mistaken for real ones | SAMPLE label on library, dashboard and exports (PDF watermark, red notice on every sheet) |
 | Rates change under a running project | Library versions are immutable and pinned per project; upgrading is explicit and shows in the change feed |
+| A query forgets its organization filter | `ForProject` / `RequireMember` on every endpoint (startup refuses an unguarded project route), the hub filter, and Postgres RLS under the app's non-owner role |
+| Leaked device token or share link | Shown once, stored hashed, revocable from the dashboard, last-used timestamps; share links expire (30 days by default) |

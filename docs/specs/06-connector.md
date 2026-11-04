@@ -149,9 +149,12 @@ WebView2 navigates to `{dashboardUrl}/projects/{projectId}?embed=revit`. New-win
 {
   "serverUrl": "http://localhost:5080",
   "dashboardUrl": "http://localhost:5174",
-  "projectId": "00000000-0000-0000-0000-00000000b001"
+  "projectId": "00000000-0000-0000-0000-00000000b001",
+  "deviceToken": "cld_…"
 }
 ```
+
+`deviceToken` (M11, spec 04 §6): created in the dashboard under Settings → Devices (owner or architect; optionally limited to one project), shown once, pasted here. The connector sends it as the SignalR access token (`AccessTokenProvider`). The server answers a missing, unknown or revoked token with 401 at connect; the connector then stops retrying and shows "CostLive refused this connector's device token…" in the pane (same path as a rejected `Hello`). A `Hello` for a project outside the token's organization or scope is rejected with the reason. Revoking a token cuts long-polling connections at once; a WebSocket connection keeps its current session until its next `Hello` (reconnect or new snapshot), which is refused. Against a Development API (`Auth:Mode=Dev`) a dev sign-in JWT also works in `deviceToken`.
 
 When Revit runs in Parallels and the stack runs on the Mac, use the Mac's address on the Parallels network (e.g. `http://10.211.55.2:5080`) and allow it in the API's CORS origins.
 

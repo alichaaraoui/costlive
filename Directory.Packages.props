@@ -31,4 +31,8 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.20.1" />
     <PackageVersion Include="Testcontainers.Redis" Version="4.16.0" />
   </ItemGroup>
+  <!-- M11 accounts: JWT bearer (OIDC / dev tokens) -->
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.14" />
+  </ItemGroup>
 </Project>

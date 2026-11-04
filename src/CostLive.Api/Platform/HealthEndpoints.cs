@@ -18,8 +18,8 @@ public static class HealthEndpoints
 
     public static void MapHealthEndpoints(this WebApplication app)
     {
-        app.MapHealthChecks("/api/health/live", new HealthCheckOptions { Predicate = _ => false, ResponseWriter = WriteAsync });
-        app.MapHealthChecks("/api/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains(ReadyTag), ResponseWriter = WriteAsync });
+        app.MapHealthChecks("/api/health/live", new HealthCheckOptions { Predicate = _ => false, ResponseWriter = WriteAsync }).AllowAnonymous();
+        app.MapHealthChecks("/api/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains(ReadyTag), ResponseWriter = WriteAsync }).AllowAnonymous();
     }
 
     private static Task WriteAsync(HttpContext ctx, HealthReport report)
@@ -40,13 +40,13 @@ public static class HealthEndpoints
     }
 }
 
-public sealed class DatabaseHealthCheck(IDbContextFactory<CostLiveDbContext> dbFactory) : IHealthCheck
+public sealed class DatabaseHealthCheck(CostLive.Api.Auth.SystemDb system) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken ct = default)
     {
         try
         {
-            await using var db = await dbFactory.CreateDbContextAsync(ct);
+            await using var db = system.Create();
             return await db.Database.CanConnectAsync(ct)
                 ? HealthCheckResult.Healthy("postgres reachable")
                 : HealthCheckResult.Unhealthy("postgres unreachable");

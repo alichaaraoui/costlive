@@ -21,6 +21,13 @@ public sealed class CostLiveDbContext(DbContextOptions<CostLiveDbContext> option
     public DbSet<RateImport> RateImports => Set<RateImport>();
     public DbSet<EstimateMilestone> EstimateMilestones => Set<EstimateMilestone>();
     public DbSet<Benchmark> Benchmarks => Set<Benchmark>();
+    public DbSet<OrganizationMember> OrganizationMembers => Set<OrganizationMember>();
+    public DbSet<Invite> Invites => Set<Invite>();
+    public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
+    public DbSet<ShareLink> ShareLinks => Set<ShareLink>();
+    public DbSet<ProjectComment> ProjectComments => Set<ProjectComment>();
+    public DbSet<RateProposal> RateProposals => Set<RateProposal>();
+    public DbSet<ProjectRateOverride> ProjectRateOverrides => Set<ProjectRateOverride>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -35,7 +42,81 @@ public sealed class CostLiveDbContext(DbContextOptions<CostLiveDbContext> option
         {
             e.ToTable("users");
             e.HasIndex(x => x.Email).IsUnique();
+            e.HasIndex(x => x.IdpSubject).IsUnique();
             e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+        });
+
+        // M11 accounts and sharing (spec 03).
+        b.Entity<OrganizationMember>(e =>
+        {
+            e.ToTable("organization_members", t => t.HasCheckConstraint("ck_organization_members_role", "role IN ('owner', 'architect', 'viewer')"));
+            e.HasKey(x => new { x.OrganizationId, x.UserId });
+            e.HasIndex(x => x.UserId);
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Invite>(e =>
+        {
+            e.ToTable("invites", t => t.HasCheckConstraint("ck_invites_role", "role IN ('owner', 'architect', 'viewer')"));
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.OrganizationId, x.Email });
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.AcceptedBy).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<DeviceToken>(e =>
+        {
+            e.ToTable("device_tokens");
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => x.OrganizationId);
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<ShareLink>(e =>
+        {
+            e.ToTable("share_links");
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => x.ProjectId);
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<ProjectComment>(e =>
+        {
+            e.ToTable("project_comments", t => t.HasCheckConstraint("ck_project_comments_target", "target_kind IN ('project', 'division', 'line')"));
+            e.HasIndex(x => new { x.ProjectId, x.CreatedAt });
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.AuthorUserId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<ShareLink>().WithMany().HasForeignKey(x => x.ShareLinkId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<RateProposal>(e =>
+        {
+            e.ToTable("rate_proposals", t => t.HasCheckConstraint("ck_rate_proposals_status", "status IN ('pending', 'accepted', 'rejected')"));
+            e.HasIndex(x => new { x.ProjectId, x.CreatedAt });
+            e.Property(x => x.CurrentRate).HasPrecision(12, 4);
+            e.Property(x => x.ProposedRate).HasPrecision(12, 4);
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.AuthorUserId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.DecidedBy).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<ShareLink>().WithMany().HasForeignKey(x => x.ShareLinkId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<ProjectRateOverride>(e =>
+        {
+            e.ToTable("project_rate_overrides");
+            e.HasIndex(x => new { x.ProjectId, x.CostItemCode }).IsUnique();
+            e.Property(x => x.Rate).HasPrecision(12, 4);
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<RateProposal>().WithMany().HasForeignKey(x => x.SourceProposalId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<LocationFactor>(e =>

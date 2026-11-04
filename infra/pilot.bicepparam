@@ -13,6 +13,13 @@ param ghcrUsername = readEnvironmentVariable('GHCR_USERNAME', 'alichaaraoui')
 param ghcrToken = readEnvironmentVariable('GHCR_TOKEN', '')
 param postgresAdminPassword = readEnvironmentVariable('POSTGRES_ADMIN_PASSWORD', '')
 
+// M11 sign-in (spec 04 §6.6): WorkOS AuthKit. Not secrets (public client + issuer), but kept out of git per environment.
+param authAuthority = readEnvironmentVariable('AUTH_AUTHORITY', '')
+param authClientId = readEnvironmentVariable('AUTH_CLIENT_ID', '')
+param authAudience = readEnvironmentVariable('AUTH_AUDIENCE', '')
+param authJwksUri = readEnvironmentVariable('AUTH_JWKS_URI', '')
+param authIssuer = readEnvironmentVariable('AUTH_ISSUER', '')
+
 param postgresSku = 'Standard_B1ms'
 param postgresStorageGb = 32
 param postgresBackupRetentionDays = 14

@@ -46,7 +46,8 @@ public sealed class LiveClient : IAsyncDisposable
         Action<long[]> onSelect,
         Action<string> onRejected,
         Action<HeatmapDto>? onHeatmap = null,
-        Action? onHeatmapCleared = null)
+        Action? onHeatmapCleared = null,
+        string? accessToken = null)
     {
         _hello = hello;
         _buffer = buffer;
@@ -56,7 +57,8 @@ public sealed class LiveClient : IAsyncDisposable
         _onRejected = onRejected;
 
         _connection = new HubConnectionBuilder()
-            .WithUrl(hubUrl)
+            // M11: the device token travels as the access token (spec 06 §8, spec 04 §6).
+            .WithUrl(hubUrl, o => o.AccessTokenProvider = () => Task.FromResult(accessToken))
             .WithAutomaticReconnect(new ForeverRetryPolicy())
             .AddJsonProtocol(o => ContractJson.Configure(o.PayloadSerializerOptions))
             .Build();
@@ -312,6 +314,15 @@ public sealed class LiveClient : IAsyncDisposable
             }
             catch (OperationCanceledException) when (_stopping)
             {
+                return false;
+            }
+            catch (System.Net.Http.HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                // Missing, unknown or revoked device token: retrying won't help until the config changes.
+                _rejected = true;
+                const string message = "CostLive refused this connector's device token. Create one in CostLive → Settings → Devices and paste it into connector.json (\"deviceToken\").";
+                FileLog.Error(message);
+                _onRejected(message);
                 return false;
             }
             catch (Exception ex)

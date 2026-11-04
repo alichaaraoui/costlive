@@ -62,11 +62,13 @@ Deltas never use status green/red: text stays ink, the sign is explicit (`+$46,3
 web/src/
   main.tsx, App.tsx, routes.tsx
   types/contracts.ts        mirror of spec 01 (incl. §7 extensions)
-  types/api.ts              spec 04 §2 and §7–9 types + planned M11 types
-  api/client.ts             fetch wrapper, ProblemDetails → ApiError, swappable transport (demo)
+  types/api.ts              spec 04 §2, §6.5, §7–10 types
+  auth/                     session.ts (token store, share mode, 401 hook), oidc.ts (oidc-client-ts, lazy), useAuth.ts
+  api/client.ts             fetch wrapper + bearer, ProblemDetails → ApiError, 401 → sign-in, swappable transport (demo)
   api/queries.ts            React Query hooks for endpoints that exist
   api/reporting.ts          M10: library versions, rate import, milestones, export, benchmark (spec 04 §7–9)
-  api/pending.ts            endpoints the API does not serve yet (§9)
+  api/account.ts            M11: auth config, dev sign-in, me, firm, team, invites, devices (spec 04 §6.5)
+  api/sharing.ts            M11: share links, share session, comments, rate proposals, overrides, hub events (spec 04 §10)
   live/                     connection.ts, useLiveEstimate.ts (§5)
   lib/                      format, budget, theme, motion, categories, demoFlag, useNow
   demo/                     DemoServer, DemoHub, demo transport, installDemo (§8)
@@ -79,7 +81,10 @@ web/src/
   features/unpriced/        UnpricedPage, AssignCostItemDialog
   features/rates/           RatesPage
   features/reports/         ReportsPage
-  features/settings/        SettingsPage
+  features/settings/        SettingsPage (tabs), TeamSettings, DeviceSettings, ShareLinkSettings, parts
+  features/auth/            SignInPage, AuthPages (RequireAuth, callback, invite), UserMenu, AuthFrame
+  features/review/          ReviewPage (comments + rate proposals for the architect)
+  features/shared/          SharedView (the contractor's /share/:token view)
   features/dashboard/       EstimateGate + states, EmbeddedDashboard
   features/projects/        ProjectList
   test/                     fixtures (v2), fakeHub, renderApp
@@ -89,6 +94,10 @@ web/src/
 
 | Route | Screen |
 |---|---|
+| `/sign-in` | Sign in (§4a); `?next=` path to return to; also the create-firm step |
+| `/auth/callback` | OIDC redirect target (code + PKCE) |
+| `/invite/:token` | Invite preview + accept (§4a) |
+| `/share/:token` | Contractor's shared view, no account (§4b) |
 | `/` | Project list (name, total, $/SF, connector status). One project → redirect to it |
 | `/demo` | Turns demo mode on and opens the Demo Building (§8) |
 | `/projects/:id` | Overview |
@@ -98,12 +107,13 @@ web/src/
 | `/projects/:id/unpriced` | Unpriced types / mapping |
 | `/projects/:id/rates` | Rates |
 | `/projects/:id/reports` | Reports |
-| `/projects/:id/settings` | Settings |
+| `/projects/:id/review` | Review: contractor comments and rate proposals |
+| `/projects/:id/settings` | Settings (`?tab=team` \| `devices` \| `share`) |
 | any project route `?embed=revit` | Embedded Revit pane (§7) |
 
-`ProjectRoute` wraps every project screen in `ProjectProvider` (one live connection, project query, timeline, heatmap state, toasts) and renders either the `AppShell` or the embedded layout. All screens except Overview are lazy-loaded.
+`/` and every `/projects/*` route sit under the `RequireAuth` layout route (skipped in demo mode). `ProjectRoute` wraps every project screen in `ProjectProvider` (one live connection, project query, timeline, heatmap state, toasts) and renders either the `AppShell` or the embedded layout. All screens except Overview are lazy-loaded.
 
-**Shell.** Left rail: logo, project switcher (popover listing `/api/projects`), nav grouped *Estimate* (Overview, Breakdown, Options, Changes), *Model* (Unpriced, count badge), *Library* (Rates, Reports), Settings at the bottom, then the library name, SAMPLE badge and cost index date. Rail is 232 px from 1024 px, icons-only (68 px) from 768 px, a drawer under 768 px. Top bar (sticky, paper with blur): connection pill `● Revit connected · Demo Building.rvt · updated 12s ago` (state only on phones), DEMO tag in demo mode, budget status chip, **Color model** heatmap control, theme toggle. A skip link jumps to `#main`.
+**Shell.** Left rail: logo, project switcher (popover listing `/api/projects`), nav grouped *Estimate* (Overview, Breakdown, Options, Changes), *Model* (Unpriced, count badge), *Library* (Rates, Reports), *Contractor* (Review, badge = proposals waiting), Settings at the bottom, then the library name, SAMPLE badge and cost index date. Rail is 232 px from 1024 px, icons-only (68 px) from 768 px, a drawer under 768 px. Top bar (sticky, paper with blur): connection pill `● Revit connected · Demo Building.rvt · updated 12s ago` (state only on phones), DEMO tag in demo mode, budget status chip, **Color model** heatmap control, theme toggle, user menu (initials; popover with name, email, firm + role, *Sign out*; also on the project list). A skip link jumps to `#main`.
 
 ### Overview
 
@@ -140,7 +150,35 @@ Printable estimate summary laid out like a sheet with a title block (stage, revi
 
 ### Settings
 
-Two-column groups (explanation left, controls right): Budget (with the near band %), Design stage (with its range), Escalation (construction midpoint + annual rate, preview of the computed percent from the cost index date; empty = fixed Escalation markup), Location factor, GFA override, Markups (rename, %, reorder, add, remove). One sticky save bar; saving PATCHes the project and PUTs markups, the estimate updates through the hub. Then Team and *Share with your contractor* (M11 placeholders unless the endpoints answer).
+Two-column groups (explanation left, controls right): Budget (with the near band %), Design stage (with its range), Escalation (construction midpoint + annual rate, preview of the computed percent from the cost index date; empty = fixed Escalation markup), Location factor, GFA override, Markups (rename, %, reorder, add, remove). One sticky save bar; saving PATCHes the project and PUTs markups, the estimate updates through the hub. The page header carries a segmented control: **Estimate** (the groups above) · **Team** · **Devices** · **Share links** (`?tab=`). Actions a role can't take are hidden or replaced by a sentence saying who can (`/api/me` role).
+
+- **Team** (firm-wide): members with role (owners change roles with a select and remove people; the last owner is protected by the API's 409) and pending invites (*Revoke*). *Invite*: email + role → the invite link shown once in a read-only field with a copy button (no email is sent, spec 04 §6.7). Owners only.
+- **Devices** (architect+): name + scope (*Only this project* / *Any project in the firm*) → the `cld_…` token shown once with copy and where to paste it in the connector (spec 06 §8). List: name, Active/Revoked tag, prefix, scope, created, last used; *Revoke*.
+- **Share links** (architect+): label, expiry (7 / 30 / 90 days / never), *Can comment*, *Can propose rates* → the link shown once with copy. List: label, Active/Expired/Revoked, prefix, permissions, expiry, last opened; *Revoke*.
+
+### Review (`/projects/:id/review`)
+
+Two cards. **Rate proposals** (Waiting · Decided filter): code + description, `$41.86 → $38.50 / SF (−8.0%)`, author (contractor marked), age, note; architects get an optional note field, **Accept {code}** and **Reject**. Decided rows say who decided and when; an accepted one whose override is still active shows *Project rate override active.* and *Remove override* (`DELETE …/rate-overrides/{code}`, re-prices). **Comments**: author, age, target (*Whole estimate*, *Division B20 · Exterior Enclosure*, *Line …*), body; members post replies on the whole estimate. `CommentAdded` / `RateProposalUpdated` (contracts §8) patch both lists and the rail badge live; accepting re-prices through the normal `EstimateUpdated`.
+
+## 4a. Sign-in and session (M11, spec 04 §6)
+
+- `GET /api/auth/config` decides the sign-in page. **Dev**: a picker of `GET /api/dev/users` (name, email, firm · role); a click POSTs `/api/dev/sign-in` and stores the returned JWT. **OIDC**: *Continue with single sign-on* → `oidc-client-ts` `signinRedirect` (authorization code + PKCE, `redirect_uri = {origin}/auth/callback`, scope from the config, `audience` passed when set); `/auth/callback` stores the access token and returns to `next`. The OIDC library is lazy-loaded only in OIDC mode.
+- Session in `localStorage` `costlive.session` = `{ accessToken, expiresAt, kind }`; treated as gone 30 s before `expiresAt`. `getAccessToken()` feeds `Authorization: Bearer` on every REST call and the hub's `accessTokenFactory`.
+- Any 401 clears the session and navigates to `/sign-in?next=<where you were>` (`RequireAuth` registers the handler; without one the client does a full redirect). `next` must be an app path.
+- `RequireAuth`: no session → sign-in; `/api/me` without an organization → the *Set up your firm* step (`POST /api/organizations`); otherwise the app.
+- `/invite/:token`: `GET /api/invites/{token}` preview (firm, email, role, validity/status); *Accept* (signed in, same email) → `POST …/accept` → `/`. Not signed in: Dev mode signs in as the invited email first; OIDC signs in and returns here.
+- Sign-out clears the session, the query cache and the hub connection; OIDC also ends the IdP session (`signoutRedirect`, falls back to `/sign-in`).
+
+## 4b. Shared view for the contractor (`/share/:token`, UC8)
+
+No account and no shell. The token from the URL becomes the bearer (`setShareToken`, share mode) for REST and a fresh hub connection, and is dropped when leaving the view. `GET /api/share/session` gives project, firm, label, permissions and expiry; 401/404 (revoked or expired) → *This link has expired or was revoked*.
+
+- Header: logo, *Shared by {firm}*, live state (`Live · updated 12s ago` / Reconnecting / Offline), theme toggle. Title block: *Shared estimate · {label}*, project name, a sentence on what the link allows, SAMPLE badge, *Link valid until …*.
+- Summary: estimated total (compact, full in `title`), likely range, $/SF + GFA, direct cost, budget chip, revision + library + rate date.
+- Breakdown: divisions (expand, total, share; comment button) and lines (description + code, quantity, unit rate, total; comment and *Propose a rate* buttons; *rate proposed* marker while one is waiting). Read-only otherwise: no select-in-Revit, heatmap, settings or exports.
+- Side: *Proposed rates* (status Waiting/Accepted/Rejected, architect's note) when the link allows proposals; *Comments* with *Comment* on the whole estimate when it allows comments.
+- Dialogs: **Comment** (target named, body ≤ 2,000, *Your name and company*) and **Propose a rate** (rate in this estimate and quantity, your rate per unit with the change in % and the resulting line total, why, your name). The name is remembered in `localStorage` `costlive.guestName`.
+- Live: `WatchProject` with the share token (the API allows the link's project), plus `CommentAdded` / `RateProposalUpdated`, so the contractor sees accept/reject and the re-priced total as they happen.
 
 ## 5. Live data (`useLiveEstimate(projectId)`)
 
@@ -148,6 +186,7 @@ Two-column groups (explanation left, controls right): Budget (with the near band
 - On connect and every reconnect: `WatchProject(projectId)` → set the returned `EstimateDto`, subject to the revision check (an `EstimateUpdated` can arrive first).
 - `EstimateUpdated`: replace the estimate if `revision` is newer; push `lastChange` to the feed (keep 50) and append to the cached timeline.
 - `ConnectorStatus`: update the status pill and `canSelect`.
+- `CommentAdded` / `RateProposalUpdated` (contracts §8): `useSharingEvents(projectId)` (in `ProjectProvider` and the shared view) merges them into the comments / proposals caches; an accepted proposal also refetches the overrides.
 - `BudgetAlert` (contracts §7.5): kept in `alerts` (deduped by revision, 5 max); `ProjectProvider` turns each into a toast (`Over budget by $18k` / `Near budget · $40k left` / `Back under budget`, with total vs budget); dismissing the toast calls `dismissAlert`.
 - `selectInRevit(ids)` → `RequestSelect` (max 5,000 ids), only while Revit is connected; the UI confirms with a toast.
 - `requestHeatmap(metric)` / `clearHeatmap()` → `RequestHeatmap(projectId, 'cost' | 'costPerSf')` / `ClearHeatmap(projectId)`. `RequestHeatmap` returns the `HeatmapDto` it sent to the connector (spec 04 §3); the legend draws its buckets (the same colors Revit shows, cheapest first, each with its value range and element count) in the popover and under the embedded switch. The on/off state and metric live in `ProjectProvider` (per tab, `sessionStorage`); after a reload the legend waits for the next request.
@@ -165,7 +204,10 @@ Two-column groups (explanation left, controls right): Budget (with the near band
 | Server unreachable, no data | Panel error with Retry, never a blank screen |
 | Project details failed | Red banner with Retry above the content |
 | v1 estimate (no §7 fields) | Range band, carbon, option sets, suggestions and source badges hide or explain themselves; budget status is derived from `variance` with the 3% near band |
-| Endpoint not built yet (404/405/501/unreachable) | Designed placeholder with a `ComingTag` (`Arrives with M10`, `Needs M11 accounts`) |
+| Endpoint not built yet (404/405/501/unreachable) | Designed placeholder with a `ComingTag` (e.g. `Arrives with M10`) |
+| Not signed in / token expired (401) | `/sign-in?next=…` (§4a) |
+| Share link revoked or expired | *This link has expired or was revoked* (§4b) |
+| Role too low for an action | The control is hidden or replaced by a sentence saying who can do it |
 | Large numbers | `$9.96M` in hero/tiles, full `$9,956,591` in `title` and tables |
 
 ## 7. Embedded mode (`?embed=revit`)
@@ -176,20 +218,23 @@ Single column for Revit's dock pane (designed at 360 px, min 300): project name 
 
 `?demo=1` on any URL, or `/demo`, runs the whole app with no backend. The flag sticks for the tab (`sessionStorage`), `?demo=0` turns it off. `main.tsx` lazy-imports `demo/` only when asked, so production bundles never load fixtures otherwise.
 
-- `installDemo()` swaps the REST transport (`setTransport`) for one that answers every spec 04 path and every `api/pending.ts` path from a `DemoServer`, and swaps the hub factory for a `DemoHub`.
+- `installDemo()` swaps the REST transport (`setTransport`) for one that answers every spec 04 path (including the M11 auth, team, device and sharing paths) from a `DemoServer`, and swaps the hub factory for a `DemoHub`.
+- No sign-in: `RequireAuth` is skipped and `/api/me` is *Demo User*, owner of Demo Firm (members Alex Architect and a viewer, one pending invite, two device tokens, one share link, two comments, one waiting and one rejected proposal). Invites, devices, share links (they all open `/share/demo?demo=1`), comments and proposals work in memory; accepting a proposal sets the line's rate, re-prices and emits `RateProposalUpdated`; removing the override restores it. `/share/demo?demo=1` opens the contractor's view on the Demo Building.
 - `DemoServer` holds the Demo Building model (`test/fixtures/demoModel.ts`: line specs priced by a small display-only engine, so totals always add up) and, every 4.5 s, applies the next scripted modeling move (partitions, windows, slab, facade swap…), re-prices, pushes `EstimateUpdated`, appends the timeline, and sends a `BudgetAlert` when the status crosses Near / Over / Under. The script drifts over budget and back.
-- Settings, markups, accepting suggestions and assigning cost items all work and re-price live; milestones (freeze, compare with scaled division and line deltas), library versions (pin re-prices), rate import (a plausible preview for any .xlsx; a file name containing "error" shows the blocked path), benchmarks and the heatmap answer from `demo/demoReporting.ts`. Exports download a one-page text PDF or a CSV (the real API returns QuestPDF and .xlsx); members and share links answer with sample data.
+- Settings, markups, accepting suggestions and assigning cost items all work and re-price live; milestones (freeze, compare with scaled division and line deltas), library versions (pin re-prices), rate import (a plausible preview for any .xlsx; a file name containing "error" shows the blocked path), benchmarks and the heatmap answer from `demo/demoReporting.ts`. Exports download a one-page text PDF or a CSV (the real API returns QuestPDF and .xlsx).
 - Three projects: Demo Building (live), plus two that were never connected (no-model state).
 - The top bar shows a DEMO tag.
 
-## 9. Endpoints waiting for the backend (`api/pending.ts`)
+## 9. API modules
 
-| Function | Request | Milestone |
-|---|---|---|
-| `fetchMembers(projectId)` / `inviteMember` | `GET/POST /api/projects/{id}/members` | M11 |
-| `fetchShareLinks(projectId)` / `createShareLink` | `GET/POST /api/projects/{id}/share-links` | M11 |
+| Module | Endpoints |
+|---|---|
+| `api/queries.ts` | spec 04 §2 (projects, estimate, timeline, markups, rules, libraries, location factors) |
+| `api/reporting.ts` | spec 04 §7–9 (library versions, rate import, milestones, export, benchmarks) |
+| `api/account.ts` | spec 04 §6.5 (`/auth/config`, `/dev/users`, `/dev/sign-in`, `/me`, `/organizations`, `/org/members`, `/org/invites`, `/invites/{token}`, `/org/devices`); `roleAtLeast`, `useMyRole` |
+| `api/sharing.ts` | spec 04 §10 (share links, `/share/session`, comments, rate proposals + accept/reject, rate overrides) and `useSharingEvents` |
 
-M10 endpoints moved to `api/reporting.ts` when the API shipped them (spec 04 §7–9). Response shapes are in `types/api.ts` (planned section); spec 04 is authoritative once the endpoints land.
+The M11 placeholders (`api/pending.ts`) are gone; every screen talks to real endpoints.
 
 ## 10. Formatting
 
@@ -207,5 +252,6 @@ WCAG AA contrast for text in both themes; color is never the only signal (status
 - `useLiveEstimate`: ignores older revisions, caps the feed at 50, appends the timeline, budget alerts (dedupe, other projects, dismiss), heatmap gated on the connector.
 - Unpriced dialog filters units by category.
 - App tests on demo mode (`test/renderApp.tsx`): overview figures and plain-language budget, division order and links, select-in-Revit + toast, live tick + budget-crossing toast, disconnected banner, v1 estimate degradation, no-model state, breakdown expand/filter/search/`?open=`, options comparison, one-click suggestion accept, embedded pane + heatmap switch and bucket legend, rail navigation, rate import (upload → preview → commit → upgrade; blocked by errors), reports (export download, freeze, compare with current), settings save, escalation, theme toggle.
+- M11 (`features/m11.test.tsx`): Dev sign-in picker stores the token and opens the workspace; a project route without a session goes to `/sign-in?next=`; a 401 clears the session and redirects; a user without a firm creates one; Team lists members and creates an invite link; Devices shows a new token once, lists it by prefix and revokes; Share links create with expiry and permissions; Review shows the pending badge, accept overrides the rate and re-prices, remove override; a share-link comment arrives live; the shared view renders the estimate and posts a guest rate proposal.
 - Demo server: ticks are consistent revisions, budget alerts on crossings; fixtures add up.
 - `npm run build` has zero type errors.

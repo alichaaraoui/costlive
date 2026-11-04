@@ -102,12 +102,13 @@ location / { try_files $uri /index.html; }
 POSTGRES_PASSWORD=costlive_dev
 ```
 
-No secrets in `appsettings*.json`. Production secrets come from the host's secret store.
+No secrets in `appsettings*.json`. Production secrets come from the host's secret store. The one exception is `Auth:Dev:SigningKey` in `appsettings.Development.json`: a development-only key for dev sign-in tokens, never accepted outside Development (spec 04 §6.1).
 
 ## 6. Production
 
 - Azure Container Apps (api + web) + Azure Database for PostgreSQL Flexible Server, defined in `infra/main.bicep` (§10). Runbook and costs: `docs/deploy-azure.md`.
-- **The API refuses to start outside Development until auth exists** (spec 04 §6, M11). The infrastructure can be deployed before that; the API container will not become ready until M11 sets `Auth:Configured`.
+- **Sign-in (M11, spec 04 §6).** Outside Development the API refuses to start unless `Auth:Mode=Oidc` and an issuer are set; `Auth:Mode=Dev` (dev sign-in) is refused there. Bicep sets `Auth__Mode=Oidc`, `Auth__Authority`, `Auth__ClientId` (+ optional audience / JWKS URL / issuer) from the `authAuthority`… params, `App__PublicUrl` to the web app's URL, and the web container's `AUTH_ORIGIN` (CSP `connect-src` for the issuer). WorkOS setup: `docs/deploy-azure.md` §4. nginx logs paths without query strings (SignalR sends `?access_token=`) and masks `/share/…` and `/invite/…` tokens; the API logs request lines at Warning outside Development, so it never writes them either.
+- **Database role (M11).** Migration `AccountsAndSharing` creates the NOLOGIN role `costlive_app` and grants it to the migrating admin; the API's tenant connections `SET ROLE costlive_app` so row-level security applies (spec 03 §5). Azure's admin login is not a superuser but owns the tables and has CREATEROLE, which is all this needs. `Database__AppRole` empty turns the role switch off (e.g. when the connection string already logs in as a non-owner).
 - Migrations: `dotnet CostLive.Api.dll --migrate` (applies pending migrations, never seeds, exits) runs as the Container Apps job `costlive-migrate` from the same image, before the API revision is updated.
 - CI (`.github/workflows/ci.yml`): build + test (Testcontainers Postgres and Redis), web build + test, both Docker images build, `nginx -t` on the rendered config, Bicep builds. Nothing is pushed by CI.
 - CD (`.github/workflows/deploy.yml`): **manual only** (`workflow_dispatch`). Pushes `ghcr.io/<owner>/costlive-{api,web}:<sha>`, runs the migrate job, applies the Bicep, smoke-tests `/api/health/ready`. Fails fast while the required secrets don't exist.

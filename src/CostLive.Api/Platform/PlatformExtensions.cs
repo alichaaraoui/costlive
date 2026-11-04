@@ -51,7 +51,8 @@ public static class PlatformExtensions
         return builder;
     }
 
-    /// <summary>Middleware, in order: forwarded headers, HSTS, body limits, rate limiter, project ownership.</summary>
+    /// <summary>Middleware, in order: forwarded headers, HSTS, body limits, rate limiter. Project ownership is separate
+    /// (<see cref="UseProjectOwnership"/>) so it runs after authentication (M11): a refused caller never takes a lease.</summary>
     public static WebApplication UsePlatform(this WebApplication app)
     {
         if (app.Services.GetRequiredService<IOptions<ForwardedHeadersSettings>>().Value.Enabled) app.UseForwardedHeaders();
@@ -69,7 +70,12 @@ public static class PlatformExtensions
         });
 
         if (RateLimitingEnabled(app.Configuration, app.Environment)) app.UseRateLimiter();
+        return app;
+    }
 
+    /// <summary>Spec 08 §7: REST writes to a project need its lease (only with Redis).</summary>
+    public static WebApplication UseProjectOwnership(this WebApplication app)
+    {
         if (app.Services.GetRequiredService<IOptions<RedisOptions>>().Value.Enabled) app.UseMiddleware<ProjectOwnershipMiddleware>();
         return app;
     }

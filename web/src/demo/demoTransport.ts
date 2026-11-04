@@ -1,12 +1,26 @@
 import { ApiError, type Method, type Transport } from '../api/client'
-import type { CreateMappingRule, CreateMilestone, MarkupDto, PinLibraryVersion, UpdateProject } from '../types/api'
+import type {
+  CreateComment,
+  CreateDeviceToken,
+  CreateInvite,
+  CreateMappingRule,
+  CreateMilestone,
+  CreateRateProposal,
+  CreateShareLink,
+  DecideProposal,
+  MarkupDto,
+  OrgRole,
+  PinLibraryVersion,
+  UpdateProject,
+} from '../types/api'
+import { isShareMode } from '../auth/session'
 import { demoLocationFactors } from '../test/fixtures/demoEstimate'
 import { demoCompare, demoExport, demoTemplate } from './demoReporting'
 import type { DemoServer } from './demoServer'
 
 const latency = () => new Promise((r) => setTimeout(r, 120 + Math.random() * 160))
 
-/** Answers every `/api` call from the DemoServer (same paths as spec 04, web/src/api/reporting.ts and pending.ts). */
+/** Answers every `/api` call from the DemoServer (same paths as spec 04, web/src/api/reporting.ts, account.ts and sharing.ts). */
 export function createDemoTransport(server: DemoServer): Transport {
   return async (method: Method, rawPath: string, body: unknown) => {
     await latency()
@@ -14,6 +28,32 @@ export function createDemoTransport(server: DemoServer): Transport {
     const params = new URLSearchParams(query)
     const seg = path!.replace(/^\/api\//, '').split('/').map(decodeURIComponent)
     const isDemo = (id: string | undefined) => id?.toLowerCase() === server.projectId
+
+    // M11 · auth, account, team, devices (spec 04 §6.5). Demo mode needs no sign-in: /api/me is the demo owner.
+    if (seg[0] === 'auth' && seg[1] === 'config') return { mode: 'dev' }
+    if (seg[0] === 'dev' && seg[1] === 'users')
+      return server.members.filter((m) => !m.isPending).map((m) => ({ email: m.email, displayName: m.name, organizationName: 'Demo Firm', role: m.role }))
+    if (seg[0] === 'dev' && seg[1] === 'sign-in')
+      return { accessToken: 'demo-token', expiresAt: new Date(Date.now() + 12 * 3_600_000).toISOString(), user: { id: server.me.id, email: server.me.email, displayName: server.me.displayName } }
+    if (seg[0] === 'me') return server.me
+    if (seg[0] === 'share' && seg[1] === 'session') return server.shareSession()
+    if (seg[0] === 'invites' && seg[1]) {
+      if (method === 'POST') return server.me
+      return { organizationName: 'Demo Firm', email: 'pa@studio.example', role: 'architect', expiresAt: new Date(Date.now() + 12 * 86_400_000).toISOString(), status: 'pending' }
+    }
+    if (seg[0] === 'org') {
+      if (seg[1] === 'members') {
+        if (method === 'PATCH') return server.changeRole(seg[2]!, (body as { role: OrgRole }).role)
+        if (method === 'DELETE') return server.removeMember(seg[2]!)
+        return server.members
+      }
+      if (seg[1] === 'invites') return method === 'DELETE' ? server.revokeInvite(seg[2]!) : server.invite(body as CreateInvite)
+      if (seg[1] === 'devices') {
+        if (method === 'POST') return server.createDevice(body as CreateDeviceToken)
+        if (method === 'DELETE') return server.revokeDevice(seg[2]!)
+        return server.devices
+      }
+    }
 
     if (seg[0] === 'projects' && seg.length === 1 && method === 'GET') return server.summaries()
     if (seg[0] === 'location-factors') return demoLocationFactors
@@ -33,6 +73,7 @@ export function createDemoTransport(server: DemoServer): Transport {
           return { ...server.project, id, name: summary.name, buildingType: summary.buildingType, connector: summary.connector, budget: null }
         if (seg[2] === 'timeline') return []
         if (seg[2] === 'milestones') return []
+        if (seg[2] === 'comments' || seg[2] === 'rate-proposals' || seg[2] === 'rate-overrides' || seg[2] === 'share-links') return []
         throw new ApiError(404, 'Not found')
       }
       const sub = seg[2]
@@ -60,23 +101,20 @@ export function createDemoTransport(server: DemoServer): Transport {
         }
         return server.milestones
       }
-      if (sub === 'members') return server.members
+      // M11 · sharing (spec 04 §10)
       if (sub === 'share-links') {
-        if (method === 'POST') {
-          const b = body as { label: string; role: 'gc' }
-          const link = {
-            id: `sl-${Date.now()}`,
-            label: b.label,
-            role: b.role,
-            url: `${window.location.origin}/share/demo-${Math.random().toString(36).slice(2, 8)}`,
-            createdAt: new Date().toISOString(),
-            expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
-          }
-          server.shareLinks = [...server.shareLinks, link]
-          return link
-        }
+        if (method === 'POST') return server.createShareLink(body as CreateShareLink)
+        if (method === 'DELETE') return server.revokeShareLink(seg[3]!)
         return server.shareLinks
       }
+      if (sub === 'comments') return method === 'POST' ? server.addComment(body as CreateComment, isShareMode()) : server.comments
+      if (sub === 'rate-proposals') {
+        if (method === 'POST' && (seg[4] === 'accept' || seg[4] === 'reject'))
+          return server.decide(seg[3]!, seg[4], (body as DecideProposal | undefined)?.note)
+        if (method === 'POST') return server.propose(body as CreateRateProposal, isShareMode())
+        return server.proposals
+      }
+      if (sub === 'rate-overrides') return method === 'DELETE' ? server.removeOverride(seg[3]!) : server.overrides
       if (sub === 'export') {
         const m = server.milestones.find((x) => x.id === params.get('milestone'))
         if (params.get('milestone') && !m) throw new ApiError(404, 'Milestone not found')

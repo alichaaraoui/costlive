@@ -309,26 +309,163 @@ export interface ProjectBenchmarkDto extends BenchmarkDto {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Planned REST types (M11). The dashboard calls these through web/src/api/pending.ts; until
-// the API serves them, the screens show designed placeholders. Shapes are the dashboard's
-// proposal; spec 04 is authoritative once the endpoints land.
+// M11 · accounts, team, devices (spec 04 §6.5)
 
-export type MemberRole = 'owner' | 'architect' | 'viewer' | 'gc'
+export type OrgRole = 'owner' | 'architect' | 'viewer'
 
-export interface MemberDto {
+export interface AuthConfig {
+  mode: 'dev' | 'oidc'
+  authority?: string | null
+  clientId?: string | null
+  scope?: string | null
+  audience?: string | null
+}
+
+export interface DevUser {
+  email: string
+  displayName: string
+  organizationName: string
+  role: OrgRole
+}
+
+export interface DevSignInResult {
+  accessToken: string
+  expiresAt: IsoDateTime
+  user: { id: Guid; email: string; displayName: string }
+}
+
+export interface OrgMembership {
   id: Guid
   name: string
-  email: string
-  role: MemberRole
-  invitedAt?: IsoDateTime | null
-  isPending: boolean
+  slug: string
+  role: OrgRole
 }
+
+export interface Me {
+  id: Guid
+  email: string
+  displayName: string
+  organization?: OrgMembership | null
+  organizations: OrgMembership[]
+}
+
+export interface MemberDto {
+  /** User id for members, invite id for pending invites. */
+  id: Guid
+  userId?: Guid | null
+  email: string
+  name: string
+  role: OrgRole
+  isPending: boolean
+  invitedAt?: IsoDateTime | null
+  joinedAt?: IsoDateTime | null
+}
+
+export interface CreateInvite {
+  email: string
+  role: OrgRole
+}
+
+export interface InviteCreated {
+  member: MemberDto
+  url: string
+}
+
+export interface InvitePreview {
+  organizationName: string
+  email: string
+  role: OrgRole
+  expiresAt: IsoDateTime
+  status: 'pending' | 'accepted' | 'revoked' | 'expired'
+}
+
+export interface DeviceTokenDto {
+  id: Guid
+  name: string
+  projectId?: Guid | null
+  projectName?: string | null
+  prefix: string
+  createdAt: IsoDateTime
+  createdBy?: string | null
+  lastUsedAt?: IsoDateTime | null
+  revokedAt?: IsoDateTime | null
+}
+
+export interface CreateDeviceToken {
+  name: string
+  projectId?: Guid | null
+}
+
+export interface DeviceTokenCreated {
+  device: DeviceTokenDto
+  /** Shown once; the API stores only its hash. */
+  token: string
+}
+
+// M11 · sharing with the contractor (spec 04 §10) ---------------------------------------------
 
 export interface ShareLinkDto {
   id: Guid
+  projectId: Guid
   label: string
-  role: MemberRole
-  url: string
-  createdAt: IsoDateTime
+  prefix: string
+  canComment: boolean
+  canProposeRates: boolean
   expiresAt?: IsoDateTime | null
+  createdAt: IsoDateTime
+  lastUsedAt?: IsoDateTime | null
+  revokedAt?: IsoDateTime | null
+}
+
+export interface CreateShareLink {
+  label: string
+  /** 1–365; 0 = never expires; default 30. */
+  expiresInDays?: number
+  canComment: boolean
+  canProposeRates: boolean
+}
+
+export interface ShareLinkCreated {
+  link: ShareLinkDto
+  url: string
+  token: string
+}
+
+export interface ShareSession {
+  projectId: Guid
+  projectName: string
+  organizationName: string
+  label: string
+  canComment: boolean
+  canProposeRates: boolean
+  expiresAt?: IsoDateTime | null
+}
+
+export interface CreateComment {
+  targetKind: 'project' | 'division' | 'line'
+  targetCode?: string | null
+  body: string
+  authorName?: string | null
+}
+
+export interface CreateRateProposal {
+  costItemCode: string
+  proposedRate: number
+  note?: string | null
+  authorName?: string | null
+}
+
+export interface DecideProposal {
+  note?: string | null
+}
+
+export interface RateOverrideDto {
+  costItemCode: string
+  description: string
+  unit: string
+  libraryRate: number
+  rate: number
+  note?: string | null
+  proposalId?: Guid | null
+  createdAt: IsoDateTime
 }

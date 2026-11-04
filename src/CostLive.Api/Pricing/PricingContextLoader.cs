@@ -20,6 +20,13 @@ public static class PricingContextLoader
             .OrderBy(i => i.Code)
             .ToListAsync(ct);
 
+        // M11: accepted contractor proposals replace the pinned version's rate on this project only (spec 04 §10).
+        var overrides = await db.ProjectRateOverrides.AsNoTracking()
+            .Where(o => o.ProjectId == project.Id)
+            .ToDictionaryAsync(o => o.CostItemCode, o => o.Rate, StringComparer.Ordinal, ct);
+        foreach (var item in items)
+            if (overrides.TryGetValue(item.Code, out var overrideRate)) item.Rate = overrideRate;
+
         var factor = await db.LocationFactors.AsNoTracking()
             .Where(f => f.Id == project.LocationFactorId)
             .Select(f => f.Factor)

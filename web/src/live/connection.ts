@@ -1,5 +1,6 @@
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
 import { HubNames } from '../types/contracts'
+import { getAccessToken } from '../auth/session'
 
 /** The subset of `@microsoft/signalr` HubConnection this app uses (lets tests pass a fake). */
 export interface HubConnectionLike {
@@ -20,7 +21,8 @@ type Factory = () => HubConnectionLike
 
 const defaultFactory: Factory = () =>
   new HubConnectionBuilder()
-    .withUrl(HubNames.Path)
+    // Spec 04 §6: the bearer goes as the access token (query string on WebSockets/SSE).
+    .withUrl(HubNames.Path, { accessTokenFactory: () => getAccessToken() ?? '' })
     .withAutomaticReconnect(RECONNECT_DELAYS_MS)
     .configureLogging(LogLevel.Warning)
     .build() as unknown as HubConnectionLike
@@ -113,6 +115,18 @@ let instance: LiveConnection | null = null
 export function getLiveConnection(): LiveConnection {
   instance ??= new LiveConnection(factory())
   return instance
+}
+
+/**
+ * Drop the current connection so the next getLiveConnection() connects with the current
+ * credential (after sign-in, sign-out, or entering/leaving a share link).
+ */
+export function resetLiveConnection() {
+  const old = instance
+  instance = null
+  old?.dispose()
+  const stop = (old?.hub as { stop?: () => Promise<void> } | undefined)?.stop
+  if (stop) void stop.call(old!.hub).catch(() => {})
 }
 
 /** Tests: swap the HubConnection factory and drop the current instance. */

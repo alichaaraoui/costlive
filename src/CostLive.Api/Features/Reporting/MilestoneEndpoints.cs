@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CostLive.Api.Auth;
 using CostLive.Api.Data;
 using CostLive.Api.Live;
 using CostLive.Contracts;
@@ -22,7 +23,7 @@ public static class MilestoneEndpoints
             var rows = await db.EstimateMilestones.AsNoTracking().Where(m => m.ProjectId == id)
                 .OrderByDescending(m => m.FrozenAt).ThenByDescending(m => m.Id).ToListAsync(ct);
             return Results.Ok(rows.Select(ToDto));
-        });
+        }).ForProject(ProjectAccess.Read);
 
         g.MapPost("", async (Guid id, CreateMilestone req, CostLiveDbContext db, LivePipeline pipeline, TimeProvider clock, CancellationToken ct) =>
         {
@@ -48,20 +49,20 @@ public static class MilestoneEndpoints
                 CostLibraryVersionId = project.CostLibraryVersionId,
                 Payload = JsonSerializer.Serialize(estimate, ContractJson.Options),
                 FrozenAt = clock.GetUtcNow(),
-                FrozenBy = null, // no auth in the prototype
+                FrozenBy = TenantContext.UserId,
             };
             db.EstimateMilestones.Add(milestone);
             Audit.Record(db, project.OrganizationId, milestone.FrozenAt, "milestone", milestone.Id.ToString(), "create", null,
                 new { milestone.Name, milestone.Stage, milestone.Revision, milestone.TotalCost });
             await db.SaveChangesAsync(ct);
             return Results.Created($"/api/projects/{id}/milestones/{milestone.Id}", ToDto(milestone));
-        });
+        }).ForProject(ProjectAccess.Write);
 
         g.MapGet("/{milestoneId:guid}/estimate", async (Guid id, Guid milestoneId, CostLiveDbContext db, CancellationToken ct) =>
         {
             var m = await db.EstimateMilestones.AsNoTracking().SingleOrDefaultAsync(x => x.Id == milestoneId && x.ProjectId == id, ct);
             return m is null ? Results.NotFound() : Results.Ok(Estimate(m));
-        });
+        }).ForProject(ProjectAccess.Read);
 
         g.MapGet("/compare", async (Guid id, string? a, string? b, CostLiveDbContext db, LivePipeline pipeline, CancellationToken ct) =>
         {
@@ -71,7 +72,7 @@ public static class MilestoneEndpoints
             var right = await SideAsync(id, b, db, pipeline, ct);
             if (left is null || right is null) return Results.NotFound();
             return Results.Ok(Compare(left.Value.Side, left.Value.Estimate, right.Value.Side, right.Value.Estimate));
-        });
+        }).ForProject(ProjectAccess.Read);
     }
 
     internal static EstimateDto Estimate(EstimateMilestone m) => JsonSerializer.Deserialize<EstimateDto>(m.Payload, ContractJson.Options)!;

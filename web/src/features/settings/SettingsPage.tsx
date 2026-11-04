@@ -1,19 +1,22 @@
-import { useId, useMemo, useState, type ReactNode } from 'react'
-import { Copy, Link2, UserPlus } from 'lucide-react'
-import type { MarkupDto, MemberRole, ProjectDetail, UpdateProject } from '../../types/api'
+import { useId, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import type { MarkupDto, ProjectDetail, UpdateProject } from '../../types/api'
 import type { DesignStage } from '../../types/contracts'
 import { useLocationFactors, useMarkups, useSaveMarkups, useUpdateProject } from '../../api/queries'
-import { isNotAvailable, useCreateShareLink, useMembers, useShareLinks } from '../../api/pending'
 import { ApiError } from '../../api/client'
 import { escalationPercent, formatDate, formatPercent, formatSignedPercent, formatStage } from '../../lib/format'
 import { PageHeader } from '../../components/Card'
 import { Button, IconButton } from '../../components/Button'
+import { Segmented } from '../../components/ui'
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, SpinnerIcon, TrashIcon } from '../../components/Icons'
 import { ErrorState } from '../../components/EmptyState'
 import { SampleBadge } from '../../components/SampleBadge'
 import { Skeleton } from '../../components/Skeleton'
-import { ComingTag } from '../../components/ui'
 import { useProjectContext } from '../shell/ProjectContext'
+import { Group, hintCls, labelCls } from './parts'
+import { TeamSettings } from './TeamSettings'
+import { DeviceSettings } from './DeviceSettings'
+import { ShareLinkSettings } from './ShareLinkSettings'
 
 interface MarkupRow {
   key: number
@@ -43,25 +46,6 @@ const STAGES: { value: DesignStage; range: [number, number] }[] = [
   { value: 'DesignDevelopment', range: [-0.1, 0.15] },
   { value: 'ConstructionDocuments', range: [-0.05, 0.1] },
 ]
-
-/** A settings group: title and explanation on the left, controls on the right. */
-function Group({ title, description, children, aside }: { title: string; description: ReactNode; children: ReactNode; aside?: ReactNode }) {
-  return (
-    <section className="grid gap-x-10 gap-y-4 border-t border-rule py-7 first:border-t-0 first:pt-0 md:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
-      <div>
-        <div className="flex items-center gap-2">
-          <h2 className="text-[14px] font-semibold text-ink">{title}</h2>
-          {aside}
-        </div>
-        <p className="mt-1 text-[13px] leading-relaxed text-muted">{description}</p>
-      </div>
-      <div className="min-w-0 max-w-[560px]">{children}</div>
-    </section>
-  )
-}
-
-const labelCls = 'mb-1.5 block text-[12.5px] font-medium text-ink-2'
-const hintCls = 'mt-1.5 text-[12px] text-muted'
 
 function EstimateSettings({ project }: { project: ProjectDetail }) {
   const ids = { budget: useId(), near: useId(), location: useId(), gfa: useId(), stage: useId(), midpoint: useId(), escRate: useId() }
@@ -336,106 +320,33 @@ function EstimateSettings({ project }: { project: ProjectDetail }) {
   )
 }
 
-const roleLabel: Record<MemberRole, string> = { owner: 'Owner', architect: 'Architect', viewer: 'Viewer', gc: 'Contractor' }
-
-function TeamSettings({ projectId }: { projectId: string }) {
-  const members = useMembers(projectId)
-  const links = useShareLinks(projectId)
-  const createLink = useCreateShareLink(projectId)
-  const ctx = useProjectContext()
-  const membersPending = members.isError && isNotAvailable(members.error)
-  const linksPending = links.isError && isNotAvailable(links.error)
-
-  return (
-    <>
-      <Group
-        title="Team"
-        description="Who can see and edit this project’s estimate."
-        aside={membersPending ? <ComingTag>Needs M11 accounts</ComingTag> : undefined}
-      >
-        {members.isLoading ? (
-          <Skeleton className="h-24 w-full" />
-        ) : membersPending || !members.data ? (
-          <div className="rounded-[8px] border border-dashed border-rule-strong px-4 py-4">
-            <p className="text-[13px] text-ink-2">Invite architects and your contractor by email, with owner, architect, viewer or contractor roles.</p>
-            <p className="mt-1 text-[12px] text-muted">Available when accounts and organizations land (M11).</p>
-            <Button size="sm" variant="secondary" disabled className="mt-3">
-              <UserPlus size={13} aria-hidden="true" /> Invite member
-            </Button>
-          </div>
-        ) : (
-          <ul className="divide-y divide-rule rounded-[8px] border border-rule">
-            {members.data.map((m) => (
-              <li key={m.id} className="flex items-center gap-3 px-4 py-2.5">
-                <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-full bg-sheet-3 text-[11px] font-semibold text-ink-2">
-                  {m.name.slice(0, 1)}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] text-ink">{m.name}</span>
-                  <span className="block truncate text-[11.5px] text-muted">{m.email}</span>
-                </span>
-                {m.isPending && <span className="text-[11.5px] text-muted">Invited</span>}
-                <span className="text-[12px] text-ink-2">{roleLabel[m.role]}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Group>
-
-      <Group
-        title="Share with your contractor"
-        description="A link that lets a GC review the live estimate and propose rate changes without Revit (UC8)."
-        aside={linksPending ? <ComingTag>Needs M11 sharing</ComingTag> : undefined}
-      >
-        {linksPending || !links.data ? (
-          <div className="rounded-[8px] border border-dashed border-rule-strong px-4 py-4">
-            <p className="text-[13px] text-ink-2">Share links are scoped to one project and can be revoked any time.</p>
-            <Button size="sm" variant="secondary" disabled className="mt-3">
-              <Link2 size={13} aria-hidden="true" /> Create share link
-            </Button>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {links.data.length > 0 && (
-              <ul className="divide-y divide-rule rounded-[8px] border border-rule">
-                {links.data.map((l) => (
-                  <li key={l.id} className="flex items-center gap-3 px-4 py-2.5">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] text-ink">{l.label}</span>
-                      <span className="mono block truncate text-[11px] text-muted">{l.url}</span>
-                    </span>
-                    {l.expiresAt && <span className="text-[11.5px] whitespace-nowrap text-muted">Expires {formatDate(l.expiresAt)}</span>}
-                    <IconButton
-                      label="Copy link"
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(l.url)
-                        ctx.notify({ tone: 'info', title: 'Link copied', duration: 2000 })
-                      }}
-                    >
-                      <Copy size={14} aria-hidden="true" />
-                    </IconButton>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div>
-              <Button size="sm" variant="secondary" disabled={createLink.isPending} onClick={() => createLink.mutate({ label: 'Contractor review', role: 'gc' })}>
-                {createLink.isPending ? <SpinnerIcon size={12} /> : <Link2 size={13} aria-hidden="true" />}
-                Create share link
-              </Button>
-            </div>
-          </div>
-        )}
-      </Group>
-    </>
-  )
-}
+type Tab = 'estimate' | 'team' | 'devices' | 'share'
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'estimate', label: 'Estimate' },
+  { value: 'team', label: 'Team' },
+  { value: 'devices', label: 'Devices' },
+  { value: 'share', label: 'Share links' },
+]
 
 export function SettingsPage() {
   const { project, projectId } = useProjectContext()
+  const [params, setParams] = useSearchParams()
+  const tab: Tab = TABS.some((t) => t.value === params.get('tab')) ? (params.get('tab') as Tab) : 'estimate'
   return (
     <>
-      <PageHeader title="Settings" description={project.data ? `${project.data.name} · ${project.data.costLibrary.name}` : 'Project settings'} />
+      <PageHeader
+        title="Settings"
+        description={project.data ? `${project.data.name} · ${project.data.costLibrary.name}` : 'Project settings'}
+        actions={
+          <Segmented
+            label="Settings section"
+            size="md"
+            value={tab}
+            options={TABS}
+            onChange={(v) => setParams(v === 'estimate' ? {} : { tab: v }, { replace: true })}
+          />
+        }
+      />
       <div className="rounded-[10px] border border-rule bg-sheet px-6 py-7 sm:px-8">
         {project.isError ? (
           <ErrorState title="Couldn’t load project settings" message={project.error.message} onRetry={() => void project.refetch()} />
@@ -447,10 +358,10 @@ export function SettingsPage() {
           </div>
         ) : (
           <>
-            <EstimateSettings key={project.data.id} project={project.data} />
-            <div className="mt-7 border-t border-rule pt-7">
-              <TeamSettings projectId={projectId} />
-            </div>
+            {tab === 'estimate' && <EstimateSettings key={project.data.id} project={project.data} />}
+            {tab === 'team' && <TeamSettings />}
+            {tab === 'devices' && <DeviceSettings projectId={projectId} projectName={project.data.name} />}
+            {tab === 'share' && <ShareLinkSettings projectId={projectId} />}
           </>
         )}
       </div>
