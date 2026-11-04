@@ -7,7 +7,7 @@ import { isDemoActive } from '../../lib/demoFlag'
 import { budgetView } from '../../lib/budget'
 import { formatCount, formatMoney, formatMoneyCompact } from '../../lib/format'
 import type { ProjectDetail, TimelinePoint } from '../../types/api'
-import type { BudgetStatus, ConnectorStatus, EstimateDto } from '../../types/contracts'
+import type { BudgetStatus, ConnectorStatus, EstimateDto, HeatmapBucketDto } from '../../types/contracts'
 
 export interface Toast {
   id: string
@@ -33,6 +33,8 @@ export interface ProjectContextValue {
   select: (ids: readonly number[], what?: string) => void
   heatmap: {
     metric: HeatmapMetric | null
+    /** Buckets of the last RequestHeatmap (cheapest first); they draw the legend. */
+    buckets: HeatmapBucketDto[]
     busy: boolean
     apply: (metric: HeatmapMetric) => void
     clear: () => void
@@ -59,6 +61,7 @@ export function ProjectProvider({ projectId, embed, children }: { projectId: str
   const now = useNow(1000)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [heatBusy, setHeatBusy] = useState(false)
+  const [heatBuckets, setHeatBuckets] = useState<HeatmapBucketDto[]>([])
   const [heatMetric, setHeatMetric] = useState<HeatmapMetric | null>(() => {
     try {
       const v = sessionStorage.getItem(heatKey(projectId))
@@ -135,12 +138,14 @@ export function ProjectProvider({ projectId, embed, children }: { projectId: str
 
   const heatmap = {
     metric: heatMetric,
+    buckets: heatBuckets,
     busy: heatBusy,
     apply: (metric: HeatmapMetric) => {
       setHeatBusy(true)
-      void requestHeatmap(metric).then((ok) => {
+      void requestHeatmap(metric).then((dto) => {
         setHeatBusy(false)
-        if (ok) {
+        if (dto) {
+          setHeatBuckets(dto.buckets)
           persistHeat(metric)
           notify({
             tone: 'info',
@@ -155,6 +160,7 @@ export function ProjectProvider({ projectId, embed, children }: { projectId: str
       setHeatBusy(true)
       void clearHeatmap().then(() => {
         setHeatBusy(false)
+        setHeatBuckets([])
         persistHeat(null)
       })
     },

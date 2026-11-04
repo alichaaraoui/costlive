@@ -184,6 +184,18 @@ export function formatStageShort(stage: string): string {
   return stageShort[stage] ?? stage
 }
 
+/**
+ * Escalation percent from the cost index date to the construction midpoint (spec 02 §17):
+ * `(1 + r)^n × (1 + r × d / 365) − 1` with n whole 365-day years and d the remaining days, to 4 decimals.
+ * Display only; the API computes the priced value.
+ */
+export function escalationPercent(indexDate: string, midpoint: string, rate: number): number {
+  const days = Math.round((Date.parse(`${midpoint}T00:00:00Z`) - Date.parse(`${indexDate}T00:00:00Z`)) / 86_400_000)
+  if (!Number.isFinite(days) || days <= 0) return 0
+  const factor = (1 + rate) ** Math.floor(days / 365) * (1 + (rate * (days % 365)) / 365)
+  return Math.round((factor - 1) * 10_000) / 10_000
+}
+
 /** Date for lists: `Oct 25, 2026`. */
 export function formatDate(iso: string): string {
   const t = Date.parse(iso)

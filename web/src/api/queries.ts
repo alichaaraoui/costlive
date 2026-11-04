@@ -67,11 +67,15 @@ export function useLocationFactors(enabled = true) {
   })
 }
 
-export function useCostItems(libraryId: string | undefined, search: string) {
+/** Items of one library version (M10); the library's latest when `versionId` is missing. */
+export function useCostItems(libraryId: string | undefined, search: string, versionId?: string | null) {
   return useQuery({
-    queryKey: queryKeys.costItems(libraryId ?? '', search),
+    queryKey: [...queryKeys.costItems(libraryId ?? '', search), versionId ?? 'latest'],
     queryFn: ({ signal }) =>
-      api.get<CostItemDto[]>(`/api/cost-libraries/${enc(libraryId ?? '')}/items?search=${enc(search)}`, signal),
+      api.get<CostItemDto[]>(
+        `/api/cost-libraries/${enc(libraryId ?? '')}/items?search=${enc(search)}${versionId ? `&versionId=${enc(versionId)}` : ''}`,
+        signal,
+      ),
     enabled: !!libraryId,
     staleTime: 60_000,
     placeholderData: (prev) => prev,

@@ -139,12 +139,14 @@ describe('useLiveEstimate', () => {
 
   it('requests and clears the heatmap only while Revit is connected', async () => {
     const { result } = await renderLive()
-    expect(await result.current.requestHeatmap('cost')).toBe(false)
+    expect(await result.current.requestHeatmap('cost')).toBeNull()
     expect(hub.calls(HubNames.RequestHeatmap)).toHaveLength(0)
     act(() =>
       hub.emit(HubNames.ConnectorStatusChanged, { projectId: DEMO_PROJECT_ID, connected: true, modelTitle: 'Demo Building.rvt' }),
     )
-    expect(await result.current.requestHeatmap('costPerSf')).toBe(true)
+    const buckets = [{ color: '#FFFFB2', from: 10, to: 20, elementIds: [1, 2] }]
+    hub.invokeResults.set(HubNames.RequestHeatmap, (projectId, metric) => ({ projectId, metric, buckets }))
+    expect(await result.current.requestHeatmap('costPerSf')).toEqual({ projectId: DEMO_PROJECT_ID, metric: 'costPerSf', buckets })
     expect(hub.calls(HubNames.RequestHeatmap)).toEqual([{ method: 'RequestHeatmap', args: [DEMO_PROJECT_ID, 'costPerSf'] }])
     expect(await result.current.clearHeatmap()).toBe(true)
     expect(hub.calls(HubNames.ClearHeatmap)).toEqual([{ method: 'ClearHeatmap', args: [DEMO_PROJECT_ID] }])

@@ -1,8 +1,9 @@
-import { useId, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import { FileDown, Printer, Snowflake } from 'lucide-react'
-import type { DesignStage, EstimateDto } from '../../types/contracts'
-import type { MilestoneDto } from '../../types/api'
-import { isNotAvailable, useCreateMilestone, useMilestoneComparison, useMilestones } from '../../api/pending'
+import type { EstimateDto } from '../../types/contracts'
+import type { ExportFormat, MilestoneDto, MilestoneStage } from '../../types/api'
+import { CURRENT, useCreateMilestone, useExport, useMilestoneComparison, useMilestones } from '../../api/reporting'
+import { ApiError } from '../../api/client'
 import {
   formatArea,
   formatDate,
@@ -10,6 +11,7 @@ import {
   formatMoneyCompact,
   formatPercent,
   formatPerSf,
+  formatQuantity,
   formatRange,
   formatStage,
   formatStageShort,
@@ -17,9 +19,10 @@ import {
 } from '../../lib/format'
 import { Card, PageHeader } from '../../components/Card'
 import { Button } from '../../components/Button'
+import { ErrorState } from '../../components/EmptyState'
 import { Skeleton } from '../../components/Skeleton'
-import { SpinnerIcon } from '../../components/Icons'
-import { ComingTag, Delta } from '../../components/ui'
+import { ChevronIcon, SpinnerIcon } from '../../components/Icons'
+import { Delta } from '../../components/ui'
 import { EstimateGate } from '../dashboard/DashboardStates'
 import { useProjectContext } from '../shell/ProjectContext'
 
@@ -115,35 +118,119 @@ function SummarySheet({ estimate }: { estimate: EstimateDto }) {
   )
 }
 
+const STAGE_OPTIONS: MilestoneStage[] = ['Concept', 'SchematicDesign', 'DesignDevelopment', 'ConstructionDocuments', 'Custom']
+
+function Comparison({ projectId, a, b, revision }: { projectId: string; a: string; b: string; revision: number }) {
+  const cmp = useMilestoneComparison(projectId, a, b, revision)
+  const [open, setOpen] = useState<string | null>(null)
+  if (cmp.isLoading) return <Skeleton className="mt-3 h-24 w-full" />
+  if (cmp.isError) return <ErrorState compact title="Couldn’t compare" message={cmp.error.message} onRetry={() => void cmp.refetch()} />
+  const c = cmp.data
+  if (!c) return null
+  const changed = c.divisions.filter((d) => d.delta !== 0)
+  return (
+    <table className="mt-3 w-full border-collapse text-[12.5px]">
+      <caption className="sr-only">
+        {c.a.name} compared with {c.b.name} by division
+      </caption>
+      <thead>
+        <tr className="eyebrow border-b border-rule text-left text-[10px]">
+          <th scope="col" className="py-1.5 pr-2 font-semibold">Division</th>
+          <th scope="col" className="py-1.5 text-right font-semibold">Change</th>
+        </tr>
+      </thead>
+      <tbody>
+        {changed.length === 0 && (
+          <tr>
+            <td colSpan={2} className="py-3 text-center text-muted">
+              No division changed between these two.
+            </td>
+          </tr>
+        )}
+        {changed.map((d) => {
+          const expanded = open === d.code
+          const lines = d.lines.filter((l) => l.delta !== 0)
+          return (
+            <Fragment key={d.code}>
+              <tr className="border-b border-rule/70">
+                <td className="py-1.5 pr-2">
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    onClick={() => setOpen(expanded ? null : d.code)}
+                    className="inline-flex items-center gap-1 text-left text-ink hover:text-accent-ink"
+                  >
+                    <ChevronIcon size={12} className={`shrink-0 text-faint transition-transform ${expanded ? 'rotate-90' : ''}`} />
+                    <span className="mono mr-1 text-[11px] text-muted">{d.code}</span>
+                    {d.name}
+                  </button>
+                </td>
+                <td className="py-1.5 text-right">
+                  <Delta value={d.delta} compact />
+                </td>
+              </tr>
+              {expanded &&
+                lines.slice(0, 8).map((l) => (
+                  <tr key={l.costItemCode} className="border-b border-rule/50 text-[12px]">
+                    <td className="py-1 pr-2 pl-5 text-muted">
+                      <span className="block truncate">{l.description}</span>
+                      <span className="num text-[11px] text-faint">
+                        {formatQuantity(l.quantityA, l.unit)} → {formatQuantity(l.quantityB, l.unit)}
+                      </span>
+                    </td>
+                    <td className="py-1 text-right align-top">
+                      <Delta value={l.delta} compact muted />
+                    </td>
+                  </tr>
+                ))}
+            </Fragment>
+          )
+        })}
+        {c.markups
+          .filter((m) => m.delta !== 0)
+          .map((m) => (
+            <tr key={m.name} className="border-b border-rule/70 text-muted">
+              <td className="py-1.5 pr-2 pl-4">{m.name}</td>
+              <td className="py-1.5 text-right">
+                <Delta value={m.delta} compact muted />
+              </td>
+            </tr>
+          ))}
+        <tr>
+          <td className="pt-2 font-semibold text-ink">Total</td>
+          <td className="pt-2 text-right font-semibold">
+            <Delta value={c.totalDelta} compact />
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  )
+}
+
 function Milestones({ estimate }: { estimate: EstimateDto }) {
   const { projectId } = useProjectContext()
   const list = useMilestones(projectId)
   const create = useCreateMilestone(projectId)
   const [name, setName] = useState('')
-  const [stage, setStage] = useState<DesignStage>(estimate.range?.stage ?? 'SchematicDesign')
+  const [stage, setStage] = useState<MilestoneStage>(estimate.range?.stage ?? 'SchematicDesign')
   const [a, setA] = useState<string | null>(null)
-  const [b, setB] = useState<string | null>(null)
-  const cmp = useMilestoneComparison(projectId, a, b)
+  const [b, setB] = useState<string>(CURRENT)
   const ids = { name: useId(), stage: useId(), a: useId(), b: useId() }
-  const pending = list.isError && isNotAvailable(list.error)
   const items: MilestoneDto[] = list.data ?? []
+  const from = a ?? items[0]?.id ?? null
 
   return (
-    <Card
-      title="Milestones"
-      subtitle="Freeze the estimate at SD, DD or CD and compare later"
-      action={pending ? <ComingTag>Arrives with M10</ComingTag> : undefined}
-    >
+    <Card title="Milestones" subtitle="Freeze the estimate at SD, DD or CD and compare later">
       {list.isLoading ? (
         <Skeleton className="h-24 w-full" />
+      ) : list.isError ? (
+        <ErrorState compact title="Couldn’t load milestones" message={list.error.message} onRetry={() => void list.refetch()} />
       ) : (
         <>
-          {pending ? (
-            <p className="rounded-[8px] border border-dashed border-rule-strong px-4 py-3 text-[13px] text-muted">
-              Frozen milestones keep a copy of the estimate as it stood, so you can show the client how cost moved between SD and DD.
+          {items.length === 0 ? (
+            <p className="text-[13px] text-muted">
+              No milestones yet. Freezing one keeps a copy of the estimate as it stands, so you can show the client how cost moved between SD and DD.
             </p>
-          ) : items.length === 0 ? (
-            <p className="text-[13px] text-muted">No milestones yet.</p>
           ) : (
             <ol className="-mx-2 flex flex-col">
               {items.map((m) => (
@@ -153,8 +240,9 @@ function Milestones({ estimate }: { estimate: EstimateDto }) {
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate text-[13px] text-ink">{m.name}</span>
-                    <span className="num block text-[11.5px] text-muted">
+                    <span className="num block truncate text-[11.5px] text-muted">
                       Rev {m.revision} · {formatDate(m.frozenAt)}
+                      {m.libraryName && ` · ${m.libraryName}`}
                     </span>
                   </span>
                   <span className="text-right">
@@ -175,40 +263,45 @@ function Milestones({ estimate }: { estimate: EstimateDto }) {
           >
             <label htmlFor={ids.name} className="min-w-[160px] flex-1">
               <span className="mb-1 block text-[12px] text-ink-2">Name</span>
-              <input id={ids.name} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. DD 100% set" className="field" disabled={pending} />
+              <input id={ids.name} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. DD 100% set" maxLength={120} className="field" />
             </label>
             <label htmlFor={ids.stage}>
               <span className="mb-1 block text-[12px] text-ink-2">Stage</span>
-              <select id={ids.stage} value={stage} onChange={(e) => setStage(e.target.value as DesignStage)} className="field w-auto pr-8" disabled={pending}>
-                {(['Concept', 'SchematicDesign', 'DesignDevelopment', 'ConstructionDocuments'] as const).map((s) => (
+              <select id={ids.stage} value={stage} onChange={(e) => setStage(e.target.value as MilestoneStage)} className="field w-auto pr-8">
+                {STAGE_OPTIONS.map((s) => (
                   <option key={s} value={s}>
                     {formatStageShort(s)}
                   </option>
                 ))}
               </select>
             </label>
-            <Button type="submit" variant="secondary" disabled={pending || create.isPending || !name.trim()}>
+            <Button type="submit" variant="secondary" disabled={create.isPending || !name.trim()}>
               {create.isPending ? <SpinnerIcon size={13} /> : <Snowflake size={14} aria-hidden="true" />}
               Freeze current
             </Button>
           </form>
-          {items.length >= 2 && (
+          {create.isError && (
+            <p role="alert" className="mt-2 text-[12.5px] text-over">
+              {create.error instanceof ApiError ? create.error.messages.join(' ') : create.error.message}
+            </p>
+          )}
+          {items.length >= 1 && from && (
             <div className="mt-5 border-t border-rule pt-4">
-              <p className="mb-2 text-[12.5px] font-medium text-ink-2">Compare two milestones</p>
+              <p className="mb-2 text-[12.5px] font-medium text-ink-2">Compare</p>
               <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                 <label htmlFor={ids.a} className="sr-only">From milestone</label>
-                <select id={ids.a} value={a ?? ''} onChange={(e) => setA(e.target.value || null)} className="field h-8 pr-8">
-                  <option value="">From…</option>
+                <select id={ids.a} value={from} onChange={(e) => setA(e.target.value)} className="field h-8 pr-8">
                   {items.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.name}
                     </option>
                   ))}
+                  <option value={CURRENT}>Current estimate</option>
                 </select>
                 <span className="text-muted">→</span>
                 <label htmlFor={ids.b} className="sr-only">To milestone</label>
-                <select id={ids.b} value={b ?? ''} onChange={(e) => setB(e.target.value || null)} className="field h-8 pr-8">
-                  <option value="">To…</option>
+                <select id={ids.b} value={b} onChange={(e) => setB(e.target.value)} className="field h-8 pr-8">
+                  <option value={CURRENT}>Current estimate</option>
                   {items.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.name}
@@ -216,37 +309,77 @@ function Milestones({ estimate }: { estimate: EstimateDto }) {
                   ))}
                 </select>
               </div>
-              {cmp.data && (
-                <table className="mt-3 w-full border-collapse text-[12.5px]">
-                  <caption className="sr-only">Milestone comparison by division</caption>
-                  <tbody>
-                    {cmp.data.divisions
-                      .filter((d) => Math.abs(d.delta) > 0)
-                      .map((d) => (
-                        <tr key={d.code} className="border-b border-rule/70">
-                          <td className="py-1.5 pr-2">
-                            <span className="mono mr-2 text-[11px] text-muted">{d.code}</span>
-                            {d.name}
-                          </td>
-                          <td className="py-1.5 text-right">
-                            <Delta value={d.delta} compact />
-                          </td>
-                        </tr>
-                      ))}
-                    <tr>
-                      <td className="pt-2 font-semibold text-ink">Total</td>
-                      <td className="pt-2 text-right font-semibold">
-                        <Delta value={cmp.data.b.totalCost - cmp.data.a.totalCost} compact />
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+              {from === b ? (
+                <p className="mt-3 text-[12.5px] text-muted">Pick two different estimates.</p>
+              ) : (
+                <Comparison projectId={projectId} a={from} b={b} revision={estimate.revision} />
               )}
             </div>
           )}
         </>
       )}
     </Card>
+  )
+}
+
+function Exports() {
+  const { projectId, notify } = useProjectContext()
+  const list = useMilestones(projectId)
+  const exp = useExport(projectId)
+  const [source, setSource] = useState<string>(CURRENT)
+  const id = useId()
+  const run = (format: ExportFormat) =>
+    exp.mutate(
+      { format, milestoneId: source === CURRENT ? null : source },
+      { onError: (e) => notify({ tone: 'Over', title: 'Export failed', body: e instanceof ApiError ? e.messages.join(' ') : e.message, duration: 6000 }) },
+    )
+  const busy = exp.isPending ? exp.variables?.format : null
+  return (
+    <Card title="Exports" subtitle="One click PDF and Excel (UC9)">
+      <p className="text-[13px] text-muted">
+        The same divisions, lines and markups as this page, to the cent. SAMPLE rates are watermarked.
+      </p>
+      <div className="mt-4 flex flex-wrap items-end gap-2">
+        <label htmlFor={id} className="min-w-[160px] flex-1">
+          <span className="mb-1 block text-[12px] text-ink-2">Estimate</span>
+          <select id={id} value={source} onChange={(e) => setSource(e.target.value)} className="field h-9 pr-8">
+            <option value={CURRENT}>Current estimate</option>
+            {(list.data ?? []).map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name} ({formatStageShort(m.stage)})
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button variant="secondary" disabled={exp.isPending} onClick={() => run('pdf')}>
+          {busy === 'pdf' ? <SpinnerIcon size={13} /> : <FileDown size={14} aria-hidden="true" />} PDF
+        </Button>
+        <Button variant="secondary" disabled={exp.isPending} onClick={() => run('xlsx')}>
+          {busy === 'xlsx' ? <SpinnerIcon size={13} /> : <FileDown size={14} aria-hidden="true" />} Excel
+        </Button>
+      </div>
+    </Card>
+  )
+}
+
+function HeaderExports() {
+  const { projectId, notify } = useProjectContext()
+  const exp = useExport(projectId)
+  const run = (format: ExportFormat) =>
+    exp.mutate(
+      { format },
+      { onError: (e) => notify({ tone: 'Over', title: 'Export failed', body: e instanceof ApiError ? e.messages.join(' ') : e.message, duration: 6000 }) },
+    )
+  const busy = exp.isPending ? exp.variables?.format : null
+  return (
+    <>
+      <Button variant="secondary" disabled={exp.isPending} onClick={() => run('pdf')} title="Download the current estimate as PDF">
+        {busy === 'pdf' ? <SpinnerIcon size={13} /> : <FileDown size={14} aria-hidden="true" />} PDF
+      </Button>
+      <Button variant="secondary" disabled={exp.isPending} onClick={() => run('xlsx')} title="Download the current estimate as Excel">
+        {busy === 'xlsx' ? <SpinnerIcon size={13} /> : <FileDown size={14} aria-hidden="true" />} Excel
+      </Button>
+    </>
   )
 }
 
@@ -263,12 +396,7 @@ export function ReportsPage() {
                 <Button variant="secondary" onClick={() => window.print()}>
                   <Printer size={14} aria-hidden="true" /> Print summary
                 </Button>
-                <Button variant="secondary" disabled title="PDF export arrives with M10">
-                  <FileDown size={14} aria-hidden="true" /> PDF
-                </Button>
-                <Button variant="secondary" disabled title="Excel export arrives with M10">
-                  <FileDown size={14} aria-hidden="true" /> Excel
-                </Button>
+                <HeaderExports />
               </>
             }
           />
@@ -278,11 +406,7 @@ export function ReportsPage() {
             </div>
             <div className="no-print flex flex-col gap-5 xl:col-span-4">
               <Milestones estimate={estimate} />
-              <Card title="Exports" subtitle="One click PDF and Excel (UC9)" action={<ComingTag>Arrives with M10</ComingTag>}>
-                <p className="text-[13px] text-muted">
-                  PDF and Excel exports will carry the same divisions, lines and markups as this page. Until then, Print summary saves a clean PDF from the browser.
-                </p>
-              </Card>
+              <Exports />
             </div>
           </div>
         </>

@@ -3,19 +3,24 @@
 // every few seconds a scripted change re-prices the model and pushes EstimateUpdated, with a
 // BudgetAlert whenever the budget status crosses Near / Over / Under.
 import type {
-  BenchmarkDto,
   CreateMappingRule,
+  CreateMilestone,
   LibraryVersionDto,
   MarkupDto,
   MemberDto,
   MilestoneDto,
+  ProjectBenchmarkDto,
   ProjectDetail,
   ProjectSummary,
+  RateImportPreview,
   ShareLinkDto,
   TimelinePoint,
   UpdateProject,
 } from '../types/api'
-import type { BudgetAlertDto, ConnectorStatus, EstimateDto } from '../types/contracts'
+import type { BudgetAlertDto, ConnectorStatus, EstimateDto, HeatmapDto } from '../types/contracts'
+import { escalationPercent } from '../lib/format'
+import { ApiError } from '../api/client'
+import { demoHeatmap, demoImportPreview, demoSampleVersions, FIRM_LIB, versionDtos, type DemoVersion } from './demoReporting'
 import {
   DEMO_PROJECT_ID,
   demoCostItems,
@@ -94,6 +99,9 @@ export class DemoServer {
   members: MemberDto[]
   shareLinks: ShareLinkDto[]
   heatmap: string | null = null
+  /** M10: every library version the demo knows (SAMPLE v1–v3, then the firm's imports). */
+  versions: DemoVersion[]
+  imports = new Map<string, RateImportPreview>()
   selections: number[][] = []
   private listeners = new Set<Listener>()
   private step = 0
@@ -104,13 +112,21 @@ export class DemoServer {
     this.model = demoBuildingModel({ computedAt: at, lastChange: { description: 'Added interior partitions on Level 2', deltaCost: 46344, at } })
     this.estimate = priceModel(this.model)
     this.timeline = demoTimeline(this.estimate, Date.parse(at))
-    this.project = { ...demoProject, connector: { ...demoProject.connector, lastSeenAt: at } }
+    this.versions = demoSampleVersions()
+    this.project = {
+      ...demoProject,
+      connector: { ...demoProject.connector, lastSeenAt: at },
+      budgetNearPercent: 0.03,
+      libraryVersion: versionDtos(this.versions, 'libv-3').find((v) => v.id === 'libv-3')!,
+      escalationMidpoint: null,
+      escalationRate: null,
+    }
     this.connector = this.project.connector
     this.markups = this.model.markups.map((m, i) => ({ name: m.name, percent: m.percent, sortOrder: i + 1 }))
     const hour = 3_600_000
     this.milestones = [
-      { id: 'ms-concept', name: 'Concept estimate', stage: 'Concept', revision: 22, totalCost: 9_214_000, costPerSf: 209.4, frozenAt: new Date(now - 41 * 24 * hour).toISOString(), frozenBy: 'Ali Chaaraoui' },
-      { id: 'ms-sd50', name: 'SD 50% set', stage: 'SchematicDesign', revision: 96, totalCost: 9_688_250, costPerSf: 220.19, frozenAt: new Date(now - 9 * 24 * hour).toISOString(), frozenBy: 'Ali Chaaraoui' },
+      { id: 'ms-sd50', name: 'SD 50% set', stage: 'SchematicDesign', revision: 96, totalCost: 9_688_250, costPerSf: 220.19, frozenAt: new Date(now - 9 * 24 * hour).toISOString(), frozenBy: 'Ali Chaaraoui', libraryName: 'Sample Library 2026 · v3', isSampleData: true },
+      { id: 'ms-concept', name: 'Concept estimate', stage: 'Concept', revision: 22, totalCost: 9_214_000, costPerSf: 209.4, frozenAt: new Date(now - 41 * 24 * hour).toISOString(), frozenBy: 'Ali Chaaraoui', libraryName: 'Sample Library 2026 · v2', isSampleData: true },
     ]
     this.members = [
       { id: 'm1', name: 'Ali Chaaraoui', email: 'ali@studio.example', role: 'owner', isPending: false },
@@ -221,12 +237,17 @@ export class DemoServer {
     else if (body.gfaOverrideSf != null) p.gfaOverrideSf = body.gfaOverrideSf
     if (body.locationFactorId) p.locationFactor = demoLocationFactors.find((f) => f.id === body.locationFactorId) ?? p.locationFactor
     if (body.designStage) p.designStage = body.designStage
+    if (body.budgetNearPercent != null) p.budgetNearPercent = body.budgetNearPercent
+    if (body.clearEscalation) (p.escalationMidpoint = null), (p.escalationRate = null)
+    else if (body.escalationMidpoint && body.escalationRate != null) (p.escalationMidpoint = body.escalationMidpoint), (p.escalationRate = body.escalationRate)
     const factorChanged = p.locationFactor.factor !== this.project.locationFactor.factor
     const ratio = p.locationFactor.factor / this.project.locationFactor.factor
     this.project = p
     this.model = {
       ...this.model,
       budget: p.budget ?? null,
+      nearBand: p.budgetNearPercent ?? this.model.nearBand,
+      markups: this.effectiveMarkups(p),
       stage: p.designStage ?? this.model.stage,
       grossFloorAreaSf: p.gfaOverrideSf ?? 44000,
       lines: factorChanged ? this.model.lines.map((l) => ({ ...l, unitRate: Math.round(l.unitRate * ratio * 100) / 100 })) : this.model.lines,
@@ -236,9 +257,19 @@ export class DemoServer {
     return p
   }
 
+  /** Spec 02 §17: the Escalation markup takes the computed percent while the project has a midpoint and rate. */
+  private effectiveMarkups(p: ProjectDetail = this.project) {
+    const base = this.markups.map((m) => ({ name: m.name, percent: m.percent }))
+    const index = p.libraryVersion?.costIndexDate
+    if (!p.escalationMidpoint || p.escalationRate == null || !index) return base
+    const pct = escalationPercent(index, p.escalationMidpoint, p.escalationRate)
+    const has = base.some((m) => m.name.trim().toLowerCase() === 'escalation')
+    return has ? base.map((m) => (m.name.trim().toLowerCase() === 'escalation' ? { ...m, percent: pct } : m)) : [...base, { name: 'Escalation', percent: pct }]
+  }
+
   saveMarkups(body: MarkupDto[]): MarkupDto[] {
     this.markups = [...body].sort((a, b) => a.sortOrder - b.sortOrder)
-    this.model = { ...this.model, markups: this.markups.map((m) => ({ name: m.name, percent: m.percent })) }
+    this.model = { ...this.model, markups: this.effectiveMarkups() }
     this.reprice('Markups changed', Date.now(), undefined, 'pricing')
     return this.markups
   }
@@ -269,7 +300,7 @@ export class DemoServer {
     return { id: Math.floor(Math.random() * 1e6), scope: 'project', priority: 1000, ...body }
   }
 
-  createMilestone(body: { name: string; stage: MilestoneDto['stage'] }): MilestoneDto {
+  createMilestone(body: CreateMilestone): MilestoneDto {
     const m: MilestoneDto = {
       id: `ms-${Date.now()}`,
       name: body.name,
@@ -279,29 +310,110 @@ export class DemoServer {
       costPerSf: this.estimate.costPerSf,
       frozenAt: new Date().toISOString(),
       frozenBy: 'You',
+      libraryName: this.estimate.libraryName,
+      isSampleData: this.estimate.isSampleData,
     }
-    this.milestones = [...this.milestones, m]
+    this.milestones = [m, ...this.milestones]
     return m
   }
 
-  libraryVersions(): LibraryVersionDto[] {
-    const mk = (version: number, label: string, date: string, items: number, pinned: boolean): LibraryVersionDto => ({
-      id: `libv-${version}`,
-      libraryId: this.project.costLibrary.id,
-      version,
-      label,
-      costIndexDate: date,
-      itemCount: items,
-      createdAt: `${date}T09:00:00Z`,
-      createdBy: 'CostLive',
-      isPinned: pinned,
-      isSample: true,
-    })
-    return [mk(3, 'Q4 2026 update', '2026-10-01', 214, true), mk(2, 'Q2 2026 update', '2026-04-01', 208, false), mk(1, 'Initial sample library', '2026-01-05', 196, false)]
+  // M10 · library versions and rate import ---------------------------------------------------
+
+  libraryVersions(libraryId?: string): LibraryVersionDto[] {
+    const all = versionDtos(this.versions, this.project.libraryVersion?.id ?? 'libv-3')
+    return libraryId ? all.filter((v) => v.libraryId === libraryId) : all
   }
 
-  benchmark(): BenchmarkDto {
-    return { buildingType: 'Mixed-use', lowPerSf: 195, medianPerSf: 232, highPerSf: 285, isSample: true }
+  /** PUT library-version: pin, scale rates by the version's demo factor, re-price as a pricing change. */
+  pinVersion(versionId: string): ProjectDetail {
+    const next = this.versions.find((v) => v.id === versionId)
+    const current = this.versions.find((v) => v.id === this.project.libraryVersion?.id)
+    if (!next || !current) throw new ApiError(400, 'Unknown library version')
+    const ratio = next.rateFactor / current.rateFactor
+    const firm = next.libraryId === FIRM_LIB.id
+    this.project = {
+      ...this.project,
+      costLibrary: firm ? { id: FIRM_LIB.id, name: FIRM_LIB.name, source: 'firm', isSample: true } : { id: 'lib-sample', name: 'Sample Library 2026', source: 'sample', isSample: true },
+      libraryVersion: versionDtos(this.versions, next.id).find((v) => v.id === next.id)!,
+    }
+    this.model = {
+      ...this.model,
+      libraryName: next.label,
+      costIndexDate: next.costIndexDate,
+      markups: this.effectiveMarkups(),
+      lines: this.model.lines.map((l) => ({ ...l, unitRate: Math.round(l.unitRate * ratio * 100) / 100 })),
+    }
+    this.reprice(`Rates → ${next.label}`, Date.now(), undefined, 'pricing')
+    return this.project
+  }
+
+  previewImport(body: unknown): RateImportPreview {
+    const form = body instanceof FormData ? body : null
+    const file = form?.get('file')
+    const fileName = file instanceof File ? file.name : 'rates.xlsx'
+    if (!/\.xlsx$/i.test(fileName)) throw new ApiError(400, 'Only .xlsx files can be imported')
+    const firmVersions = this.versions.filter((v) => v.libraryId === FIRM_LIB.id)
+    const preview = demoImportPreview(
+      `imp-${Date.now()}`,
+      fileName,
+      form?.get('mode') === 'merge' ? 'merge' : 'replace',
+      String(form?.get('costIndexDate') ?? new Date().toISOString().slice(0, 10)),
+      this.costItems(''),
+      { exists: firmVersions.length > 0, nextVersion: firmVersions.length + 1 },
+    )
+    this.imports.set(preview.importId, preview)
+    return preview
+  }
+
+  commitImport(importId: string): LibraryVersionDto {
+    const p = this.imports.get(importId)
+    if (!p) throw new ApiError(404, 'Import not found')
+    if (!p.canCommit) throw new ApiError(409, `Fix the ${p.errorCount} error(s) in the sheet and upload it again`)
+    this.imports.delete(importId)
+    const version = this.versions.filter((v) => v.libraryId === FIRM_LIB.id).length + 1
+    const pinned = this.versions.find((v) => v.id === this.project.libraryVersion?.id)
+    const v: DemoVersion = {
+      id: `libv-firm-${version}`,
+      libraryId: FIRM_LIB.id,
+      libraryName: FIRM_LIB.name,
+      version,
+      label: `${FIRM_LIB.name} · v${version}`,
+      costIndexDate: p.costIndexDate,
+      sourceNote: p.sourceNote,
+      itemCount: p.rows,
+      createdAt: new Date().toISOString(),
+      createdBy: null,
+      isPinned: false,
+      isLatest: true,
+      isSample: true,
+      rateFactor: (pinned?.rateFactor ?? 1) * 1.018,
+    }
+    this.versions = [v, ...this.versions]
+    return this.libraryVersions().find((x) => x.id === v.id)!
+  }
+
+  benchmark(): ProjectBenchmarkDto {
+    const factor = this.project.locationFactor.factor
+    const adj = (n: number) => Math.round(n * factor * 100) / 100
+    const perSf = this.estimate.costPerSf ?? null
+    const [low, median, high] = [adj(200), adj(255), adj(340)]
+    return {
+      buildingType: 'mixed-use',
+      name: 'Mixed-use',
+      lowPerSf: low,
+      medianPerSf: median,
+      highPerSf: high,
+      locationFactor: factor,
+      isSample: true,
+      sourceNote: 'SAMPLE: illustrative national $/SF ranges for the prototype, not from any licensed source',
+      projectCostPerSf: perSf,
+      position: perSf == null ? null : perSf < low ? 'below' : perSf > high ? 'above' : 'within',
+    }
+  }
+
+  heatmapFor(metric: string): HeatmapDto {
+    this.heatmap = metric
+    return demoHeatmap(this.projectId, metric, this.estimate)
   }
 
   costItems(search: string) {

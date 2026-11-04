@@ -153,11 +153,13 @@ Verified: Demo Building $9,903,970.13 ($225.09/SF, 759 elements) pinned; migrati
 
 Specs: 03, 04 §7–9
 
-- [ ] Versioned cost libraries (immutable versions; project pins one; cost index date + escalation)
-- [ ] Excel rate import: upload → preview with validation → commit as a new library version (UC7)
-- [ ] Estimate milestones: freeze a revision as SD/DD/CD, compare two milestones by division
-- [ ] PDF and Excel export that matches the dashboard to the cent (UC9)
-- [ ] Benchmarks: SAMPLE $/SF ranges by building type
+- [x] Versioned cost libraries (immutable versions; project pins one; cost index date + escalation)
+- [x] Excel rate import: upload → preview with validation → commit as a new library version (UC7)
+- [x] Estimate milestones: freeze a revision as SD/DD/CD, compare two milestones by division
+- [x] PDF and Excel export that matches the dashboard to the cent (UC9)
+- [x] Benchmarks: SAMPLE $/SF ranges by building type
+
+Verified: migration `RatesAndReporting` (SAMPLE becomes v1 `…c101`, index 2026-01-01; upgrade-tested from an M9 database); escalation E23 (0.1032) in engine and API; import copy-on-write never touches SAMPLE; Excel export read back equals the `EstimateDto` to the cent; PDF renders in the Linux SDK container (QuestPDF Community license). Dashboard Rates and Reports screens wired, checked in demo mode, light and dark.
 
 ## M11: Accounts, tenancy and sharing
 
@@ -185,7 +187,7 @@ Specs: 05 (rewritten), skill `dataviz`
 
 - [x] New design system, light and dark
 - [x] App shell: projects, overview, breakdown, options, changes, rates, reports, settings
-- [ ] Every M9–M11 feature in the UI (M9 fields done against fixtures; M10–M11 screens are designed placeholders until the endpoints in `web/src/api/pending.ts` exist)
+- [ ] Every M9–M11 feature in the UI (M9 and M10 done: M9 REST fields mirrored, Rates/Reports/escalation/heatmap legend wired to the API; M11 screens are designed placeholders until the endpoints in `web/src/api/pending.ts` exist)
 - [x] Embedded Revit layout redesigned for 360 px
 - [x] Demo mode (`?demo=1`, `/demo`): fixtures + simulated live feed and budget alerts
 

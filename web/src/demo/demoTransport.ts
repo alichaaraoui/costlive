@@ -1,11 +1,12 @@
 import { ApiError, type Method, type Transport } from '../api/client'
-import type { CreateMappingRule, MarkupDto, MilestoneComparison, MilestoneDto, UpdateProject } from '../types/api'
+import type { CreateMappingRule, CreateMilestone, MarkupDto, PinLibraryVersion, UpdateProject } from '../types/api'
 import { demoLocationFactors } from '../test/fixtures/demoEstimate'
+import { demoCompare, demoExport, demoTemplate } from './demoReporting'
 import type { DemoServer } from './demoServer'
 
 const latency = () => new Promise((r) => setTimeout(r, 120 + Math.random() * 160))
 
-/** Answers every `/api` call from the DemoServer (same paths as spec 04 + web/src/api/pending.ts). */
+/** Answers every `/api` call from the DemoServer (same paths as spec 04, web/src/api/reporting.ts and pending.ts). */
 export function createDemoTransport(server: DemoServer): Transport {
   return async (method: Method, rawPath: string, body: unknown) => {
     await latency()
@@ -16,11 +17,11 @@ export function createDemoTransport(server: DemoServer): Transport {
 
     if (seg[0] === 'projects' && seg.length === 1 && method === 'GET') return server.summaries()
     if (seg[0] === 'location-factors') return demoLocationFactors
-    if (seg[0] === 'benchmarks') return server.benchmark()
     if (seg[0] === 'cost-libraries') {
       if (seg[2] === 'items') return server.costItems(params.get('search') ?? '')
-      if (seg[2] === 'versions') return server.libraryVersions()
-      if (seg[2] === 'imports') throw new ApiError(501, 'Rate import arrives with M10.')
+      if (seg[2] === 'versions') return server.libraryVersions(seg[1])
+      if (seg[2] === 'import-template') return demoTemplate(server.costItems(''))
+      if (seg[2] === 'imports' && method === 'POST') return seg[4] === 'commit' ? server.commitImport(seg[3]!) : server.previewImport(body)
     }
 
     if (seg[0] === 'projects' && seg[1]) {
@@ -31,6 +32,7 @@ export function createDemoTransport(server: DemoServer): Transport {
         if (seg.length === 2)
           return { ...server.project, id, name: summary.name, buildingType: summary.buildingType, connector: summary.connector, budget: null }
         if (seg[2] === 'timeline') return []
+        if (seg[2] === 'milestones') return []
         throw new ApiError(404, 'Not found')
       }
       const sub = seg[2]
@@ -40,14 +42,23 @@ export function createDemoTransport(server: DemoServer): Transport {
       if (sub === 'timeline') return server.timeline
       if (sub === 'markups') return method === 'PUT' ? server.saveMarkups(body as MarkupDto[]) : server.markups
       if (sub === 'mapping-rules' && method === 'POST') return server.createMappingRule(body as CreateMappingRule)
+      if (sub === 'library-versions') return server.libraryVersions()
+      if (sub === 'library-version' && method === 'PUT') return server.pinVersion((body as PinLibraryVersion).versionId)
+      if (sub === 'benchmark') return server.benchmark()
       if (sub === 'milestones') {
         if (seg[3] === 'compare') {
-          const a = server.milestones.find((m) => m.id === params.get('a'))
-          const b = server.milestones.find((m) => m.id === params.get('b'))
-          if (!a || !b) throw new ApiError(404, 'Milestone not found')
-          return compareDemo(server, a, b)
+          const side = (key: string | null) => (key === 'current' ? null : (server.milestones.find((m) => m.id === key) ?? undefined))
+          const a = side(params.get('a'))
+          const b = side(params.get('b'))
+          if (a === undefined || b === undefined) throw new ApiError(404, 'Milestone not found')
+          return demoCompare(server.estimate, a, b)
         }
-        return method === 'POST' ? server.createMilestone(body as { name: string; stage: 'SchematicDesign' }) : server.milestones
+        if (method === 'POST') {
+          const req = body as CreateMilestone
+          if (!req.name?.trim()) throw new ApiError(400, 'Name is required', { errors: { name: ['Name is required'] } })
+          return server.createMilestone(req)
+        }
+        return server.milestones
       }
       if (sub === 'members') return server.members
       if (sub === 'share-links') {
@@ -66,20 +77,14 @@ export function createDemoTransport(server: DemoServer): Transport {
         }
         return server.shareLinks
       }
-      if (sub === 'export') throw new ApiError(501, 'Export arrives with M10.')
+      if (sub === 'export') {
+        const m = server.milestones.find((x) => x.id === params.get('milestone'))
+        if (params.get('milestone') && !m) throw new ApiError(404, 'Milestone not found')
+        const format = params.get('format') === 'xlsx' ? 'xlsx' : 'pdf'
+        // Demo has no frozen payloads: a milestone exports the current lines under its name.
+        return demoExport(server.project.name, m ? m.name : `rev ${server.estimate.revision}`, m ? { ...server.estimate, revision: m.revision } : server.estimate, format)
+      }
     }
     throw new ApiError(404, `Demo mode has no ${method} ${path}`)
   }
-}
-
-/** Milestone comparison by scaling the current divisions to each milestone's total. */
-function compareDemo(server: DemoServer, a: MilestoneDto, b: MilestoneDto): MilestoneComparison {
-  const cur = server.estimate
-  const divisions = cur.divisions.map((d, i) => {
-    const wobble = 1 + ((i % 4) - 1.5) * 0.012
-    const av = Math.round((d.total / cur.directCost) * a.totalCost * wobble)
-    const bv = Math.round((d.total / cur.directCost) * b.totalCost)
-    return { code: d.code, name: d.name, a: av, b: bv, delta: bv - av }
-  })
-  return { a, b, divisions }
 }
