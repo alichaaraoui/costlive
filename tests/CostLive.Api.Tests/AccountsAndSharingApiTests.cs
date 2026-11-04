@@ -328,7 +328,8 @@ public sealed class AccountsAndSharingApiTests(ApiFactory factory)
         Assert.Equal(("Sam GC", AuthorKinds.Guest), (comment!.AuthorName, comment.AuthorKind));
         Assert.Equal(comment.Id, (await commentSeen.Task.WaitAsync(WaitLimit)).Id);
 
-        var library = await factory.WithDbAsync(db => db.CostItems.Where(i => i.CostLibraryVersionId == DbSeeder.SampleLibraryV1Id && i.Code == line.CostItemCode).Select(i => i.Rate).SingleAsync());
+        // Proposals are in local rates: the unit rate the contractor sees (library rate × location factor).
+        var library = line.UnitRate;
         var proposedRate = Math.Round(library / 2, 2);
         var proposal = await (await gc.PostAsJsonAsync($"/api/projects/{projectId}/rate-proposals",
             new CreateRateProposal(line.CostItemCode, proposedRate, "Sub quote attached", "Sam GC"), ContractJson.Options))
@@ -348,6 +349,7 @@ public sealed class AccountsAndSharingApiTests(ApiFactory factory)
         Assert.Equal(before.Revision + 1, after.Revision);
         Assert.True(after.TotalCost < before.TotalCost);
         Assert.Contains("accepted from Sam GC", after.LastChange!.Description);
+        Assert.Equal(proposedRate, after.Divisions.SelectMany(d => d.Lines).Single(l => l.CostItemCode == line.CostItemCode).UnitRate);
         var overrides = await architect.GetFromJsonAsync<List<RateOverrideDto>>($"/api/projects/{projectId}/rate-overrides", ContractJson.Options);
         Assert.Equal((line.CostItemCode, library, proposedRate, proposal.Id), (overrides![0].CostItemCode, overrides[0].LibraryRate, overrides[0].Rate, overrides[0].ProposalId));
         var audit = await factory.WithDbAsync(db => db.AuditLog.SingleAsync(a => a.Entity == "rate_proposal" && a.EntityId == proposal.Id.ToString()));

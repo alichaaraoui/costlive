@@ -1,3 +1,4 @@
+using CostLive.Api.Pricing;
 using System.Globalization;
 using CostLive.Api.Auth;
 using CostLive.Api.Data;
@@ -137,8 +138,10 @@ public static class SharingEndpoints
             if (item is null) errors["costItemCode"] = [$"Cost item {code} is not in this project's rates"];
             if (errors.Count > 0) return Results.ValidationProblem(errors);
 
+            // Current and proposed rates are local rates (location factor included), the rate the share view shows.
+            var factor = await db.LocationFactors.AsNoTracking().Where(f => f.Id == project.LocationFactorId).Select(f => f.Factor).SingleAsync(ct);
             var current = await db.ProjectRateOverrides.AsNoTracking().Where(o => o.ProjectId == id && o.CostItemCode == code)
-                .Select(o => (decimal?)o.Rate).SingleOrDefaultAsync(ct) ?? item!.Rate;
+                .Select(o => (decimal?)o.Rate).SingleOrDefaultAsync(ct) ?? RateOverrides.ToLocalRate(item!.Rate, factor);
             var (author, kind) = Author(caller, req.AuthorName);
             var proposal = new RateProposal
             {
@@ -217,13 +220,14 @@ public static class SharingEndpoints
         g.MapGet("", async (Guid id, CostLiveDbContext db, CancellationToken ct) =>
         {
             var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == id, ct);
+            var factor = await db.LocationFactors.AsNoTracking().Where(f => f.Id == project.LocationFactorId).Select(f => f.Factor).SingleAsync(ct);
             var rows = await db.ProjectRateOverrides.AsNoTracking().Where(o => o.ProjectId == id)
                 .Join(db.CostItems.Where(i => i.CostLibraryVersionId == project.CostLibraryVersionId), o => o.CostItemCode, i => i.Code,
                     (o, i) => new { o, i })
                 .OrderBy(x => x.o.CostItemCode)
                 .ToListAsync(ct);
             return Results.Ok(rows.Select(x =>
-                new RateOverrideDto(x.o.CostItemCode, x.i.Description, x.i.Unit, x.i.Rate, x.o.Rate, x.o.Note, x.o.SourceProposalId, x.o.CreatedAt)));
+                new RateOverrideDto(x.o.CostItemCode, x.i.Description, x.i.Unit, RateOverrides.ToLocalRate(x.i.Rate, factor), x.o.Rate, x.o.Note, x.o.SourceProposalId, x.o.CreatedAt)));
         }).ForProject(ProjectAccess.Read);
 
         g.MapDelete("/{code}", async (Guid id, string code, Caller caller, CostLiveDbContext db, LivePipeline pipeline,

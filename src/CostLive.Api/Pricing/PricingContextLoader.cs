@@ -20,17 +20,19 @@ public static class PricingContextLoader
             .OrderBy(i => i.Code)
             .ToListAsync(ct);
 
-        // M11: accepted contractor proposals replace the pinned version's rate on this project only (spec 04 §10).
-        var overrides = await db.ProjectRateOverrides.AsNoTracking()
-            .Where(o => o.ProjectId == project.Id)
-            .ToDictionaryAsync(o => o.CostItemCode, o => o.Rate, StringComparer.Ordinal, ct);
-        foreach (var item in items)
-            if (overrides.TryGetValue(item.Code, out var overrideRate)) item.Rate = overrideRate;
-
         var factor = await db.LocationFactors.AsNoTracking()
             .Where(f => f.Id == project.LocationFactorId)
             .Select(f => f.Factor)
             .SingleAsync(ct);
+
+        // M11: accepted contractor proposals replace the pinned version's rate on this project only (spec 04 §10).
+        // Overrides are local rates (location factor included, as the dashboard and share view show them), so
+        // convert back to a base rate: the engine multiplies by the factor again.
+        var overrides = await db.ProjectRateOverrides.AsNoTracking()
+            .Where(o => o.ProjectId == project.Id)
+            .ToDictionaryAsync(o => o.CostItemCode, o => o.Rate, StringComparer.Ordinal, ct);
+        foreach (var item in items)
+            if (overrides.TryGetValue(item.Code, out var localRate)) item.Rate = RateOverrides.ToBaseRate(localRate, factor);
 
         // Firm-wide rules for this library + this project's own rules (spec 03 mapping_rules).
         var rules = await db.MappingRules.AsNoTracking()
