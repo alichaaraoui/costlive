@@ -4,8 +4,9 @@ using CostLive.Engine;
 namespace CostLive.Api.Pricing;
 
 /// <summary>
-/// Live, in-memory state of one project: its elements, their priced results and the current estimate.
-/// Mutate only while holding <see cref="Lock"/>.
+/// Live, in-memory state of one project: its elements, their priced results, running totals and the current estimate.
+/// A delta updates <see cref="EstimateAccumulator"/> per changed element, so aggregation never re-walks the model
+/// (spec 02 §16). Mutate only while holding <see cref="Lock"/>.
 /// </summary>
 public sealed class ProjectState(Guid projectId, Guid organizationId, ElementPricer pricer, long revision)
 {
@@ -24,8 +25,10 @@ public sealed class ProjectState(Guid projectId, Guid organizationId, ElementPri
     /// <summary>Elements by (model, Revit UniqueId).</summary>
     private readonly Dictionary<(Guid ModelId, string Key), ElementDto> _elements = [];
 
-    /// <summary>Priced results for included elements only.</summary>
+    /// <summary>Priced results for non-demolished elements (secondary options included, for option comparison).</summary>
     private readonly Dictionary<(Guid ModelId, string Key), PricedElement> _priced = [];
+
+    private EstimateAccumulator _totals = new(pricer);
 
     public int ElementCount => _elements.Count;
 
@@ -33,24 +36,24 @@ public sealed class ProjectState(Guid projectId, Guid organizationId, ElementPri
     {
         var key = (modelId, element.Key);
         _elements[key] = element;
+        if (_priced.Remove(key, out var old)) _totals.Remove(old);
         var priced = Pricer.Price(element);
-        if (priced is null) _priced.Remove(key);
-        else _priced[key] = priced;
+        if (priced is null) return;
+        _priced[key] = priced;
+        _totals.Add(priced);
     }
 
     public bool Remove(Guid modelId, string elementKey)
     {
-        _priced.Remove((modelId, elementKey));
-        return _elements.Remove((modelId, elementKey));
+        var key = (modelId, elementKey);
+        if (_priced.Remove(key, out var old)) _totals.Remove(old);
+        return _elements.Remove(key);
     }
 
     public void ClearModel(Guid modelId)
     {
         foreach (var key in _elements.Keys.Where(k => k.ModelId == modelId).ToList())
-        {
-            _elements.Remove(key);
-            _priced.Remove(key);
-        }
+            Remove(key.ModelId, key.Key);
     }
 
     /// <summary>Swap pricing configuration and re-price every element.</summary>
@@ -58,12 +61,18 @@ public sealed class ProjectState(Guid projectId, Guid organizationId, ElementPri
     {
         Pricer = pricer;
         _priced.Clear();
+        _totals = new EstimateAccumulator(pricer);
         foreach (var (key, element) in _elements)
         {
             var priced = pricer.Price(element);
-            if (priced is not null) _priced[key] = priced;
+            if (priced is null) continue;
+            _priced[key] = priced;
+            _totals.Add(priced);
         }
     }
 
-    public EstimateCore Aggregate() => EstimateAggregator.Aggregate(_priced.Values, Pricer);
+    public EstimateCore Aggregate() => _totals.Build();
+
+    /// <summary>Spec 02 §16.2: element costs of the current model in 5 buckets.</summary>
+    public HeatmapDto Heatmap(string metric) => HeatmapBuilder.Build(ProjectId, metric, _priced.Values);
 }

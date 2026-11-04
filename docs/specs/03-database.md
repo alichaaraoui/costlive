@@ -64,6 +64,7 @@ Seeded but unused until auth (backlog 1).
 | unit | text not null | `SF` \| `CY` \| `LF` \| `EA` \| `GSF` |
 | rate | numeric(12,4) not null | |
 | waste_factor | numeric(6,4) not null default 0 | |
+| carbon_factor | numeric(12,4) null | kgCO2e (A1–A3) per unit; null = unknown (spec 02 §12). Sample values are SAMPLE |
 | notes | text null | |
 
 Unique `(cost_library_id, code)`.
@@ -79,6 +80,8 @@ Unique `(cost_library_id, code)`.
 | location_factor_id | uuid FK not null | |
 | budget | numeric(14,2) null | |
 | gfa_override_sf | double precision null | |
+| design_stage | text not null default `SchematicDesign` | `Concept` \| `SchematicDesign` \| `DesignDevelopment` \| `ConstructionDocuments`; drives the estimate range (spec 02 §13) |
+| budget_near_percent | numeric(6,4) not null default 0.03 | budget "near" band, fraction (spec 02 §13) |
 | current_revision | bigint not null default 0 | |
 | created_at, updated_at | timestamptz not null | |
 
@@ -104,13 +107,18 @@ Unique `(cost_library_id, code)`.
 | family_name_contains | text null | |
 | param_key | text null | |
 | param_value | text null | |
+| material_contains | text null | layer rules: layer material contains; finish rules: finish text contains (spec 02 §10) |
+| layer_function | text null | layer rules only: `Structure` \| `Substrate` \| `Insulation` \| `Finish1` \| `Finish2` \| `Membrane` \| `StructuralDeck` |
+| room_finish | text null | finish rules only: `Floor` \| `Wall` \| `Ceiling` \| `Base` |
 | quantity_source | text not null | `Area` \| `Volume` \| `Length` \| `Count` |
 | cost_item_code | text not null | |
 | priority | int not null | |
 | created_by | uuid FK → users null | |
 | created_at | timestamptz not null | |
 
-Check constraint: `(param_key is null) = (param_value is null)`. Index `(organization_id, cost_library_id)`. Rules used for a project = firm-wide rules for the project's library + that project's rules.
+Check constraints: `(param_key is null) = (param_value is null)`; `layer_function is null or material_contains is not null`; `room_finish is null or room_finish in ('Floor', 'Wall', 'Ceiling', 'Base')`. Index `(organization_id, cost_library_id)`. Rules used for a project = firm-wide rules for the project's library + that project's rules.
+
+Type, layer and finish rules share this table (kind = spec 02 §1): one priority and tie-break space, one rule API and one audit trail. A separate layer-rule table would duplicate all three for two extra columns. Kind-specific validation (categories, quantity sources) is the engine's `PricingContext.Validate()`, run whenever a project's rules are loaded.
 
 ### models
 | Column | Type | Notes |
@@ -140,10 +148,12 @@ Unique `(project_id, model_key)`.
 | phase | text null | |
 | is_demolished | boolean not null | |
 | design_option | text null | |
+| design_option_set | text null | option set name (spec 01 §7.3) |
 | option_kind | text not null | `Main` \| `Primary` \| `Secondary` |
 | area_sf, volume_cf, length_lf | double precision not null | |
 | count | int not null | |
 | params | jsonb null | |
+| layers | jsonb null | `LayerDto[]` (spec 01 §7.1), null without a compound structure |
 | updated_at | timestamptz not null | |
 
 PK `(model_id, key)`. Indexes `(project_id)`, `(project_id, category, type_name)`.
@@ -203,8 +213,8 @@ Idempotent `DbSeeder.SeedAsync()`, keyed on fixed GUIDs so ids are stable across
 | User | `demo@costlive.local`, owner |
 | Location factors (SAMPLE) | `US-NAT` 1.0000, `US-NC-CLT` 0.9200, `US-NY-NYC` 1.3200, `US-CA-SF` 1.2800, `US-TX-AUS` 0.9400 |
 | Cost library | `Sample Library 2026`, system (`organization_id` null), `is_sample = true`, items = spec 02 appendix A |
-| Mapping rules | Firm-wide rules for Demo Firm = spec 02 appendix B (ids 1–29) |
-| Project | `Demo Building`, id `00000000-0000-0000-0000-00000000b001`, `mixed-use`, Charlotte factor, budget `9,800,000.00` (the fake building's base total is ≈ $9.56M, so adding a floor goes over budget) |
+| Mapping rules | Firm-wide rules for Demo Firm = spec 02 appendix B (ids 1–75: type, layer and finish rules) |
+| Project | `Demo Building`, id `00000000-0000-0000-0000-00000000b001`, `mixed-use`, Charlotte factor, budget `10,500,000.00`, `SchematicDesign`, near band 0.03 (the fake building's base total is ≈ $9.90M, so it is Under and adding Level 5 goes Over; M3–M8 used 9,800,000.00 against ≈ $9.56M) |
 | Markups | spec 02 defaults |
 
 ## 4. Migrations
@@ -212,6 +222,11 @@ Idempotent `DbSeeder.SeedAsync()`, keyed on fixed GUIDs so ids are stable across
 - Code-first; one migration per milestone change, named for the change (`Initial`, `AddAuditLog`…).
 - Development: applied on startup (`Database.MigrateAsync()`), then seed.
 - Other environments: migration bundle (`dotnet ef migrations bundle`) run by the deploy step. Never auto-migrate in production.
+
+| Migration | Milestone | Schema | Data |
+|---|---|---|---|
+| `Initial` | M2 | all tables above as of M2 | none (the seeder fills an empty database) |
+| `EstimateDepth` | M9 | `cost_items.carbon_factor`; `projects.design_stage`, `projects.budget_near_percent`; `mapping_rules.material_contains`, `layer_function`, `room_finish` + 2 check constraints; `elements.layers`, `elements.design_option_set` | Existing databases only (guarded by `WHERE EXISTS` on the sample library / Demo Firm): SAMPLE carbon factors on existing items, `D20.ALW` $14 → $9/GSF, 45 new SAMPLE items, rule 1 → `B2020.24`, 46 new firm rules (identity ids in appendix order), Demo Building budget 9.8M → 10.5M. A fresh database gets the same data from `DbSeeder`. Tested by `Estimate_depth_migration_upgrades_an_m8_database` |
 
 ## 5. Row-level security (backlog 1, schema ready now)
 

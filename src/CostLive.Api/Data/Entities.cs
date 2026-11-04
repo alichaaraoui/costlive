@@ -51,6 +51,8 @@ public sealed class CostItemEntity
     public required string Unit { get; set; }
     public decimal Rate { get; set; }
     public decimal WasteFactor { get; set; }
+    /// <summary>kgCO2e (A1–A3) per unit; null when unknown (spec 02 §12).</summary>
+    public decimal? CarbonFactor { get; set; }
     public string? Notes { get; set; }
 }
 
@@ -66,6 +68,10 @@ public sealed class Project
     public LocationFactor? LocationFactor { get; set; }
     public decimal? Budget { get; set; }
     public double? GfaOverrideSf { get; set; }
+    /// <summary><see cref="CostLive.Contracts.DesignStage"/> name; drives the estimate range (spec 02 §13).</summary>
+    public string DesignStage { get; set; } = nameof(CostLive.Contracts.DesignStage.SchematicDesign);
+    /// <summary>Budget "near" band as a fraction, 0.03 = within 3% under budget (spec 02 §13).</summary>
+    public decimal BudgetNearPercent { get; set; } = Engine.PricingContext.DefaultBudgetNearPercent;
     public long CurrentRevision { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -92,6 +98,12 @@ public sealed class MappingRuleEntity
     public string? FamilyNameContains { get; set; }
     public string? ParamKey { get; set; }
     public string? ParamValue { get; set; }
+    /// <summary>Layer rules: layer material contains; finish rules: finish text contains (spec 02 §10).</summary>
+    public string? MaterialContains { get; set; }
+    /// <summary>Layer rules only: <see cref="CostLive.Contracts.LayerFunctions"/> name.</summary>
+    public string? LayerFunction { get; set; }
+    /// <summary>Finish rules only: <c>Floor</c> | <c>Wall</c> | <c>Ceiling</c> | <c>Base</c>.</summary>
+    public string? RoomFinish { get; set; }
     public required string QuantitySource { get; set; }
     public required string CostItemCode { get; set; }
     public int Priority { get; set; }
@@ -124,12 +136,14 @@ public sealed class ElementEntity
     public string? Phase { get; set; }
     public bool IsDemolished { get; set; }
     public string? DesignOption { get; set; }
+    public string? DesignOptionSet { get; set; }
     public required string OptionKind { get; set; }
     public double AreaSf { get; set; }
     public double VolumeCf { get; set; }
     public double LengthLf { get; set; }
     public int Count { get; set; }
     public string? Params { get; set; }   // jsonb
+    public string? Layers { get; set; }   // jsonb, LayerDto[] (spec 01 §7.1)
     public DateTimeOffset UpdatedAt { get; set; }
 }
 

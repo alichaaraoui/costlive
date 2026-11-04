@@ -23,6 +23,7 @@ public sealed class LivePipeline(
         var state = await RequireStateAsync(session.ProjectId, ct);
         await state.Lock.WaitAsync(ct);
         EstimateDto estimate;
+        var previous = state.Estimate;
         try
         {
             var at = clock.GetUtcNow();
@@ -41,7 +42,7 @@ public sealed class LivePipeline(
             state.Lock.Release();
         }
 
-        broadcaster.Publish(estimate);
+        Broadcast(previous, estimate);
         return new PushAck(estimate.Revision);
     }
 
@@ -50,6 +51,7 @@ public sealed class LivePipeline(
         var state = await RequireStateAsync(session.ProjectId, ct);
         await state.Lock.WaitAsync(ct);
         EstimateDto estimate;
+        var previous = state.Estimate;
         try
         {
             var last = state.Sequences.GetValueOrDefault(session.ModelId);
@@ -75,7 +77,7 @@ public sealed class LivePipeline(
             state.Lock.Release();
         }
 
-        broadcaster.Publish(estimate);
+        Broadcast(previous, estimate);
         return new PushAck(estimate.Revision);
     }
 
@@ -85,6 +87,7 @@ public sealed class LivePipeline(
         var state = await RequireStateAsync(projectId, ct);
         await state.Lock.WaitAsync(ct);
         EstimateDto estimate;
+        var previous = state.Estimate;
         try
         {
             state.Reprice(await store.LoadPricerAsync(projectId, ct));
@@ -97,12 +100,28 @@ public sealed class LivePipeline(
             state.Lock.Release();
         }
 
-        broadcaster.Publish(estimate);
+        Broadcast(previous, estimate);
         return estimate;
     }
 
     public async Task<EstimateDto?> CurrentEstimateAsync(Guid projectId, CancellationToken ct) =>
         (await store.GetAsync(projectId, ct))?.Estimate;
+
+    /// <summary>Spec 04 §3: element cost heatmap of the current model, for <c>RequestHeatmap</c>.</summary>
+    public async Task<HeatmapDto> HeatmapAsync(Guid projectId, string metric, CancellationToken ct)
+    {
+        var state = await RequireStateAsync(projectId, ct);
+        await state.Lock.WaitAsync(ct);
+        try { return state.Heatmap(metric); }
+        finally { state.Lock.Release(); }
+    }
+
+    /// <summary>EstimateUpdated (coalesced), plus BudgetAlert right away when the budget status changed (spec 04 §4 step 6).</summary>
+    private void Broadcast(EstimateDto? previous, EstimateDto estimate)
+    {
+        broadcaster.Publish(estimate);
+        if (BudgetAlerts.For(previous, estimate) is { } alert) broadcaster.PublishBudgetAlert(alert);
+    }
 
     private async Task<ProjectState> RequireStateAsync(Guid projectId, CancellationToken ct) =>
         await store.GetAsync(projectId, ct) ?? throw new KeyNotFoundException($"Project {projectId} not found");

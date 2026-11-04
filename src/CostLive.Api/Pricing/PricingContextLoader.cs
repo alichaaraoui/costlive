@@ -1,4 +1,5 @@
 using CostLive.Api.Data;
+using CostLive.Contracts;
 using CostLive.Engine;
 using Microsoft.EntityFrameworkCore;
 
@@ -36,13 +37,16 @@ public static class PricingContextLoader
             markups.Select(m => new Markup(m.Name, m.Percent, m.SortOrder)).ToList(),
             project.Budget,
             project.GfaOverrideSf,
-            library.IsSample);
+            library.IsSample,
+            Enum.Parse<DesignStage>(project.DesignStage),
+            project.BudgetNearPercent);
     }
 
     public static CostItem ToItem(CostItemEntity i) =>
-        new(i.Code, i.Uniformat, i.Description, Enum.Parse<CostUnit>(i.Unit), i.Rate, i.WasteFactor);
+        new(i.Code, i.Uniformat, i.Description, Enum.Parse<CostUnit>(i.Unit), i.Rate, i.WasteFactor, i.CarbonFactor);
 
     public static MappingRule ToRule(MappingRuleEntity r) => new(
         r.Id, r.Category, r.CostItemCode, Enum.Parse<QuantitySource>(r.QuantitySource), r.Priority,
-        r.TypeNameEquals, r.TypeNameContains, r.FamilyNameContains, r.ParamKey, r.ParamValue);
+        r.TypeNameEquals, r.TypeNameContains, r.FamilyNameContains, r.ParamKey, r.ParamValue,
+        r.MaterialContains, r.LayerFunction, r.RoomFinish is null ? null : Enum.Parse<RoomFinish>(r.RoomFinish));
 }

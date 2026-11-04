@@ -55,6 +55,7 @@ public sealed class CostLiveDbContext(DbContextOptions<CostLiveDbContext> option
             e.HasIndex(x => new { x.CostLibraryId, x.Code }).IsUnique();
             e.Property(x => x.Rate).HasPrecision(12, 4);
             e.Property(x => x.WasteFactor).HasPrecision(6, 4).HasDefaultValue(0m);
+            e.Property(x => x.CarbonFactor).HasPrecision(12, 4);
         });
 
         b.Entity<Project>(e =>
@@ -64,6 +65,9 @@ public sealed class CostLiveDbContext(DbContextOptions<CostLiveDbContext> option
             e.HasOne(x => x.CostLibrary).WithMany().HasForeignKey(x => x.CostLibraryId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.LocationFactor).WithMany().HasForeignKey(x => x.LocationFactorId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.Budget).HasPrecision(14, 2);
+            e.Property(x => x.DesignStage).HasDefaultValue("SchematicDesign");
+            // Default for existing rows; the sentinel makes EF always send the value, so an explicit 0 is kept.
+            e.Property(x => x.BudgetNearPercent).HasPrecision(6, 4).HasDefaultValue(0.03m).HasSentinel(-1m);
             e.Property(x => x.CurrentRevision).HasDefaultValue(0L);
         });
 
@@ -76,7 +80,12 @@ public sealed class CostLiveDbContext(DbContextOptions<CostLiveDbContext> option
 
         b.Entity<MappingRuleEntity>(e =>
         {
-            e.ToTable("mapping_rules", t => t.HasCheckConstraint("ck_mapping_rules_param_pair", "(param_key IS NULL) = (param_value IS NULL)"));
+            e.ToTable("mapping_rules", t =>
+            {
+                t.HasCheckConstraint("ck_mapping_rules_param_pair", "(param_key IS NULL) = (param_value IS NULL)");
+                t.HasCheckConstraint("ck_mapping_rules_layer_function", "layer_function IS NULL OR material_contains IS NOT NULL");
+                t.HasCheckConstraint("ck_mapping_rules_room_finish", "room_finish IS NULL OR room_finish IN ('Floor', 'Wall', 'Ceiling', 'Base')");
+            });
             e.Property(x => x.Id).UseIdentityByDefaultColumn();
             e.HasIndex(x => new { x.OrganizationId, x.CostLibraryId });
             e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
@@ -101,6 +110,7 @@ public sealed class CostLiveDbContext(DbContextOptions<CostLiveDbContext> option
             e.HasIndex(x => new { x.ProjectId, x.Category, x.TypeName });
             e.HasOne<ModelEntity>().WithMany().HasForeignKey(x => x.ModelId).OnDelete(DeleteBehavior.Cascade);
             e.Property(x => x.Params).HasColumnType("jsonb");
+            e.Property(x => x.Layers).HasColumnType("jsonb");
         });
 
         b.Entity<ChangeEvent>(e =>

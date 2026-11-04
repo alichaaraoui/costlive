@@ -19,6 +19,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public Task InitializeAsync() => _db.StartAsync();
 
+    /// <summary>The test container's connection string (for tests that need their own database on it).</summary>
+    public string ConnectionString => _db.GetConnectionString();
+
     public new async Task DisposeAsync()
     {
         await base.DisposeAsync();

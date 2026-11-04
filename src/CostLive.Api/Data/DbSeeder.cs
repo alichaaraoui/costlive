@@ -11,6 +11,9 @@ public static class DbSeeder
     public static readonly Guid DemoProjectId = Guid.Parse("00000000-0000-0000-0000-00000000b001");
     public static readonly Guid SampleLibraryId = Guid.Parse("00000000-0000-0000-0000-00000000c001");
 
+    /// <summary>Demo Building budget (spec 03 §3): the M9 base model (≈ $9.90M) is Under; adding Level 5 goes Over.</summary>
+    public const decimal DemoBudget = 10_500_000.00m;
+
     private static readonly (Guid Id, string Code, string Name, decimal Factor)[] LocationFactors =
     [
         (Guid.Parse("00000000-0000-0000-0000-00000000e001"), "US-NAT", "National average", 1.0000m),
@@ -54,6 +57,7 @@ public static class DbSeeder
                 Unit = i.Unit.ToString(),
                 Rate = i.Rate,
                 WasteFactor = i.WasteFactor,
+                CarbonFactor = i.CarbonFactor,
                 Notes = "SAMPLE",
             }).ToList(),
         });
@@ -72,6 +76,9 @@ public static class DbSeeder
                 FamilyNameContains = r.FamilyNameContains,
                 ParamKey = r.ParamKey,
                 ParamValue = r.ParamValue,
+                MaterialContains = r.MaterialContains,
+                LayerFunction = r.LayerFunction,
+                RoomFinish = r.RoomFinish?.ToString(),
                 QuantitySource = r.Quantity.ToString(),
                 CostItemCode = r.CostItemCode,
                 Priority = r.Priority,
@@ -87,7 +94,7 @@ public static class DbSeeder
             BuildingType = "mixed-use",
             CostLibraryId = SampleLibraryId,
             LocationFactorId = LocationFactors[1].Id,
-            Budget = 9_800_000.00m,
+            Budget = DemoBudget,
             CreatedAt = now,
             UpdatedAt = now,
         });

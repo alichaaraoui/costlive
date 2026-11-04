@@ -1,6 +1,7 @@
 using CostLive.Api.Data;
 using CostLive.Api.Live;
 using CostLive.Api.Pricing;
+using CostLive.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace CostLive.Api.Features;
@@ -77,9 +78,11 @@ public static class ProjectEndpoints
             if (req.GfaOverrideSf is <= 0) errors["gfaOverrideSf"] = ["GFA override must be greater than 0"];
             if (req.LocationFactorId is { } lf && !await db.LocationFactors.AnyAsync(f => f.Id == lf, ct)) errors["locationFactorId"] = ["Unknown location factor"];
             if (req.CostLibraryId is { } lib && !await LibraryVisibleAsync(db, lib, ct)) errors["costLibraryId"] = ["Unknown cost library"];
+            if (req.DesignStage is { } stage && !Enum.IsDefined(stage)) errors["designStage"] = ["Unknown design stage"];
+            if (req.BudgetNearPercent is < 0 or >= 1) errors["budgetNearPercent"] = ["Near band must be at least 0 and below 1"];
             if (errors.Count > 0) return Results.ValidationProblem(errors);
 
-            var before = new { project.Name, project.Budget, project.GfaOverrideSf, project.LocationFactorId, project.CostLibraryId };
+            var before = new { project.Name, project.Budget, project.GfaOverrideSf, project.LocationFactorId, project.CostLibraryId, project.DesignStage, project.BudgetNearPercent };
             if (req.Name is not null) project.Name = req.Name.Trim();
             if (req.ClearBudget == true) project.Budget = null;
             else if (req.Budget is not null) project.Budget = req.Budget;
@@ -87,9 +90,11 @@ public static class ProjectEndpoints
             else if (req.GfaOverrideSf is not null) project.GfaOverrideSf = req.GfaOverrideSf;
             if (req.LocationFactorId is not null) project.LocationFactorId = req.LocationFactorId.Value;
             if (req.CostLibraryId is not null) project.CostLibraryId = req.CostLibraryId.Value;
+            if (req.DesignStage is not null) project.DesignStage = req.DesignStage.Value.ToString();
+            if (req.BudgetNearPercent is not null) project.BudgetNearPercent = req.BudgetNearPercent.Value;
             project.UpdatedAt = clock.GetUtcNow();
 
-            var after = new { project.Name, project.Budget, project.GfaOverrideSf, project.LocationFactorId, project.CostLibraryId };
+            var after = new { project.Name, project.Budget, project.GfaOverrideSf, project.LocationFactorId, project.CostLibraryId, project.DesignStage, project.BudgetNearPercent };
             Audit.Record(db, project.OrganizationId, project.UpdatedAt, "project", id.ToString(), "update", before, after);
             await db.SaveChangesAsync(ct);
 
@@ -164,6 +169,8 @@ public static class ProjectEndpoints
         return new ProjectDetail(p.Id, p.Name, p.BuildingType, p.Budget, p.GfaOverrideSf,
             new LocationFactorDto(lf.Id, lf.RegionCode, lf.Name, lf.Factor, lf.IsSample),
             new CostLibraryDto(lib.Id, lib.Name, lib.Source, lib.IsSample),
-            registry.StatusFor(p.Id));
+            registry.StatusFor(p.Id),
+            Enum.Parse<DesignStage>(p.DesignStage),
+            p.BudgetNearPercent);
     }
 }

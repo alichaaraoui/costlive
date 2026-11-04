@@ -50,6 +50,22 @@ public sealed class BroadcastCoalescer(IHubContext<LiveHub> hub, IOptions<LiveOp
         else _ = FlushAfterAsync(slot, delayMs);
     }
 
+    /// <summary>Not coalesced: a budget alert goes to dashboards and connectors immediately (spec 04 §3).</summary>
+    public void PublishBudgetAlert(BudgetAlertDto alert) => _ = SendAlertAsync(alert);
+
+    private async Task SendAlertAsync(BudgetAlertDto alert)
+    {
+        try
+        {
+            await hub.Clients.Groups(Groups.Project(alert.ProjectId), Groups.Connector(alert.ProjectId))
+                .SendAsync(HubNames.BudgetAlert, alert);
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Budget alert failed for project {ProjectId}", alert.ProjectId);
+        }
+    }
+
     private async Task FlushAfterAsync(Slot slot, long delayMs)
     {
         await Task.Delay(TimeSpan.FromMilliseconds(delayMs));

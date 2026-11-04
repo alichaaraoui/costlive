@@ -134,18 +134,20 @@ Order: M8 → M9 → M10 → M11 (backend, sequential: each adds a migration). M
 
 ## M9: Estimate depth
 
-Specs: 01 §7, 02 §10–15, 03, 06 §12, 07
+Specs: 01 §7, 02 §10–16, 03, 04 §3–4, 06 §12, 07
 
 - [x] Contracts: layers, new categories, rooms/areas params, option sets, range, carbon, budget status, suggestions, heatmap, budget alert (additive, schema v1)
-- [ ] Assembly pricing: price compound walls/floors/roofs/ceilings layer by layer from material rules; fall back to type rules
-- [ ] Room finish pricing (floor, wall = perimeter × height, ceiling, base) and Areas-based GFA
-- [ ] New categories in engine, connector extractor and fake driver
-- [ ] Cost range by design stage; budget status + `BudgetAlert`
-- [ ] Embodied carbon factors (SAMPLE) per cost item
-- [ ] Design option set comparison
-- [ ] Auto-mapping suggestions for unpriced types
-- [ ] Heatmap: hub methods + connector applies view overrides (compile only)
-- [ ] Incremental aggregation so large models stay < 50 ms per delta
+- [x] Assembly pricing: price compound walls/floors/roofs/ceilings layer by layer from material rules; fall back to type rules
+- [x] Room finish pricing (floor, wall = perimeter × height, ceiling, base) and Areas-based GFA
+- [x] New categories in engine, connector extractor and fake driver
+- [x] Cost range by design stage; budget status + `BudgetAlert`
+- [x] Embodied carbon factors (SAMPLE) per cost item
+- [x] Design option set comparison
+- [x] Auto-mapping suggestions for unpriced types
+- [x] Heatmap: hub methods + connector applies view overrides (compile only)
+- [x] Incremental aggregation so large models stay < 50 ms per delta
+
+Verified: Demo Building $9,903,970.13 ($225.09/SF, 759 elements) pinned; migration `EstimateDepth` (schema + SAMPLE data for existing databases, upgrade-tested from an M8 database); 200k-element 100-element delta < 50 ms (Release). Revit side (layers, rooms, areas, option sets, heatmap overrides) compiles only; needs the spec 06 §11 checks on Windows. Dashboard mirror of the new REST fields (`web/src/types/api.ts`) is M13.
 
 ## M10: Rates and reporting
 
