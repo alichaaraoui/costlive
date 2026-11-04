@@ -1,0 +1,27 @@
+{
+  "name": "costlive-infra",
+  "private": true,
+  "description": "CostLive pilot on AWS (ECS Fargate + RDS PostgreSQL), AWS CDK v2. See docs/deploy-aws.md.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "synth": "cdk synth --quiet --no-notices",
+    "diff": "cdk diff",
+    "deploy": "cdk deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --noEmit && vitest run"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.275.0",
+    "constructs": "10.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "aws-cdk": "2.1147.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  }
+}
