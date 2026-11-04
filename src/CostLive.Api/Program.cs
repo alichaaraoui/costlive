@@ -1,11 +1,19 @@
 using CostLive.Api.Data;
 using CostLive.Api.Features;
 using CostLive.Api.Live;
+using CostLive.Api.Platform;
 using CostLive.Api.Pricing;
 using CostLive.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Release step (spec 08 §10): apply migrations and exit.
+if (MigrateCommand.Requested(args))
+{
+    await MigrateCommand.RunAsync(builder.Configuration);
+    return;
+}
 
 // Prototype has no auth (spec 04 §6): refuse to run anywhere but Development.
 if (!builder.Environment.IsDevelopment() && !builder.Configuration.GetValue<bool>("Auth:Configured"))
@@ -21,6 +29,7 @@ builder.Services.AddSingleton<ProjectStateStore>();
 builder.Services.AddSingleton<ConnectionRegistry>();
 builder.Services.AddSingleton<BroadcastCoalescer>();
 builder.Services.AddSingleton<LivePipeline>();
+builder.AddPlatform(); // M12: telemetry, Redis scale-out, health, rate limits, shutdown (Platform/)
 
 builder.Services.ConfigureHttpJsonOptions(o => ContractJson.Configure(o.SerializerOptions));
 builder.Services.AddProblemDetails();
@@ -49,6 +58,7 @@ if (app.Environment.IsDevelopment())
     await DbSeeder.SeedAsync(db, app.Services.GetRequiredService<TimeProvider>());
 }
 
+app.UsePlatform();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCors();
@@ -59,6 +69,7 @@ app.MapGet("/api/health", async (CostLiveDbContext db, CancellationToken ct) =>
     return Results.Json(new { status = dbOk ? "ok" : "degraded", db = dbOk ? "ok" : "unreachable" },
         statusCode: dbOk ? 200 : 503);
 });
+app.MapPlatformEndpoints();
 app.MapProjectEndpoints();
 app.MapMappingEndpoints();
 app.MapLibraryEndpoints();

@@ -22,6 +22,9 @@ public sealed class ConnectionRegistry(TimeProvider clock)
         _lastStatus[session.ProjectId] = new ConnectorStatus(session.ProjectId, true, session.ModelTitle, session.RevitVersion, clock.GetUtcNow());
     }
 
+    /// <summary>Connector connections on this instance (metric <c>costlive.connectors.connected</c>).</summary>
+    public int ConnectorCount => _connectors.Count;
+
     public ConnectorSession? Get(string connectionId) => _connectors.GetValueOrDefault(connectionId);
 
     public void Touch(Guid projectId)
