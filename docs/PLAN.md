@@ -165,12 +165,15 @@ Verified: migration `RatesAndReporting` (SAMPLE becomes v1 `…c101`, index 2026
 
 Specs: 03, 04 §6, §10
 
-- [ ] OIDC JWT auth (WorkOS-compatible) + local dev sign-in
-- [ ] Roles: owner, architect, viewer, gc; org membership and invites
-- [ ] Postgres row-level security keyed on the request's organization
-- [ ] Connector device tokens (create in dashboard, paste in connector)
-- [ ] Hub authorization on every method
-- [ ] GC share link: scoped access, comments and proposed rate changes the architect accepts (UC8)
+- [x] OIDC JWT auth (WorkOS-compatible) + local dev sign-in
+- [x] Roles: owner, architect, viewer, gc; org membership and invites
+- [x] Postgres row-level security keyed on the request's organization
+- [x] Connector device tokens (create in dashboard, paste in connector)
+- [x] Hub authorization on every method
+- [x] GC share link: scoped access, comments and proposed rate changes the architect accepts (UC8)
+- [ ] Ali: WorkOS environment (AuthKit domain, client id, redirect URIs, `email`/`name` claims), `docs/deploy-azure.md` §4
+
+Verified: migration `AccountsAndSharing` (memberships from M10 users, Demo Firm architect, role `costlive_app`, RLS on every tenant table but `elements`; upgrade-tested from an M10 database); 15 API tests for sign-in, cross-tenant 404s on every project/library/import route and hub method, roles, RLS without a tenant, device tokens, share links, proposals → project rate override + audit, invites; all earlier API tests run signed in. OIDC validation is configured and unit-checked at startup but not yet exercised against WorkOS. Dashboard: sign-in, user menu, Settings → Team / Devices / Share links, Review panel, shared contractor view; checked in demo mode, light and dark. Revit connector sends `deviceToken` (compile only).
 
 ## M12: Platform
 
@@ -181,7 +184,7 @@ Specs: 08
 - [x] Connector installer and update check
 - [ ] Ali: Azure subscription and WorkOS account before first deploy
 
-Verified: scale-out by Redis backplane + per-project owner lease (spec 08 §7), tested with two API hosts on Testcontainers Postgres + Redis; health live/ready, rate limits, body limits, shutdown flush and metrics tested; nginx headers checked in the built image; Bicep passes `az bicep build`/`lint` (not deployed: no subscription yet). `deploy.yml` is manual-only and stops while its secrets are missing. The API still refuses to run outside Development until M11, so the first serving deploy follows M11 (`docs/deploy-azure.md`). Installer and update banner compile only; Windows checks in spec 06 §13.
+Verified: scale-out by Redis backplane + per-project owner lease (spec 08 §7), tested with two API hosts on Testcontainers Postgres + Redis; health live/ready, rate limits, body limits, shutdown flush and metrics tested; nginx headers checked in the built image; Bicep passes `az bicep build`/`lint` (not deployed: no subscription yet). `deploy.yml` is manual-only and stops while its secrets are missing. Since M11 the API runs outside Development once `Auth:Mode=Oidc` is configured (`docs/deploy-azure.md` §4). Installer and update banner compile only; Windows checks in spec 06 §13.
 
 ## M13: Dashboard v2
 
@@ -189,7 +192,7 @@ Specs: 05 (rewritten), skill `dataviz`
 
 - [x] New design system, light and dark
 - [x] App shell: projects, overview, breakdown, options, changes, rates, reports, settings
-- [ ] Every M9–M11 feature in the UI (M9 and M10 done: M9 REST fields mirrored, Rates/Reports/escalation/heatmap legend wired to the API; M11 screens are designed placeholders until the endpoints in `web/src/api/pending.ts` exist)
+- [x] Every M9–M11 feature in the UI (M9 REST fields mirrored, Rates/Reports/escalation/heatmap legend wired to the API; M11 sign-in, team, devices, share links, review panel and shared view wired; `pending.ts` removed)
 - [x] Embedded Revit layout redesigned for 360 px
 - [x] Demo mode (`?demo=1`, `/demo`): fixtures + simulated live feed and budget alerts
 

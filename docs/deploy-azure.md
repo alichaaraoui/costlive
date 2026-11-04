@@ -65,7 +65,18 @@ echo "AZURE_CLIENT_ID=$appId"
 | `POSTGRES_ADMIN_PASSWORD` | a new random password, e.g. `openssl rand -base64 30` (8–128 chars, 3 of: upper, lower, digit, symbol) |
 | `GHCR_PULL_TOKEN` | the `read:packages` token |
 
+4. **Repository variables** (same page, Variables tab), for sign-in (M11): `AUTH_AUTHORITY` and `AUTH_CLIENT_ID` (required), `AUTH_AUDIENCE`, `AUTH_JWKS_URI`, `AUTH_ISSUER` (optional). See "WorkOS" below.
+
 The workflow checks these first and stops with the list of missing ones.
+
+### WorkOS (sign-in)
+
+1. WorkOS dashboard → create the environment (Staging first, then Production) → **AuthKit** on. Note the **AuthKit domain** (`https://<name>.authkit.app`) and the **Client ID** (`client_…`).
+2. **Redirects**: add `https://<web app>/auth/callback` (and `http://localhost:5174/auth/callback` in Staging for local OIDC testing) as a redirect URI; sign-out redirect `https://<web app>/sign-in`. The dashboard is a public client (authorization code + PKCE, no secret).
+3. **Access token claims**: the API needs `sub` (always there) and, to link and name users, `email` and `name`. Add them with a JWT template (`{"email": {{user.email}}, "name": "{{user.first_name}} {{user.last_name}}"}`). Without `email` a first sign-in still works but creates a user `<sub>@users.invalid` that invites can't match.
+4. Repository variables: `AUTH_AUTHORITY` = the AuthKit domain, `AUTH_CLIENT_ID` = the client id. Leave `AUTH_AUDIENCE` empty unless the tokens carry an `aud` you want enforced. If the access tokens' `iss` is not the AuthKit domain (check one at jwt.io after the first sign-in), set `AUTH_JWKS_URI=https://api.workos.com/sso/jwks/<client id>` and `AUTH_ISSUER=<the iss value>` instead of relying on discovery.
+5. First sign-in: the user lands on "Set up your firm" and becomes its owner; invite the rest from Settings → Team. Existing pilot data stays in "Demo Firm"; to give a real account access, invite its email from the Demo Firm owner (dev sign-in in a local copy of the database) or insert an `organization_members` row by hand.
+
 
 ## 5. Deploy
 

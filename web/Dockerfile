@@ -9,6 +9,8 @@ RUN npm run build
 FROM nginx:alpine
 # Compose default; Container Apps sets API_UPSTREAM to the API app's internal address (spec 08 §10).
 ENV API_UPSTREAM=http://api:8080
+# M11: OIDC issuer origin for CSP connect-src (empty = dev sign-in only).
+ENV AUTH_ORIGIN=""
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY security-headers.conf /etc/nginx/costlive/security-headers.conf
 COPY --from=build /app/dist /usr/share/nginx/html

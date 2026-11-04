@@ -72,6 +72,16 @@ param connectorLatestVersion string = ''
 param connectorDownloadUrl string = ''
 param connectorMinSupported string = ''
 
+@description('M11 sign-in (spec 04 §6): OIDC issuer, e.g. the WorkOS AuthKit domain https://<name>.authkit.app. Required: the API refuses to start without it.')
+param authAuthority string = ''
+@description('OIDC client id the dashboard uses (WorkOS: client_…).')
+param authClientId string = ''
+@description('Expected access-token audience; empty = not validated.')
+param authAudience string = ''
+@description('Alternative to discovery: JWKS URL (e.g. https://api.workos.com/sso/jwks/<client id>) with authIssuer.')
+param authJwksUri string = ''
+param authIssuer string = ''
+
 var tags = {
   app: 'costlive'
   environment: environmentName
@@ -281,6 +291,13 @@ var apiEnv = concat([
   { name: 'Connector__LatestVersion', value: connectorLatestVersion }
   { name: 'Connector__DownloadUrl', value: connectorDownloadUrl }
   { name: 'Connector__MinSupported', value: connectorMinSupported }
+  { name: 'Auth__Mode', value: 'Oidc' }
+  { name: 'Auth__Authority', value: authAuthority }
+  { name: 'Auth__ClientId', value: authClientId }
+  { name: 'Auth__Audience', value: authAudience }
+  { name: 'Auth__JwksUri', value: authJwksUri }
+  { name: 'Auth__Issuer', value: authIssuer }
+  { name: 'App__PublicUrl', value: 'https://${webAppName}.${environment.properties.defaultDomain}' }
 ], enableRedis ? [
   { name: 'Redis__ConnectionString', secretRef: 'redis-connection-string' }
   { name: 'Redis__KeyPrefix', value: '${namePrefix}-${environmentName}' }
@@ -381,6 +398,8 @@ resource web 'Microsoft.App/containerApps@2024-10-02-preview' = {
           resources: { cpu: json('0.25'), memory: '0.5Gi' }
           env: [
             { name: 'API_UPSTREAM', value: 'http://${apiAppName}' }
+            // CSP connect-src for the OIDC issuer (the dashboard fetches its discovery, JWKS and token endpoint).
+            { name: 'AUTH_ORIGIN', value: empty(authAuthority) ? '' : 'https://${split(split(authAuthority, '://')[1], '/')[0]}' }
           ]
           probes: [
             {
