@@ -16,7 +16,7 @@ namespace CostLive.Api.Tests;
 public sealed class LiveApiTests(ApiFactory factory)
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
-    private readonly HttpClient _http = factory.CreateClient();
+    private readonly HttpClient _http = factory.AuthedClient();
 
     [Fact]
     public async Task Health_is_ok()

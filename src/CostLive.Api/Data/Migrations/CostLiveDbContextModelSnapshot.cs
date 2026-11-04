@@ -486,6 +486,71 @@ namespace CostLive.Api.Data.Migrations
                     b.ToTable("cost_library_versions", (string)null);
                 });
 
+            modelBuilder.Entity("CostLive.Api.Data.DeviceToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("prefix");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("token_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_device_tokens");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_device_tokens_created_by");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_device_tokens_organization_id");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_device_tokens_project_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_device_tokens_token_hash");
+
+                    b.ToTable("device_tokens", (string)null);
+                });
+
             modelBuilder.Entity("CostLive.Api.Data.ElementEntity", b =>
                 {
                     b.Property<Guid>("ModelId")
@@ -704,6 +769,78 @@ namespace CostLive.Api.Data.Migrations
                         .HasDatabaseName("ix_estimate_snapshots_project_id_computed_at");
 
                     b.ToTable("estimate_snapshots", (string)null);
+                });
+
+            modelBuilder.Entity("CostLive.Api.Data.Invite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<Guid?>("AcceptedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("accepted_by");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("email");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("role");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("token_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_invites");
+
+                    b.HasIndex("AcceptedBy")
+                        .HasDatabaseName("ix_invites_accepted_by");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_invites_created_by");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_invites_token_hash");
+
+                    b.HasIndex("OrganizationId", "Email")
+                        .HasDatabaseName("ix_invites_organization_id_email");
+
+                    b.ToTable("invites", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_invites_role", "role IN ('owner', 'architect', 'viewer')");
+                        });
                 });
 
             modelBuilder.Entity("CostLive.Api.Data.LocationFactor", b =>
@@ -961,6 +1098,37 @@ namespace CostLive.Api.Data.Migrations
                     b.ToTable("organizations", (string)null);
                 });
 
+            modelBuilder.Entity("CostLive.Api.Data.OrganizationMember", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("role");
+
+                    b.HasKey("OrganizationId", "UserId")
+                        .HasName("pk_organization_members");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_organization_members_user_id");
+
+                    b.ToTable("organization_members", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_organization_members_role", "role IN ('owner', 'architect', 'viewer')");
+                        });
+                });
+
             modelBuilder.Entity("CostLive.Api.Data.Project", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1057,6 +1225,131 @@ namespace CostLive.Api.Data.Migrations
                     b.ToTable("projects", (string)null);
                 });
 
+            modelBuilder.Entity("CostLive.Api.Data.ProjectComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AuthorKind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("author_kind");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("author_name");
+
+                    b.Property<Guid?>("AuthorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_user_id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid?>("ShareLinkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("share_link_id");
+
+                    b.Property<string>("TargetCode")
+                        .HasColumnType("text")
+                        .HasColumnName("target_code");
+
+                    b.Property<string>("TargetKind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("target_kind");
+
+                    b.HasKey("Id")
+                        .HasName("pk_project_comments");
+
+                    b.HasIndex("AuthorUserId")
+                        .HasDatabaseName("ix_project_comments_author_user_id");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_project_comments_organization_id");
+
+                    b.HasIndex("ShareLinkId")
+                        .HasDatabaseName("ix_project_comments_share_link_id");
+
+                    b.HasIndex("ProjectId", "CreatedAt")
+                        .HasDatabaseName("ix_project_comments_project_id_created_at");
+
+                    b.ToTable("project_comments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_project_comments_target", "target_kind IN ('project', 'division', 'line')");
+                        });
+                });
+
+            modelBuilder.Entity("CostLive.Api.Data.ProjectRateOverride", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CostItemCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("cost_item_code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("rate");
+
+                    b.Property<Guid?>("SourceProposalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_proposal_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_project_rate_overrides");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_project_rate_overrides_created_by");
+
+                    b.HasIndex("SourceProposalId")
+                        .HasDatabaseName("ix_project_rate_overrides_source_proposal_id");
+
+                    b.HasIndex("ProjectId", "CostItemCode")
+                        .IsUnique()
+                        .HasDatabaseName("ix_project_rate_overrides_project_id_cost_item_code");
+
+                    b.ToTable("project_rate_overrides", (string)null);
+                });
+
             modelBuilder.Entity("CostLive.Api.Data.RateImport", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1130,6 +1423,194 @@ namespace CostLive.Api.Data.Migrations
                     b.ToTable("rate_imports", (string)null);
                 });
 
+            modelBuilder.Entity("CostLive.Api.Data.RateProposal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AuthorKind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("author_kind");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("author_name");
+
+                    b.Property<Guid?>("AuthorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_user_id");
+
+                    b.Property<string>("CostItemCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("cost_item_code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal>("CurrentRate")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("current_rate");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecidedByName")
+                        .HasColumnType("text")
+                        .HasColumnName("decided_by_name");
+
+                    b.Property<string>("DecisionNote")
+                        .HasColumnType("text")
+                        .HasColumnName("decision_note");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<decimal>("ProposedRate")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("proposed_rate");
+
+                    b.Property<Guid?>("ShareLinkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("share_link_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("unit");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rate_proposals");
+
+                    b.HasIndex("AuthorUserId")
+                        .HasDatabaseName("ix_rate_proposals_author_user_id");
+
+                    b.HasIndex("DecidedBy")
+                        .HasDatabaseName("ix_rate_proposals_decided_by");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_rate_proposals_organization_id");
+
+                    b.HasIndex("ShareLinkId")
+                        .HasDatabaseName("ix_rate_proposals_share_link_id");
+
+                    b.HasIndex("ProjectId", "CreatedAt")
+                        .HasDatabaseName("ix_rate_proposals_project_id_created_at");
+
+                    b.ToTable("rate_proposals", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_rate_proposals_status", "status IN ('pending', 'accepted', 'rejected')");
+                        });
+                });
+
+            modelBuilder.Entity("CostLive.Api.Data.ShareLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("CanComment")
+                        .HasColumnType("boolean")
+                        .HasColumnName("can_comment");
+
+                    b.Property<bool>("CanProposeRates")
+                        .HasColumnType("boolean")
+                        .HasColumnName("can_propose_rates");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("label");
+
+                    b.Property<DateTimeOffset?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("prefix");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("token_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_share_links");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_share_links_created_by");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_share_links_organization_id");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_share_links_project_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_share_links_token_hash");
+
+                    b.ToTable("share_links", (string)null);
+                });
+
             modelBuilder.Entity("CostLive.Api.Data.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1151,12 +1632,15 @@ namespace CostLive.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("email");
 
-                    b.Property<Guid>("OrganizationId")
+                    b.Property<string>("IdpSubject")
+                        .HasColumnType("text")
+                        .HasColumnName("idp_subject");
+
+                    b.Property<Guid?>("OrganizationId")
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
 
                     b.Property<string>("Role")
-                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("role");
 
@@ -1166,6 +1650,10 @@ namespace CostLive.Api.Data.Migrations
                     b.HasIndex("Email")
                         .IsUnique()
                         .HasDatabaseName("ix_users_email");
+
+                    b.HasIndex("IdpSubject")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_idp_subject");
 
                     b.HasIndex("OrganizationId")
                         .HasDatabaseName("ix_users_organization_id");
@@ -1237,6 +1725,28 @@ namespace CostLive.Api.Data.Migrations
                     b.Navigation("CostLibrary");
                 });
 
+            modelBuilder.Entity("CostLive.Api.Data.DeviceToken", b =>
+                {
+                    b.HasOne("CostLive.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_device_tokens_users_created_by");
+
+                    b.HasOne("CostLive.Api.Data.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_device_tokens_organizations_organization_id");
+
+                    b.HasOne("CostLive.Api.Data.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_device_tokens_projects_project_id");
+                });
+
             modelBuilder.Entity("CostLive.Api.Data.ElementEntity", b =>
                 {
                     b.HasOne("CostLive.Api.Data.ModelEntity", null)
@@ -1276,6 +1786,28 @@ namespace CostLive.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_estimate_snapshots_projects_project_id");
+                });
+
+            modelBuilder.Entity("CostLive.Api.Data.Invite", b =>
+                {
+                    b.HasOne("CostLive.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("AcceptedBy")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_invites_users_accepted_by");
+
+                    b.HasOne("CostLive.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_invites_users_created_by");
+
+                    b.HasOne("CostLive.Api.Data.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_invites_organizations_organization_id");
                 });
 
             modelBuilder.Entity("CostLive.Api.Data.MappingRuleEntity", b =>
@@ -1326,6 +1858,25 @@ namespace CostLive.Api.Data.Migrations
                         .HasConstraintName("fk_models_projects_project_id");
                 });
 
+            modelBuilder.Entity("CostLive.Api.Data.OrganizationMember", b =>
+                {
+                    b.HasOne("CostLive.Api.Data.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_organization_members_organizations_organization_id");
+
+                    b.HasOne("CostLive.Api.Data.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_organization_members_users_user_id");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("CostLive.Api.Data.Project", b =>
                 {
                     b.HasOne("CostLive.Api.Data.CostLibrary", "CostLibrary")
@@ -1363,6 +1914,57 @@ namespace CostLive.Api.Data.Migrations
                     b.Navigation("LocationFactor");
                 });
 
+            modelBuilder.Entity("CostLive.Api.Data.ProjectComment", b =>
+                {
+                    b.HasOne("CostLive.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_project_comments_users_author_user_id");
+
+                    b.HasOne("CostLive.Api.Data.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_comments_organizations_organization_id");
+
+                    b.HasOne("CostLive.Api.Data.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_comments_projects_project_id");
+
+                    b.HasOne("CostLive.Api.Data.ShareLink", null)
+                        .WithMany()
+                        .HasForeignKey("ShareLinkId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_project_comments_share_links_share_link_id");
+                });
+
+            modelBuilder.Entity("CostLive.Api.Data.ProjectRateOverride", b =>
+                {
+                    b.HasOne("CostLive.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_project_rate_overrides_users_created_by");
+
+                    b.HasOne("CostLive.Api.Data.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_rate_overrides_projects_project_id");
+
+                    b.HasOne("CostLive.Api.Data.RateProposal", null)
+                        .WithMany()
+                        .HasForeignKey("SourceProposalId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_project_rate_overrides_rate_proposals_source_proposal_id");
+                });
+
             modelBuilder.Entity("CostLive.Api.Data.RateImport", b =>
                 {
                     b.HasOne("CostLive.Api.Data.CostLibraryVersion", null)
@@ -1391,13 +1993,69 @@ namespace CostLive.Api.Data.Migrations
                         .HasConstraintName("fk_rate_imports_organizations_organization_id");
                 });
 
-            modelBuilder.Entity("CostLive.Api.Data.User", b =>
+            modelBuilder.Entity("CostLive.Api.Data.RateProposal", b =>
                 {
+                    b.HasOne("CostLive.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_rate_proposals_users_author_user_id");
+
+                    b.HasOne("CostLive.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedBy")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_rate_proposals_users_decided_by");
+
                     b.HasOne("CostLive.Api.Data.Organization", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
+                        .HasConstraintName("fk_rate_proposals_organizations_organization_id");
+
+                    b.HasOne("CostLive.Api.Data.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_rate_proposals_projects_project_id");
+
+                    b.HasOne("CostLive.Api.Data.ShareLink", null)
+                        .WithMany()
+                        .HasForeignKey("ShareLinkId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_rate_proposals_share_links_share_link_id");
+                });
+
+            modelBuilder.Entity("CostLive.Api.Data.ShareLink", b =>
+                {
+                    b.HasOne("CostLive.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_share_links_users_created_by");
+
+                    b.HasOne("CostLive.Api.Data.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_share_links_organizations_organization_id");
+
+                    b.HasOne("CostLive.Api.Data.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_share_links_projects_project_id");
+                });
+
+            modelBuilder.Entity("CostLive.Api.Data.User", b =>
+                {
+                    b.HasOne("CostLive.Api.Data.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
                         .HasConstraintName("fk_users_organizations_organization_id");
                 });
 

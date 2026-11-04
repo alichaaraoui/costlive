@@ -15,5 +15,5 @@ public static class ConnectorReleaseEndpoint
             return string.IsNullOrWhiteSpace(o.LatestVersion)
                 ? Results.NoContent()
                 : Results.Ok(new ConnectorRelease(o.LatestVersion.Trim(), o.DownloadUrl, o.MinSupported));
-        });
+        }).AllowAnonymous();
 }

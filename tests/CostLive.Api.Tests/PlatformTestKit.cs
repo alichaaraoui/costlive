@@ -14,26 +14,32 @@ internal static class PlatformTestKit
 {
     public static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
 
-    public static HubConnection HubConnection(this WebApplicationFactory<Program> factory) =>
-        new HubConnectionBuilder()
+    /// <summary>A hub connection carrying <paramref name="token"/> (default: Demo Firm's owner, M11).</summary>
+    public static HubConnection HubConnection(this WebApplicationFactory<Program> factory, string? token = null)
+    {
+        _ = factory.Server; // start the host before minting a token from its services
+        token ??= factory.TokenFor();
+        return new HubConnectionBuilder()
             .WithUrl(new Uri(factory.Server.BaseAddress, HubNames.Path.TrimStart('/')), o =>
             {
                 o.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
                 o.Transports = HttpTransportType.LongPolling;
+                o.AccessTokenProvider = () => Task.FromResult<string?>(token);
             })
             .AddJsonProtocol(o => ContractJson.Configure(o.PayloadSerializerOptions))
             .Build();
+    }
 
-    public static async Task<HubConnection> StartedHubAsync(this WebApplicationFactory<Program> factory)
+    public static async Task<HubConnection> StartedHubAsync(this WebApplicationFactory<Program> factory, string? token = null)
     {
-        var hub = factory.HubConnection();
+        var hub = factory.HubConnection(token);
         await hub.StartAsync();
         return hub;
     }
 
-    public static async Task<HubConnection> ConnectorAsync(this WebApplicationFactory<Program> factory, Guid projectId)
+    public static async Task<HubConnection> ConnectorAsync(this WebApplicationFactory<Program> factory, Guid projectId, string? token = null)
     {
-        var hub = await factory.StartedHubAsync();
+        var hub = await factory.StartedHubAsync(token);
         var hello = await hub.InvokeAsync<HelloResult>(HubNames.Hello, Hello(projectId));
         Assert.True(hello.Accepted, hello.Message);
         return hub;

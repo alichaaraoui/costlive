@@ -18,7 +18,7 @@ namespace CostLive.Api.Tests;
 [Collection(ApiCollection.Name)]
 public sealed class PlatformApiTests(ApiFactory factory)
 {
-    private readonly HttpClient _http = factory.CreateClient();
+    private readonly HttpClient _http = factory.AuthedClient();
 
     private WebApplicationFactory<Program> With(params (string Key, string Value)[] settings) =>
         factory.WithWebHostBuilder(b =>
@@ -53,7 +53,9 @@ public sealed class PlatformApiTests(ApiFactory factory)
     public async Task Readiness_fails_when_the_database_is_unreachable()
     {
         await using var broken = With(("ConnectionStrings:Db", "Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=2"));
-        var http = broken.WithWebHostBuilder(b => b.UseEnvironment("Testing").UseSetting("Auth:Configured", "true")).CreateClient();
+        // Outside Development (no migrate/seed on start) with OIDC configured; health needs no token.
+        var http = broken.WithWebHostBuilder(b => b.UseEnvironment("Testing")
+            .UseSetting("Auth:Mode", "Oidc").UseSetting("Auth:Authority", "https://idp.example.test")).CreateClient();
 
         var response = await http.GetAsync("/api/health/ready");
         var checks = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("checks");
@@ -72,7 +74,7 @@ public sealed class PlatformApiTests(ApiFactory factory)
             ("Connector:LatestVersion", "0.2.0"),
             ("Connector:DownloadUrl", "https://example.test/CostLive-Connector-0.2.0.zip"),
             ("Connector:MinSupported", "0.1.0"));
-        var release = await configured.CreateClient().GetFromJsonAsync<ConnectorRelease>("/api/connector/latest", ContractJson.Options);
+        var release = await configured.AuthedClient().GetFromJsonAsync<ConnectorRelease>("/api/connector/latest", ContractJson.Options);
 
         Assert.Equal(new ConnectorRelease("0.2.0", "https://example.test/CostLive-Connector-0.2.0.zip", "0.1.0"), release);
     }
@@ -81,7 +83,7 @@ public sealed class PlatformApiTests(ApiFactory factory)
     public async Task Rest_rate_limit_returns_429_with_retry_after_and_spares_health()
     {
         await using var limited = With(("RateLimiting:Enabled", "true"), ("RateLimiting:RestPermitsPerWindow", "3"));
-        var http = limited.CreateClient();
+        var http = limited.AuthedClient();
 
         for (var i = 0; i < 3; i++) Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/api/location-factors")).StatusCode);
         var rejected = await http.GetAsync("/api/location-factors");
@@ -109,7 +111,7 @@ public sealed class PlatformApiTests(ApiFactory factory)
         await using var small = With(("Limits:MaxRestBodyBytes", "100"));
         var body = new StringContent(JsonSerializer.Serialize(new { name = new string('x', 500) }), Encoding.UTF8, "application/json");
 
-        var response = await small.CreateClient().PostAsync("/api/projects", body);
+        var response = await small.AuthedClient().PostAsync("/api/projects", body);
 
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
     }
@@ -119,7 +121,7 @@ public sealed class PlatformApiTests(ApiFactory factory)
     {
         // A 60 s window: without the flush the second estimate would wait a minute.
         await using var slow = With(("Live:BroadcastIntervalMs", "60000"));
-        var http = slow.CreateClient();
+        var http = slow.AuthedClient();
         var projectId = await CreateProjectAsync(http);
         await using var connector = await slow.ConnectorAsync(projectId);
         await using var dashboard = await slow.StartedHubAsync();

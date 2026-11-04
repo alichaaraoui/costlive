@@ -1,3 +1,4 @@
+using CostLive.Api.Auth;
 using CostLive.Api.Data;
 using CostLive.Api.Live;
 using CostLive.Engine;
@@ -20,7 +21,7 @@ public static class MappingEndpoints
             if (project is null) return Results.NotFound();
             var rules = await RulesFor(db, project).OrderByDescending(r => r.Priority).ThenBy(r => r.Id).ToListAsync(ct);
             return Results.Ok(rules.Select(ToDto));
-        });
+        }).ForProject(ProjectAccess.Read);
 
         g.MapPost("", async (Guid id, CreateMappingRule req, CostLiveDbContext db, LivePipeline pipeline,
             TimeProvider clock, CancellationToken ct) =>
@@ -75,7 +76,7 @@ public static class MappingEndpoints
 
             await pipeline.ApplyPricingChangeAsync(id, $"Mapped \"{typeName}\" → {item.Code}", ct);
             return Results.Created($"/api/projects/{id}/mapping-rules/{rule.Id}", ToDto(rule));
-        });
+        }).ForProject(ProjectAccess.Write);
 
         g.MapDelete("/{ruleId:long}", async (Guid id, long ruleId, CostLiveDbContext db, LivePipeline pipeline,
             TimeProvider clock, CancellationToken ct) =>
@@ -89,7 +90,7 @@ public static class MappingEndpoints
 
             await pipeline.ApplyPricingChangeAsync(id, $"Removed mapping for \"{rule.TypeNameEquals ?? rule.Category}\"", ct);
             return Results.NoContent();
-        });
+        }).ForProject(ProjectAccess.Write);
     }
 
     private static IQueryable<MappingRuleEntity> RulesFor(CostLiveDbContext db, Project project) =>

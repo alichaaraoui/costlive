@@ -59,7 +59,7 @@ public sealed class ScaleOutTests(ScaleOutFixture fx) : IClassFixture<ScaleOutFi
     [Fact]
     public async Task Readiness_includes_redis()
     {
-        var checks = (await fx.A.CreateClient().GetFromJsonAsync<JsonElement>("/api/health/ready")).GetProperty("checks");
+        var checks = (await fx.A.AuthedClient().GetFromJsonAsync<JsonElement>("/api/health/ready")).GetProperty("checks");
         Assert.Equal("ok", checks.GetProperty("redis").GetProperty("status").GetString());
         Assert.Equal("ok", checks.GetProperty("db").GetProperty("status").GetString());
     }
@@ -67,8 +67,8 @@ public sealed class ScaleOutTests(ScaleOutFixture fx) : IClassFixture<ScaleOutFi
     [Fact]
     public async Task Broadcast_from_the_owner_reaches_a_dashboard_on_the_other_instance()
     {
-        var httpA = fx.A.CreateClient();
-        var httpB = fx.B.CreateClient();
+        var httpA = fx.A.AuthedClient();
+        var httpB = fx.B.AuthedClient();
         var projectId = await CreateProjectAsync(httpA);
 
         await using var connector = await fx.A.ConnectorAsync(projectId);
@@ -94,8 +94,8 @@ public sealed class ScaleOutTests(ScaleOutFixture fx) : IClassFixture<ScaleOutFi
     [Fact]
     public async Task Only_the_owner_accepts_writes_until_it_releases()
     {
-        var httpA = fx.A.CreateClient();
-        var httpB = fx.B.CreateClient();
+        var httpA = fx.A.AuthedClient();
+        var httpB = fx.B.AuthedClient();
         var projectId = await CreateProjectAsync(httpA);
 
         await using var connectorA = await fx.A.ConnectorAsync(projectId);

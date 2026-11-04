@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CostLive.Api.Auth;
 using CostLive.Api.Data;
 using CostLive.Contracts;
 using CostLive.Engine;
@@ -18,22 +19,22 @@ public static class RateImportEndpoints
     {
         var g = app.MapGroup("/api/cost-libraries/{libraryId:guid}");
 
-        g.MapGet("/import-template", async (Guid libraryId, CostLiveDbContext db, CancellationToken ct) =>
+        g.MapGet("/import-template", async (Guid libraryId, Caller caller, CostLiveDbContext db, CancellationToken ct) =>
         {
-            var lib = await LibraryVersions.Visible(db, DbSeeder.DemoOrgId).AsNoTracking().SingleOrDefaultAsync(l => l.Id == libraryId, ct);
+            var lib = await LibraryVersions.Visible(db, caller.Org).AsNoTracking().SingleOrDefaultAsync(l => l.Id == libraryId, ct);
             if (lib is null) return Results.NotFound();
-            var (targetLib, _) = await ResolveTargetAsync(db, lib, ct);
+            var (targetLib, _) = await ResolveTargetAsync(db, lib, caller.Org, ct);
             var source = targetLib ?? lib;
             var version = await LibraryVersions.LatestAsync(db, source.Id, ct);
             if (version is null) return Results.NotFound();
             var items = await db.CostItems.AsNoTracking().Where(i => i.CostLibraryVersionId == version.Id).ToListAsync(ct);
             var bytes = RateSheet.Template(LibraryVersions.Label(source.Name, version.Version), version.IsSample || source.IsSample, items);
             return Results.File(bytes, XlsxType, $"costlive-rates-{Slug(source.Name)}-v{version.Version}.xlsx");
-        });
+        }).RequireMember(OrgRole.Viewer);
 
-        g.MapPost("/imports", async (Guid libraryId, HttpRequest request, CostLiveDbContext db, TimeProvider clock, CancellationToken ct) =>
+        g.MapPost("/imports", async (Guid libraryId, HttpRequest request, Caller caller, CostLiveDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
-            var lib = await LibraryVersions.Visible(db, DbSeeder.DemoOrgId).AsNoTracking().SingleOrDefaultAsync(l => l.Id == libraryId, ct);
+            var lib = await LibraryVersions.Visible(db, caller.Org).AsNoTracking().SingleOrDefaultAsync(l => l.Id == libraryId, ct);
             if (lib is null) return Results.NotFound();
             if (request.ContentLength > RateSheet.MaxBytes + 64 * 1024) return TooLarge();
             if (!request.HasFormContentType) return Invalid("file", "Upload the sheet as multipart/form-data with a \"file\" field");
@@ -67,16 +68,16 @@ public static class RateImportEndpoints
                 return Invalid("file", "The file is not a readable .xlsx workbook");
             }
 
-            var (targetLib, _) = await ResolveTargetAsync(db, lib, ct);
+            var (targetLib, _) = await ResolveTargetAsync(db, lib, caller.Org, ct);
             var baseVersion = await LibraryVersions.LatestAsync(db, (targetLib ?? lib).Id, ct);
             var baseItems = baseVersion is null ? [] : await db.CostItems.AsNoTracking().Where(i => i.CostLibraryVersionId == baseVersion.Id).ToListAsync(ct);
-            var rules = await RulesForTargetAsync(db, targetLib ?? lib, ct);
+            var rules = await RulesForTargetAsync(db, targetLib ?? lib, caller.Org, ct);
 
             var preview = BuildPreview(Guid.CreateVersion7(), lib, targetLib, baseVersion, fileName, mode, indexDate, note, sheet, baseItems, rules);
             db.RateImports.Add(new RateImport
             {
                 Id = preview.ImportId,
-                OrganizationId = DbSeeder.DemoOrgId,
+                OrganizationId = caller.Org,
                 CostLibraryId = lib.Id,
                 BaseVersionId = baseVersion?.Id,
                 FileName = fileName,
@@ -85,30 +86,31 @@ public static class RateImportEndpoints
                 SourceNote = note,
                 Payload = JsonSerializer.Serialize(preview, ContractJson.Options),
                 CreatedAt = clock.GetUtcNow(),
+                CreatedBy = caller.UserId,
             });
             await db.SaveChangesAsync(ct);
             return Results.Ok(preview);
-        }).WithFormOptions(multipartBodyLengthLimit: RateSheet.MaxBytes + 64 * 1024);
+        }).WithFormOptions(multipartBodyLengthLimit: RateSheet.MaxBytes + 64 * 1024).RequireMember(OrgRole.Architect);
 
-        g.MapGet("/imports/{importId:guid}", async (Guid libraryId, Guid importId, CostLiveDbContext db, CancellationToken ct) =>
+        g.MapGet("/imports/{importId:guid}", async (Guid libraryId, Guid importId, Caller caller, CostLiveDbContext db, CancellationToken ct) =>
         {
             var import = await db.RateImports.AsNoTracking()
-                .SingleOrDefaultAsync(i => i.Id == importId && i.CostLibraryId == libraryId && i.OrganizationId == DbSeeder.DemoOrgId, ct);
+                .SingleOrDefaultAsync(i => i.Id == importId && i.CostLibraryId == libraryId && i.OrganizationId == caller.Org, ct);
             return import is null ? Results.NotFound() : Results.Ok(JsonSerializer.Deserialize<RateImportPreview>(import.Payload, ContractJson.Options));
-        });
+        }).RequireMember(OrgRole.Viewer);
 
-        g.MapPost("/imports/{importId:guid}/commit", async (Guid libraryId, Guid importId, CostLiveDbContext db, TimeProvider clock, CancellationToken ct) =>
+        g.MapPost("/imports/{importId:guid}/commit", async (Guid libraryId, Guid importId, Caller caller, CostLiveDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
             var import = await db.RateImports
-                .SingleOrDefaultAsync(i => i.Id == importId && i.CostLibraryId == libraryId && i.OrganizationId == DbSeeder.DemoOrgId, ct);
+                .SingleOrDefaultAsync(i => i.Id == importId && i.CostLibraryId == libraryId && i.OrganizationId == caller.Org, ct);
             if (import is null) return Results.NotFound();
             if (import.CommittedVersionId is not null) return Conflict("This import was already committed");
             var preview = JsonSerializer.Deserialize<RateImportPreview>(import.Payload, ContractJson.Options)!;
             if (!preview.CanCommit) return Conflict($"Fix the {preview.ErrorCount} error(s) in the sheet and upload it again");
 
-            var lib = await db.CostLibraries.AsNoTracking().SingleAsync(l => l.Id == libraryId, ct);
+            var lib = await LibraryVersions.Visible(db, caller.Org).AsNoTracking().SingleAsync(l => l.Id == libraryId, ct);
             await using var tx = await db.Database.BeginTransactionAsync(ct);
-            var (targetLib, _) = await ResolveTargetAsync(db, lib, ct);
+            var (targetLib, _) = await ResolveTargetAsync(db, lib, caller.Org, ct);
             var current = await LibraryVersions.LatestAsync(db, (targetLib ?? lib).Id, ct);
             if (current?.Id != import.BaseVersionId) return Conflict("The library changed since this preview; upload the sheet again");
 
@@ -146,7 +148,7 @@ public static class RateImportEndpoints
                     .Concat(imported.Select(i => (Item: i, Notes: notes[i.Code]))).ToList()
                 : imported.Select(i => (Item: i, Notes: notes[i.Code])).ToList();
 
-            var ruleErrors = RuleIssues(final.Select(f => f.Item).ToList(), await RulesForTargetAsync(db, targetLib, ct));
+            var ruleErrors = RuleIssues(final.Select(f => f.Item).ToList(), await RulesForTargetAsync(db, targetLib, caller.Org, ct));
             if (ruleErrors.Count > 0) return Conflict(string.Join("; ", ruleErrors.Select(e => e.Message)));
 
             var version = new CostLibraryVersion
@@ -158,7 +160,7 @@ public static class RateImportEndpoints
                 SourceNote = import.SourceNote,
                 IsSample = final.Any(f => f.Notes?.Contains("SAMPLE", StringComparison.OrdinalIgnoreCase) == true),
                 CreatedAt = now,
-                CreatedBy = null, // no auth in the prototype
+                CreatedBy = caller.UserId,
             };
             db.CostLibraryVersions.Add(version);
             db.CostItems.AddRange(final.OrderBy(f => f.Item.Code, StringComparer.Ordinal).Select(f => new CostItemEntity
@@ -183,25 +185,25 @@ public static class RateImportEndpoints
 
             var dto = LibraryVersions.ToDto(targetLib, version, final.Count, isPinned: false, isLatest: true);
             return Results.Created($"/api/cost-libraries/{targetLib.Id}/versions", dto);
-        });
+        }).RequireMember(OrgRole.Architect);
     }
 
     /// <summary>
     /// Where a commit lands: the library itself when the organization owns it, else the organization's existing copy of it
     /// (null when the commit has to create one).
     /// </summary>
-    internal static async Task<(CostLibrary? Target, bool IsCopy)> ResolveTargetAsync(CostLiveDbContext db, CostLibrary lib, CancellationToken ct)
+    internal static async Task<(CostLibrary? Target, bool IsCopy)> ResolveTargetAsync(CostLiveDbContext db, CostLibrary lib, Guid org, CancellationToken ct)
     {
-        if (lib.OrganizationId == DbSeeder.DemoOrgId) return (lib, false);
+        if (lib.OrganizationId == org) return (lib, false);
         var copy = await db.CostLibraries.AsNoTracking()
-            .Where(l => l.OrganizationId == DbSeeder.DemoOrgId && l.BasedOnLibraryId == lib.Id)
+            .Where(l => l.OrganizationId == org && l.BasedOnLibraryId == lib.Id)
             .OrderBy(l => l.CreatedAt).FirstOrDefaultAsync(ct);
         return (copy, true);
     }
 
     /// <summary>Every rule (firm and project) of the organization on the library: they must still fit after the import.</summary>
-    private static Task<List<MappingRuleEntity>> RulesForTargetAsync(CostLiveDbContext db, CostLibrary lib, CancellationToken ct) =>
-        db.MappingRules.AsNoTracking().Where(r => r.OrganizationId == DbSeeder.DemoOrgId && r.CostLibraryId == lib.Id).ToListAsync(ct);
+    private static Task<List<MappingRuleEntity>> RulesForTargetAsync(CostLiveDbContext db, CostLibrary lib, Guid org, CancellationToken ct) =>
+        db.MappingRules.AsNoTracking().Where(r => r.OrganizationId == org && r.CostLibraryId == lib.Id).ToListAsync(ct);
 
     private static MappingRuleEntity CopyRule(MappingRuleEntity r, Guid libraryId, DateTimeOffset now) => new()
     {

@@ -23,7 +23,7 @@ namespace CostLive.Api.Tests;
 public sealed class EstimateDepthApiTests(ApiFactory factory)
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
-    private readonly HttpClient _http = factory.CreateClient();
+    private readonly HttpClient _http = factory.AuthedClient();
 
     private static LayerDto Layer(string function, string material, double thickness, double area) =>
         new(function, material, function == LayerFunctions.Membrane ? 0 : thickness, area, function == LayerFunctions.Membrane ? 0 : area * thickness);

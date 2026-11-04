@@ -13,11 +13,128 @@ public sealed class Organization
 public sealed class User
 {
     public Guid Id { get; set; }
-    public Guid OrganizationId { get; set; }
+    /// <summary>Deprecated in M11 (memberships replace it); kept nullable until a later release drops it.</summary>
+    public Guid? OrganizationId { get; set; }
     public required string Email { get; set; }
     public required string DisplayName { get; set; }
+    /// <summary>Deprecated in M11 (see <see cref="OrganizationMember.Role"/>).</summary>
+    public string? Role { get; set; }
+    /// <summary>M11: the identity provider's subject (<c>sub</c>); null for dev users and until the first OIDC sign-in.</summary>
+    public string? IdpSubject { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>M11: a user's role in an organization (spec 03 organization_members).</summary>
+public sealed class OrganizationMember
+{
+    public Guid OrganizationId { get; set; }
+    public Guid UserId { get; set; }
+    public User? User { get; set; }
+    /// <summary><c>owner</c> | <c>architect</c> | <c>viewer</c>.</summary>
     public required string Role { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>M11: an email invitation to join an organization (spec 03 invites).</summary>
+public sealed class Invite
+{
+    public Guid Id { get; set; }
+    public Guid OrganizationId { get; set; }
+    public required string Email { get; set; }
+    public required string Role { get; set; }
+    public required string TokenHash { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset? AcceptedAt { get; set; }
+    public Guid? AcceptedBy { get; set; }
+    public DateTimeOffset? RevokedAt { get; set; }
+}
+
+/// <summary>M11: a named connector credential (spec 03 device_tokens). Only the SHA-256 of the token is stored.</summary>
+public sealed class DeviceToken
+{
+    public Guid Id { get; set; }
+    public Guid OrganizationId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public required string Name { get; set; }
+    public required string TokenHash { get; set; }
+    public required string Prefix { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTimeOffset? LastUsedAt { get; set; }
+    public DateTimeOffset? RevokedAt { get; set; }
+}
+
+/// <summary>M11: a contractor's link to one project (spec 03 share_links, UC8).</summary>
+public sealed class ShareLink
+{
+    public Guid Id { get; set; }
+    public Guid OrganizationId { get; set; }
+    public Guid ProjectId { get; set; }
+    public required string Label { get; set; }
+    public required string TokenHash { get; set; }
+    public required string Prefix { get; set; }
+    public bool CanComment { get; set; }
+    public bool CanProposeRates { get; set; }
+    public DateTimeOffset? ExpiresAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTimeOffset? LastUsedAt { get; set; }
+    public DateTimeOffset? RevokedAt { get; set; }
+}
+
+/// <summary>M11: a comment on a project, division or line (spec 03 project_comments).</summary>
+public sealed class ProjectComment
+{
+    public Guid Id { get; set; }
+    public Guid OrganizationId { get; set; }
+    public Guid ProjectId { get; set; }
+    public required string TargetKind { get; set; }
+    public string? TargetCode { get; set; }
+    public required string Body { get; set; }
+    public required string AuthorName { get; set; }
+    public required string AuthorKind { get; set; }
+    public Guid? AuthorUserId { get; set; }
+    public Guid? ShareLinkId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>M11: a proposed rate change for one cost item on one project (spec 03 rate_proposals).</summary>
+public sealed class RateProposal
+{
+    public Guid Id { get; set; }
+    public Guid OrganizationId { get; set; }
+    public Guid ProjectId { get; set; }
+    public required string CostItemCode { get; set; }
+    public required string Description { get; set; }
+    public required string Unit { get; set; }
+    public decimal CurrentRate { get; set; }
+    public decimal ProposedRate { get; set; }
+    public string? Note { get; set; }
+    public required string Status { get; set; }
+    public required string AuthorName { get; set; }
+    public required string AuthorKind { get; set; }
+    public Guid? AuthorUserId { get; set; }
+    public Guid? ShareLinkId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+    public Guid? DecidedBy { get; set; }
+    public string? DecidedByName { get; set; }
+    public string? DecisionNote { get; set; }
+}
+
+/// <summary>M11: a project-level rate that replaces the pinned library version's rate for one code (spec 04 §10).</summary>
+public sealed class ProjectRateOverride
+{
+    public Guid Id { get; set; }
+    public Guid ProjectId { get; set; }
+    public required string CostItemCode { get; set; }
+    public decimal Rate { get; set; }
+    public string? Note { get; set; }
+    public Guid? SourceProposalId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid? CreatedBy { get; set; }
 }
 
 public sealed class LocationFactor

@@ -67,7 +67,7 @@ M9 fields are additive. `UpdateProject.designStage` is a `DesignStage` name (spe
 
 `CreateMappingRule` rules: the API sets `priority = 1000`, `project_id = {id}`, the project's library; validates that the code exists, is not `GSF`, and the unit matches `quantitySource` (spec 02 §1). If a project rule with the same `category + typeNameEquals` exists, replace it (one exact rule per type).
 
-CORS: Development allows `http://localhost:5174` with credentials (SignalR needs it).
+CORS: Development allows `http://localhost:5174` with credentials (SignalR needs it). M11: every route below needs a caller and a role (§6.3): project routes `ForProject`, the rest `RequireMember`.
 
 ## 3. SignalR hub: `/hubs/live` (`LiveHub`)
 
@@ -84,7 +84,9 @@ Client → server methods:
 | `RequestHeatmap` | dashboard | `Guid projectId, string metric` (`"cost"` \| `"costPerSf"`) | `HeatmapDto` | Build the heatmap from the project's current model (spec 02 §16.2) under the project lock; send `ApplyHeatmap(HeatmapDto)` to `connector:{projectId}`; return the same DTO so the dashboard can draw the legend. Unknown metric or project → `HubException` |
 | `ClearHeatmap` | dashboard | `Guid projectId` | | Send `HeatmapCleared` to `connector:{projectId}` |
 
-Server events added in M9 (spec 01 §7.5): `ApplyHeatmap` and `HeatmapCleared` to connectors; `BudgetAlert(BudgetAlertDto)` to `project:{id}` **and** `connector:{id}` (a connection in both groups, like the fake driver, receives it twice).
+Server events added in M9 (spec 01 §7.5): `ApplyHeatmap` and `HeatmapCleared` to connectors; `BudgetAlert(BudgetAlertDto)` to `project:{id}` **and** `connector:{id}` (a connection in both groups, like the fake driver, receives it twice). M11 (spec 01 §8): `CommentAdded` and `RateProposalUpdated` to `project:{id}`.
+
+M11: the hub needs a credential (dashboard JWT, device token, share-link token as the access token) and every method is authorized per §6.3 by `HubAccessFilter`, which runs before the scale-out filters.
 
 Rules:
 - `PushSnapshot`/`PushDelta` from a connection that hasn't sent an accepted `Hello` → `HubException("Hello required")`.
@@ -128,12 +130,93 @@ Server-side targets: delta of 50 elements → broadcast ≤ 150 ms p95 (excludin
 | `ForwardedHeaders:Enabled`, `ForwardedHeaders:ForwardLimit` | `false`, `1` (Azure: `true`, `2`) |
 | `Shutdown:TimeoutSeconds` | `20` |
 | `Connector:LatestVersion`, `Connector:DownloadUrl`, `Connector:MinSupported` | unset |
+| `Auth:*`, `App:PublicUrl`, `Database:AppRole` | M11: §6.6 |
 
 `dotnet CostLive.Api.dll --migrate` applies pending migrations and exits (release step; spec 08 §6). Platform wiring lives in `Platform/` (`builder.AddPlatform()`, `app.UsePlatform()`, `app.MapPlatformEndpoints()`).
 
-## 6. Auth (prototype vs later)
+## 6. Auth, tenancy and roles (M11)
 
-Prototype: no auth, Development only, everything runs as Demo Firm. A startup check refuses to run outside Development without auth configured. Later (backlog 1): JWT from WorkOS/Auth0 for dashboards; per-connector device tokens; organization id taken from the token, never from the request body.
+Files: `src/CostLive.Api/Auth/`. Everything under `/api` and `/hubs` requires a caller (fallback policy) except: `GET /api/health*`, `GET /api/connector/latest`, `GET /api/auth/config`, `GET /api/dev/users` + `POST /api/dev/sign-in` (Dev mode only), `GET /api/invites/{token}`.
+
+### 6.1 Modes (`Auth:Mode`)
+
+| Mode | Where | Tokens |
+|---|---|---|
+| `Dev` | Development only (startup throws in any other environment) | the API signs its own HS256 JWTs (`iss` = `costlive-dev`, `aud` = `costlive`, `sub` = users.id, `email`, `name`, 12 h) with `Auth:Dev:SigningKey` (≥ 32 bytes; Development default in `appsettings.Development.json`) |
+| `Oidc` | any environment; required outside Development | access tokens from an OIDC issuer (WorkOS AuthKit or any IdP), validated with JWKS from discovery (`Auth:Authority` / `Auth:MetadataAddress`) or a plain JWKS URL (`Auth:JwksUri` + `Auth:Issuer`) |
+
+Outside Development the API refuses to start unless `Auth:Mode=Oidc` with an authority (or JWKS URL + issuer). `Auth:Audience` is validated when set. The dashboard learns the mode from `GET /api/auth/config` → `AuthConfig { mode: "dev"|"oidc", authority?, clientId?, scope?, audience? }` and runs authorization code + PKCE (oidc-client-ts) against `authority` with `clientId`.
+
+Credentials all travel as `Authorization: Bearer …` (SignalR: `accessTokenFactory`, i.e. the `access_token` query string on WebSockets/SSE). One policy scheme picks the handler by prefix: `cld_…` device token, `cls_…` share-link token, anything else JWT.
+
+### 6.2 Callers
+
+| Kind | From | Organization | Role |
+|---|---|---|---|
+| user | JWT `sub` → `users.idp_subject` (Dev: `users.id`); first OIDC sign-in links by `email` claim or creates the user | the user's membership; `X-CostLive-Org: <id>` picks one when they have several (must be a membership), else the oldest | membership role `owner` \| `architect` \| `viewer` |
+| device | `device_tokens` (SHA-256 of the token; not revoked) | the token's | connector; limited to `project_id` when set |
+| share | `share_links` (SHA-256; not revoked, not expired) | the link's | `gc`, one project, `canComment` / `canProposeRates` |
+
+Organization id always comes from the credential + database, never from a request body. A user's role is read on every request (and once per hub connection), so a role change applies to the next request / reconnect. `last_used_at` of devices and share links is written at most once a minute.
+
+### 6.3 Authorization (one helper: `Auth/Access.cs`)
+
+- `RequireMember(OrgRole.X)` on non-project endpoints: caller is a user with a membership of at least X (owner > architect > viewer). Otherwise 403 (401 without a credential).
+- `ForProject(ProjectAccess.X)` on every `/api/projects/{id}/…` endpoint: the project must belong to the caller's organization (share callers: be their project), else **404** (never reveal other tenants). Then: `Read` = viewer+; `Shared` = viewer+ or the share link (project detail, estimate, comments, proposals); `Write` = architect+; `Comment` = viewer+ or share with `canComment`; `Propose` = architect+ or share with `canProposeRates`; `Connect` = device token or architect+. Insufficient role → 403. `ForProject` also tags the endpoint; startup refuses to run if any `/api/projects/{id}…` route lacks it (`ProjectRouteGuard`).
+- Libraries, imports and versions are filtered to the caller's organization (+ shared SAMPLE); another organization's library, import or version → 404. Reads viewer+, imports/commits architect+.
+- Hub (`HubAccessFilter`): the caller is resolved in `OnConnectedAsync`; per method:
+
+| Method | Allowed |
+|---|---|
+| `Hello`, `PushSnapshot`, `PushDelta` | device token (its organization, its project if scoped) or architect+ user; `Hello` re-checks the device is not revoked |
+| `WatchProject`, `UnwatchProject` | viewer+ of the project's organization, or the share link's project |
+| `RequestSelect`, `RequestHeatmap`, `ClearHeatmap` | architect+ |
+
+Refusals are `HubException("Project {id} not found")` across organizations and `HubException("Not allowed")` for a too-low role. `Hello` returns `Accepted = false` with the reason for a project the caller cannot use.
+
+### 6.4 Tenancy in the database (defense in depth)
+
+`TenantContext` (an `AsyncLocal`) holds the caller's organization for the request / hub invocation. A `DbConnectionInterceptor` runs on every connection the app opens: `SET ROLE costlive_app` (config `Database:AppRole`; empty disables) and `set_config('app.organization_id', <org or ''>, false)`. Postgres row-level security (spec 03 §5) then hides other organizations' rows even if a query forgets its filter. Migrations, seeding and identity lookups (user by subject, token hash lookups, invite accept, creating an organization) use `SystemDb`: the login role (table owner), no `SET ROLE`, so RLS does not apply.
+
+### 6.5 Accounts, team, devices (REST)
+
+| Method | Path | Who | Body | Response |
+|---|---|---|---|---|
+| GET | `/api/auth/config` | anyone | | `AuthConfig` |
+| GET | `/api/dev/users` | anyone, Dev mode | | `DevUser[] { email, displayName, organizationName, role }` (users with a membership) |
+| POST | `/api/dev/sign-in` | anyone, Dev mode | `{ email }` | `DevSignInResult { accessToken, expiresAt, user: { id, email, displayName } }`; a user with a pending invite is created on the spot; unknown → 404 |
+| GET | `/api/me` | user | | `Me { id, email, displayName, organization?: OrgMembership, organizations: OrgMembership[] }`, `OrgMembership { id, name, slug, role }` |
+| POST | `/api/organizations` | user | `{ name }` | 201 `Me`; creates an organization with the caller as owner |
+| GET | `/api/org/members` | viewer+ | | `MemberDto[] { id, userId?, email, name, role, isPending, invitedAt?, joinedAt? }`: members, then pending invites (`id` = invite id) |
+| POST | `/api/org/invites` | owner | `{ email, role }` (`owner`/`architect`/`viewer`) | 201 `InviteCreated { member: MemberDto, url }`; the link is `{App:PublicUrl}/invite/{token}`, valid 14 days, logged at Information (no email is sent, §6.7) |
+| DELETE | `/api/org/invites/{inviteId}` | owner | | 204 |
+| PATCH | `/api/org/members/{userId}` | owner | `{ role }` | `MemberDto`; 409 when it would leave no owner |
+| DELETE | `/api/org/members/{userId}` | owner | | 204; 409 for the last owner |
+| GET | `/api/invites/{token}` | anyone | | `InvitePreview { organizationName, email, role, expiresAt, status: "pending"\|"accepted"\|"revoked"\|"expired" }`; 404 unknown |
+| POST | `/api/invites/{token}/accept` | user | | `Me`; the user's email must match the invite (case-insensitive); 409 when not pending |
+| GET | `/api/org/devices` | architect+ | | `DeviceTokenDto[] { id, name, projectId?, projectName?, prefix, createdAt, createdBy?, lastUsedAt?, revokedAt? }` |
+| POST | `/api/org/devices` | architect+ | `{ name, projectId? }` | 201 `DeviceTokenCreated { device, token }`; the token is shown once (stored as SHA-256) |
+| DELETE | `/api/org/devices/{deviceId}` | architect+ | | 204; sets `revoked_at` |
+
+Every change here is written to `audit_log` (`membership`, `invite`, `device_token`, `share_link`).
+
+### 6.6 Configuration
+
+| Key | Default |
+|---|---|
+| `Auth:Mode` | `Dev` in Development, unset elsewhere (startup error) |
+| `Auth:Authority` / `Auth:MetadataAddress` | OIDC issuer / its discovery document |
+| `Auth:JwksUri` + `Auth:Issuer` | alternative to discovery |
+| `Auth:Audience` | unset = audience not validated |
+| `Auth:ClientId`, `Auth:Scope` | handed to the dashboard (`openid profile email`) |
+| `Auth:EmailClaim`, `Auth:NameClaim` | `email`, `name` |
+| `Auth:Dev:SigningKey`, `Auth:Dev:TokenHours` | dev key, `12` |
+| `App:PublicUrl` | `http://localhost:5174`: base of invite and share links |
+| `Database:AppRole` | `costlive_app` |
+
+### 6.7 Email (not built)
+
+Invites return their link and log it. To send mail, implement `IInviteNotifier` (default `LogInviteNotifier`) with a provider (e.g. Postmark, Resend, Azure Communication Services) and register it in `AuthSetup`; nothing else changes.
 
 ## 7. Versioned libraries and rate import (M10, UC7)
 
@@ -218,9 +301,32 @@ ProjectBenchmarkDto  { buildingType, name, lowPerSf, medianPerSf, highPerSf (× 
 - Excel sheets: `Summary` (label / value / note), `Divisions`, `Lines`, `Markups`, `Unpriced`, `Options`, `Carbon`; row 1 title, row 2 SAMPLE notice, row 4 headers.
 - PDF: QuestPDF, Community license (`QuestPDF.Settings.License` set in code; see `docs/architecture.md`), Letter, page x / y footer.
 
-## 10. Sharing (M11)
+## 10. Sharing with the contractor (M11, UC8)
 
-Reserved for M11 (GC share links, comments, proposed rate changes).
+Files: `Features/Sharing/`. Tables: spec 03 `share_links`, `project_comments`, `rate_proposals`, `project_rate_overrides`.
+
+A share link is a credential for one project. The link `{App:PublicUrl}/share/{token}` opens the dashboard's shared view without an account; the dashboard sends the token as its bearer for REST and the hub.
+
+| Method | Path | Who (§6.3) | Body | Response |
+|---|---|---|---|---|
+| GET | `/api/projects/{id}/share-links` | Write | | `ShareLinkDto[] { id, projectId, label, prefix, canComment, canProposeRates, expiresAt?, createdAt, lastUsedAt?, revokedAt? }` newest first |
+| POST | `/api/projects/{id}/share-links` | Write | `{ label, expiresInDays? (1–365, default 30; 0 = never), canComment, canProposeRates }` | 201 `ShareLinkCreated { link, url, token }`; the token is only returned here |
+| DELETE | `/api/projects/{id}/share-links/{linkId}` | Write | | 204; sets `revoked_at` |
+| GET | `/api/share/session` | share | | `ShareSession { projectId, projectName, organizationName, label, canComment, canProposeRates, expiresAt? }` |
+| GET | `/api/projects/{id}/comments` | Shared | | `ProjectCommentDto[]` oldest first |
+| POST | `/api/projects/{id}/comments` | Comment | `{ targetKind: "project"\|"division"\|"line", targetCode?, body (≤ 2,000), authorName? }` | 201 `ProjectCommentDto`; hub `CommentAdded` to `project:{id}` |
+| GET | `/api/projects/{id}/rate-proposals` | Shared | | `RateProposalDto[]` newest first |
+| POST | `/api/projects/{id}/rate-proposals` | Propose | `{ costItemCode, proposedRate (> 0), note?, authorName? }` | 201 `RateProposalDto`; code must exist in the pinned version; hub `RateProposalUpdated` |
+| POST | `/api/projects/{id}/rate-proposals/{proposalId}/accept` | Write | `{ note? }` | `RateProposalDto`; 409 unless pending |
+| POST | `/api/projects/{id}/rate-proposals/{proposalId}/reject` | Write | `{ note? }` | `RateProposalDto`; 409 unless pending |
+| GET | `/api/projects/{id}/rate-overrides` | Read | | `RateOverrideDto[] { costItemCode, description, unit, libraryRate, rate, note?, proposalId?, createdAt }` |
+| DELETE | `/api/projects/{id}/rate-overrides/{code}` | Write | | 204; re-prices |
+
+`ProjectCommentDto` and `RateProposalDto` are contracts (spec 01 §8) because the hub sends them. Share callers may also read `GET /api/projects/{id}` and `/estimate`; every other project endpoint is members only.
+
+**Accept = project rate override.** Accepting writes (or replaces) a row in `project_rate_overrides` for `(project, cost_item_code)` with the proposed rate, then re-prices (`kind = pricing`, description `Rate B2010.20 $48.00 → $44.50 (accepted from Smith Builders)`). `PricingContextLoader` replaces the pinned version's rate for overridden codes. Why not a new library version: a GC's number is about this job (site, market, their sub quotes), not the firm's library; overrides keep other projects untouched, survive a re-pin as long as the code exists (an override whose code the pinned version lacks is ignored), and are visible and removable per project. Promoting overrides into a library version is a later feature. Accept and reject write `audit_log` (`rate_proposal`, actions `accept` / `reject`, before/after with rates and the decision note); deleting an override writes `rate_override` `delete`.
+
+Author shown: members by their display name (`authorKind = "member"`); share callers by `authorName` (≤ 80 chars, falls back to the link label) with `authorKind = "guest"`.
 
 ## 11. Tests (`tests/CostLive.Api.Tests`)
 
@@ -260,3 +366,19 @@ M10 (`RatesAndReportingApiTests`):
 27. Excel export sums equal the `EstimateDto` to the cent; PDF export of the estimate and of a milestone are PDFs.
 28. Benchmarks are SAMPLE; the project benchmark is national × location factor with a position; unknown building type → 404.
 29. Migration `RatesAndReporting` upgrades an M9 database (versions, pinned projects, benchmarks, unique code per version).
+
+M11 (`AccountsAndSharingApiTests`; every other test signs in as Demo Firm's owner through `TestAuth`, tokens minted by the host's `DevTokenIssuer`, direct DB reads use `SystemDb`):
+30. No credential → 401 on REST and hub negotiate; health, `connector/latest`, `auth/config` stay public.
+31. Dev sign-in lists the seeded owner and architect, issues a token, `/api/me` shows the role; unknown email → 404. Dev mode outside Development and a non-Development host without OIDC refuse to start.
+32. Another organization gets 404 on every project route (detail, estimate, timeline, markups, rules, milestones, compare, export, benchmark, library versions, share links, comments, proposals, overrides) and on PATCH/PUT/POST; its list omits them.
+33. Libraries and imports are invisible across organizations (items, versions, template, import preview, commit → 404).
+34. Hub `WatchProject`, `RequestSelect`, `RequestHeatmap`, `ClearHeatmap` across organizations → "not found"; `Hello` → not accepted.
+35. Roles: viewer reads but gets 403 on writes and devices, "Not allowed" on select/heatmap, `Hello` refused; architect writes but can't invite.
+36. Every `/api/projects/{id}` route carries `ForProject` (the guard sees all of them).
+37. RLS: the app role (`current_user = costlive_app`) without a tenant sees no projects, rules, markups, events, members or users (SAMPLE items still readable); org B sees none of Demo Firm's rows and can't insert an audit row for it (WITH CHECK).
+38. Device tokens: shown once, stored as SHA-256, `Hello` + push on their project, refused on another project and for dashboard methods, 403 on REST, last used set, revoke → 401 and the open long-polling connection is cut, audit row.
+39. Share link: session, estimate, live `WatchProject`; markups/PATCH 403, another project 404, select refused; comment and proposal reach the architect live; accept → override, re-price (`accepted from …`), audit `accept`; second decide 409; reject audit; removing the override restores the total.
+40. Share permissions: read-only link can't comment or propose; viewers comment but can't propose; revoked and expired links → 401; expiry > 365 → 400.
+41. Invites: link, preview, wrong account 403, dev sign-in for an invitee, accept → role in that organization only, second accept 409; the last owner can't be demoted; owner promotes and removes; other organizations' members → 404.
+42. A user without an organization creates one and becomes its owner.
+43. Migration `AccountsAndSharing` upgrades an M10 database: memberships (`member` → architect), the Demo Firm architect, RLS on tenant tables (not `elements`), privileges for `costlive_app`.

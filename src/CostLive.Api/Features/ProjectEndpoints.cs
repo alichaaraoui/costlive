@@ -1,3 +1,4 @@
+using CostLive.Api.Auth;
 using CostLive.Api.Data;
 using CostLive.Api.Live;
 using CostLive.Api.Pricing;
@@ -12,10 +13,10 @@ public static class ProjectEndpoints
     {
         var g = app.MapGroup("/api/projects");
 
-        g.MapGet("", async (CostLiveDbContext db, ProjectStateStore store, ConnectionRegistry registry, CancellationToken ct) =>
+        g.MapGet("", async (Caller caller, CostLiveDbContext db, ProjectStateStore store, ConnectionRegistry registry, CancellationToken ct) =>
         {
             var projects = await db.Projects.AsNoTracking()
-                .Where(p => p.OrganizationId == DbSeeder.DemoOrgId)
+                .Where(p => p.OrganizationId == caller.Org)
                 .OrderBy(p => p.Name)
                 .ToListAsync(ct);
             var result = new List<ProjectSummary>();
@@ -26,21 +27,21 @@ public static class ProjectEndpoints
                     p.UpdatedAt, registry.StatusFor(p.Id)));
             }
             return Results.Ok(result);
-        });
+        }).RequireMember(OrgRole.Viewer);
 
         g.MapGet("/{id:guid}", async (Guid id, CostLiveDbContext db, ConnectionRegistry registry, CancellationToken ct) =>
         {
             var detail = await LoadDetailAsync(db, registry, id, ct);
             return detail is null ? Results.NotFound() : Results.Ok(detail);
-        });
+        }).ForProject(ProjectAccess.Shared);
 
-        g.MapPost("", async (CreateProject req, CostLiveDbContext db, ConnectionRegistry registry, TimeProvider clock, CancellationToken ct) =>
+        g.MapPost("", async (CreateProject req, Caller caller, CostLiveDbContext db, ConnectionRegistry registry, TimeProvider clock, CancellationToken ct) =>
         {
             var errors = new Dictionary<string, string[]>();
             if (string.IsNullOrWhiteSpace(req.Name)) errors["name"] = ["Name is required"];
             if (req.Budget is < 0) errors["budget"] = ["Budget cannot be negative"];
             if (!await db.LocationFactors.AnyAsync(f => f.Id == req.LocationFactorId, ct)) errors["locationFactorId"] = ["Unknown location factor"];
-            if (!await LibraryVisibleAsync(db, req.CostLibraryId, ct)) errors["costLibraryId"] = ["Unknown cost library"];
+            if (!await LibraryVisibleAsync(db, req.CostLibraryId, caller.Org, ct)) errors["costLibraryId"] = ["Unknown cost library"];
             if (errors.Count > 0) return Results.ValidationProblem(errors);
             var version = await LibraryVersions.LatestAsync(db, req.CostLibraryId, ct);
             if (version is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["costLibraryId"] = ["The library has no versions"] });
@@ -49,7 +50,7 @@ public static class ProjectEndpoints
             var project = new Project
             {
                 Id = Guid.CreateVersion7(),
-                OrganizationId = DbSeeder.DemoOrgId,
+                OrganizationId = caller.Org,
                 Name = req.Name.Trim(),
                 BuildingType = req.BuildingType,
                 CostLibraryId = req.CostLibraryId,
@@ -67,7 +68,7 @@ public static class ProjectEndpoints
 
             var detail = await LoadDetailAsync(db, registry, project.Id, ct);
             return Results.Created($"/api/projects/{project.Id}", detail);
-        });
+        }).RequireMember(OrgRole.Architect);
 
         g.MapPatch("/{id:guid}", async (Guid id, UpdateProject req, CostLiveDbContext db, ConnectionRegistry registry,
             LivePipeline pipeline, TimeProvider clock, CancellationToken ct) =>
@@ -80,7 +81,7 @@ public static class ProjectEndpoints
             if (req.Budget is < 0) errors["budget"] = ["Budget cannot be negative"];
             if (req.GfaOverrideSf is <= 0) errors["gfaOverrideSf"] = ["GFA override must be greater than 0"];
             if (req.LocationFactorId is { } lf && !await db.LocationFactors.AnyAsync(f => f.Id == lf, ct)) errors["locationFactorId"] = ["Unknown location factor"];
-            if (req.CostLibraryId is { } lib && !await LibraryVisibleAsync(db, lib, ct)) errors["costLibraryId"] = ["Unknown cost library"];
+            if (req.CostLibraryId is { } lib && !await LibraryVisibleAsync(db, lib, project.OrganizationId, ct)) errors["costLibraryId"] = ["Unknown cost library"];
             if (req.DesignStage is { } stage && !Enum.IsDefined(stage)) errors["designStage"] = ["Unknown design stage"];
             if (req.BudgetNearPercent is < 0 or >= 1) errors["budgetNearPercent"] = ["Near band must be at least 0 and below 1"];
             if (req.EscalationRate is < 0 or >= 1) errors["escalationRate"] = ["Escalation rate must be at least 0 and below 1"];
@@ -120,13 +121,13 @@ public static class ProjectEndpoints
 
             await pipeline.ApplyPricingChangeAsync(id, "Project settings updated", ct);
             return Results.Ok(await LoadDetailAsync(db, registry, id, ct));
-        });
+        }).ForProject(ProjectAccess.Write);
 
         g.MapGet("/{id:guid}/estimate", async (Guid id, LivePipeline pipeline, CancellationToken ct) =>
         {
             var estimate = await pipeline.CurrentEstimateAsync(id, ct);
             return estimate is null ? Results.NotFound() : Results.Ok(estimate);
-        });
+        }).ForProject(ProjectAccess.Shared);
 
         g.MapGet("/{id:guid}/timeline", async (Guid id, int? limit, CostLiveDbContext db, CancellationToken ct) =>
         {
@@ -140,7 +141,7 @@ public static class ProjectEndpoints
                 .ToListAsync(ct);
             points.Reverse(); // newest last
             return Results.Ok(points);
-        });
+        }).ForProject(ProjectAccess.Read);
 
         g.MapGet("/{id:guid}/markups", async (Guid id, CostLiveDbContext db, CancellationToken ct) =>
         {
@@ -148,7 +149,7 @@ public static class ProjectEndpoints
             var markups = await db.Markups.AsNoTracking().Where(m => m.ProjectId == id).OrderBy(m => m.SortOrder)
                 .Select(m => new MarkupDto(m.Name, m.Percent, m.SortOrder)).ToListAsync(ct);
             return Results.Ok(markups);
-        });
+        }).ForProject(ProjectAccess.Read);
 
         g.MapPut("/{id:guid}/markups", async (Guid id, List<MarkupDto> req, CostLiveDbContext db, LivePipeline pipeline,
             TimeProvider clock, CancellationToken ct) =>
@@ -171,11 +172,11 @@ public static class ProjectEndpoints
 
             await pipeline.ApplyPricingChangeAsync(id, "Markups updated", ct);
             return Results.Ok(req.OrderBy(m => m.SortOrder).ToList());
-        });
+        }).ForProject(ProjectAccess.Write);
     }
 
-    internal static Task<bool> LibraryVisibleAsync(CostLiveDbContext db, Guid libraryId, CancellationToken ct) =>
-        db.CostLibraries.AnyAsync(l => l.Id == libraryId && (l.OrganizationId == null || l.OrganizationId == DbSeeder.DemoOrgId), ct);
+    internal static Task<bool> LibraryVisibleAsync(CostLiveDbContext db, Guid libraryId, Guid organizationId, CancellationToken ct) =>
+        db.CostLibraries.AnyAsync(l => l.Id == libraryId && (l.OrganizationId == null || l.OrganizationId == organizationId), ct);
 
     internal static async Task<ProjectDetail?> LoadDetailAsync(CostLiveDbContext db, ConnectionRegistry registry, Guid id, CancellationToken ct)
     {

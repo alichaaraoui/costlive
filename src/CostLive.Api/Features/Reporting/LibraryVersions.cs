@@ -1,3 +1,4 @@
+using CostLive.Api.Auth;
 using CostLive.Api.Data;
 using CostLive.Api.Live;
 using Microsoft.EntityFrameworkCore;
@@ -89,22 +90,22 @@ public static class LibraryVersions
 
     public static void MapLibraryVersionEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/cost-libraries/{libraryId:guid}/versions", async (Guid libraryId, Guid? projectId, CostLiveDbContext db, CancellationToken ct) =>
+        app.MapGet("/api/cost-libraries/{libraryId:guid}/versions", async (Guid libraryId, Guid? projectId, Caller caller, CostLiveDbContext db, CancellationToken ct) =>
         {
-            var lib = await Visible(db, DbSeeder.DemoOrgId).AsNoTracking().SingleOrDefaultAsync(l => l.Id == libraryId, ct);
+            var lib = await Visible(db, caller.Org).AsNoTracking().SingleOrDefaultAsync(l => l.Id == libraryId, ct);
             if (lib is null) return Results.NotFound();
             Guid? pinned = projectId is { } pid
-                ? await db.Projects.Where(p => p.Id == pid && p.OrganizationId == DbSeeder.DemoOrgId).Select(p => (Guid?)p.CostLibraryVersionId).SingleOrDefaultAsync(ct)
+                ? await db.Projects.Where(p => p.Id == pid && p.OrganizationId == caller.Org).Select(p => (Guid?)p.CostLibraryVersionId).SingleOrDefaultAsync(ct)
                 : null;
             return Results.Ok(await ListAsync(db, [lib], pinned, ct));
-        });
+        }).RequireMember(OrgRole.Viewer);
 
         app.MapGet("/api/projects/{id:guid}/library-versions", async (Guid id, CostLiveDbContext db, CancellationToken ct) =>
         {
             var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, ct);
             if (project is null) return Results.NotFound();
             return Results.Ok(await ListAsync(db, await FamilyAsync(db, project, ct), project.CostLibraryVersionId, ct));
-        });
+        }).ForProject(ProjectAccess.Read);
 
         app.MapPut("/api/projects/{id:guid}/library-version", async (Guid id, PinLibraryVersion req, CostLiveDbContext db,
             ConnectionRegistry registry, LivePipeline pipeline, TimeProvider clock, CancellationToken ct) =>
@@ -132,6 +133,6 @@ public static class LibraryVersions
                 await pipeline.ApplyPricingChangeAsync(id, $"Rates → {Label(version.CostLibrary!.Name, version.Version)}", ct);
             }
             return Results.Ok(await ProjectEndpoints.LoadDetailAsync(db, registry, id, ct));
-        });
+        }).ForProject(ProjectAccess.Write);
     }
 }

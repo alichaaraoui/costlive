@@ -8,6 +8,10 @@ public static class DbSeeder
 {
     public static readonly Guid DemoOrgId = Guid.Parse("00000000-0000-0000-0000-00000000d001");
     public static readonly Guid DemoUserId = Guid.Parse("00000000-0000-0000-0000-00000000a001");
+    public const string DemoUserEmail = "demo@costlive.local";
+    /// <summary>M11: Demo Firm's architect (dev sign-in, fake driver default).</summary>
+    public static readonly Guid DemoArchitectId = Guid.Parse("00000000-0000-0000-0000-00000000a002");
+    public const string DemoArchitectEmail = "architect@costlive.local";
     public static readonly Guid DemoProjectId = Guid.Parse("00000000-0000-0000-0000-00000000b001");
     public static readonly Guid SampleLibraryId = Guid.Parse("00000000-0000-0000-0000-00000000c001");
     /// <summary>M10: version 1 of the SAMPLE library (fixed so migration RatesAndReporting and the seeder agree).</summary>
@@ -35,11 +39,11 @@ public static class DbSeeder
         var now = clock.GetUtcNow();
 
         db.Organizations.Add(new Organization { Id = DemoOrgId, Name = "Demo Firm", Slug = "demo", CreatedAt = now });
-        db.Users.Add(new User
-        {
-            Id = DemoUserId, OrganizationId = DemoOrgId, Email = "demo@costlive.local",
-            DisplayName = "Demo User", Role = "owner", CreatedAt = now,
-        });
+        // M11: the owner and an architect, both usable with dev sign-in (spec 04 §6).
+        db.Users.Add(new User { Id = DemoUserId, Email = DemoUserEmail, DisplayName = "Demo User", CreatedAt = now });
+        db.Users.Add(new User { Id = DemoArchitectId, Email = DemoArchitectEmail, DisplayName = "Avery Architect", CreatedAt = now });
+        db.OrganizationMembers.Add(new OrganizationMember { OrganizationId = DemoOrgId, UserId = DemoUserId, Role = "owner", CreatedAt = now });
+        db.OrganizationMembers.Add(new OrganizationMember { OrganizationId = DemoOrgId, UserId = DemoArchitectId, Role = "architect", CreatedAt = now });
 
         foreach (var (id, code, name, factor) in LocationFactors)
             db.LocationFactors.Add(new LocationFactor { Id = id, RegionCode = code, Name = name, Factor = factor, IsSample = true });

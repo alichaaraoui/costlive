@@ -18,7 +18,7 @@ namespace CostLive.Api.Tests;
 [Collection(ApiCollection.Name)]
 public sealed class RatesAndReportingApiTests(ApiFactory factory)
 {
-    private readonly HttpClient _http = factory.CreateClient();
+    private readonly HttpClient _http = factory.AuthedClient();
 
     // --- versions and escalation ---------------------------------------------------------------------------------
 

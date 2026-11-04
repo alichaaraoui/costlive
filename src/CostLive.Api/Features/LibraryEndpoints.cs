@@ -1,3 +1,4 @@
+using CostLive.Api.Auth;
 using CostLive.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,17 +8,17 @@ public static class LibraryEndpoints
 {
     public static void MapLibraryEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/cost-libraries", async (CostLiveDbContext db, CancellationToken ct) =>
+        app.MapGet("/api/cost-libraries", async (Caller caller, CostLiveDbContext db, CancellationToken ct) =>
             await db.CostLibraries.AsNoTracking()
-                .Where(l => l.OrganizationId == null || l.OrganizationId == DbSeeder.DemoOrgId)
+                .Where(l => l.OrganizationId == null || l.OrganizationId == caller.Org)
                 .OrderBy(l => l.Name)
                 .Select(l => new CostLibraryDto(l.Id, l.Name, l.Source, l.IsSample))
-                .ToListAsync(ct));
+                .ToListAsync(ct)).RequireMember(OrgRole.Viewer);
 
         // M10: items of one version; latest when versionId is omitted (spec 04 §7).
-        app.MapGet("/api/cost-libraries/{id:guid}/items", async (Guid id, string? search, string? unit, Guid? versionId, CostLiveDbContext db, CancellationToken ct) =>
+        app.MapGet("/api/cost-libraries/{id:guid}/items", async (Guid id, string? search, string? unit, Guid? versionId, Caller caller, CostLiveDbContext db, CancellationToken ct) =>
         {
-            if (!await ProjectEndpoints.LibraryVisibleAsync(db, id, ct)) return Results.NotFound();
+            if (!await ProjectEndpoints.LibraryVisibleAsync(db, id, caller.Org, ct)) return Results.NotFound();
             var version = versionId is { } vid
                 ? await db.CostLibraryVersions.AsNoTracking().SingleOrDefaultAsync(v => v.Id == vid && v.CostLibraryId == id, ct)
                 : await LibraryVersions.LatestAsync(db, id, ct);
@@ -35,12 +36,12 @@ public static class LibraryEndpoints
                 .Select(i => new CostItemDto(i.Code, i.Uniformat, i.Description, i.Unit, i.Rate, i.WasteFactor, i.CarbonFactor))
                 .ToListAsync(ct);
             return Results.Ok(items);
-        });
+        }).RequireMember(OrgRole.Viewer);
 
         app.MapGet("/api/location-factors", async (CostLiveDbContext db, CancellationToken ct) =>
             await db.LocationFactors.AsNoTracking()
                 .OrderBy(f => f.RegionCode)
                 .Select(f => new LocationFactorDto(f.Id, f.RegionCode, f.Name, f.Factor, f.IsSample))
-                .ToListAsync(ct));
+                .ToListAsync(ct)).RequireMember(OrgRole.Viewer);
     }
 }

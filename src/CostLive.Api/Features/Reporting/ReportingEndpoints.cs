@@ -1,3 +1,4 @@
+using CostLive.Api.Auth;
 using CostLive.Api.Data;
 using CostLive.Api.Live;
 using CostLive.Contracts;
@@ -54,13 +55,13 @@ public static class ReportingEndpoints
             return fmt == "pdf"
                 ? Results.File(EstimateReport.Pdf(header, estimate), EstimateReport.PdfType, $"{name}.pdf")
                 : Results.File(EstimateReport.Xlsx(header, estimate), EstimateReport.XlsxType, $"{name}.xlsx");
-        });
+        }).ForProject(ProjectAccess.Read);
     }
 
     private static void MapBenchmarkEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/benchmarks", async (CostLiveDbContext db, CancellationToken ct) =>
-            (await db.Benchmarks.AsNoTracking().OrderBy(b => b.Name).ToListAsync(ct)).Select(ToDto));
+            (await db.Benchmarks.AsNoTracking().OrderBy(b => b.Name).ToListAsync(ct)).Select(ToDto)).RequireMember(OrgRole.Viewer);
 
         app.MapGet("/api/projects/{id:guid}/benchmark", async (Guid id, CostLiveDbContext db, LivePipeline pipeline, CancellationToken ct) =>
         {
@@ -79,7 +80,7 @@ public static class ReportingEndpoints
             var position = perSf switch { null => null, var p when p < low => "below", var p when p > high => "above", _ => "within" };
             return Results.Ok(new ProjectBenchmarkDto(benchmark.BuildingType, benchmark.Name, low, median, high, factor,
                 benchmark.IsSample, benchmark.SourceNote, perSf, position));
-        });
+        }).ForProject(ProjectAccess.Read);
     }
 
     private static BenchmarkDto ToDto(Benchmark b) =>
