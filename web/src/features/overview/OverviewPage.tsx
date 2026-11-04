@@ -30,7 +30,7 @@ export function OverviewPage() {
             <DivisionChart estimate={estimate} breakdownHref={`${base}/breakdown`} />
             <div className="flex min-w-0 flex-col gap-5 lg:col-span-4">
               <TopDrivers estimate={estimate} onSelect={ctx.select} canSelect={ctx.live.canSelect} />
-              <ChangeFeed rows={mergeFeed(ctx.live.feed, timeline.data)} now={ctx.now} changesHref={`${base}/changes`} limit={5} />
+              <ChangeFeed rows={mergeFeed(ctx.live.feed, timeline.data)} now={ctx.now} changesHref={`${base}/changes`} limit={4} />
             </div>
           </div>
           <Suspense fallback={<Skeleton className="h-[320px] w-full rounded-[10px]" />}>

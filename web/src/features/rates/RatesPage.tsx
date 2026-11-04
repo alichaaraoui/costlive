@@ -101,7 +101,7 @@ function ItemBrowser({ libraryId, usedCodes }: { libraryId: string | undefined; 
           <Skeleton className="h-8 w-full" />
         </div>
       ) : (
-        <div className="max-h-[520px] overflow-auto border-t border-rule">
+        <div className="relative max-h-[520px] overflow-auto border-t border-rule">
           <table className="w-full min-w-[560px] border-collapse text-[13px]">
             <caption className="sr-only">Cost items</caption>
             <thead className="sticky top-0 bg-sheet">

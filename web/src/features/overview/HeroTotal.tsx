@@ -49,7 +49,7 @@ export function LastChange({ estimate, now, compact = false }: { estimate: Estim
     <p aria-live="polite" className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 ${compact ? 'text-[12px]' : 'text-[13px]'}`}>
       <span
         key={estimate.revision}
-        className={`rounded-[5px] px-1.5 py-0.5 font-medium transition-colors duration-700 ${flash ? 'bg-accent-wash' : 'bg-sheet-2'}`}
+        className={`rounded-[5px] bg-sheet-2 px-1.5 py-0.5 font-medium ${flash ? 'animate-chip-flash' : ''}`}
       >
         <Delta value={c.deltaCost} />
       </span>

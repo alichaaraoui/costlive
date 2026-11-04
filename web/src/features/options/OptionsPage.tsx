@@ -96,7 +96,7 @@ function OptionSet({ set }: { set: OptionSetDto }) {
         ))}
       </div>
       {alts.length > 0 && rows.length > 0 && (
-        <div className="overflow-x-auto px-6 pt-6 pb-5">
+        <div className="relative overflow-x-auto px-6 pt-6 pb-5">
           <table className="w-full min-w-[520px] border-collapse text-[13px]">
             <caption className="eyebrow pb-2 text-left text-[10.5px]">Where the difference comes from (direct cost vs {primary?.name ?? 'primary'})</caption>
             <thead>

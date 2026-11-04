@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { MousePointer2 } from 'lucide-react'
 import type { EstimateDto } from '../../types/contracts'
-import { formatMoney, formatMoneyCompact, formatPercent, formatQuantity } from '../../lib/format'
+import { formatMoney, formatMoneyCompact, formatQuantity, formatShare } from '../../lib/format'
 import { useChangedKeys } from '../../lib/motion'
 import { Card } from '../../components/Card'
 import { ShareBar, SourceBadge } from '../../components/ui'
@@ -51,7 +51,7 @@ export function TopDrivers({ estimate, onSelect, canSelect, compact = false }: {
                     {formatMoneyCompact(d.total)}
                   </span>
                   <span className="flex items-center gap-1 text-[11.5px] text-muted">
-                    <span className="num">{formatPercent(share)}</span>
+                    <span className="num">{formatShare(share)}</span>
                     <MousePointer2
                       size={12}
                       aria-hidden="true"

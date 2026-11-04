@@ -79,14 +79,14 @@ export function StatusPill({
       aria-label={label}
       title={label}
       data-tone={c.tone}
-      className={`inline-flex h-8 max-w-full min-w-0 items-center gap-2 rounded-full border border-rule bg-sheet pr-3 pl-2.5 text-[12.5px] ${reconnecting ? 'animate-pulse-soft' : ''}`}
+      className={`inline-flex h-8 max-w-full min-w-0 shrink-0 items-center gap-2 rounded-full border border-rule bg-sheet pl-2.5 text-[12.5px] ${compact ? 'max-sm:pr-2.5 sm:pr-3' : 'pr-3'} ${reconnecting ? 'animate-pulse-soft' : ''}`}
     >
       <span className="relative flex size-2 shrink-0" aria-hidden="true">
         {c.tone === 'live' && !reconnecting && <span className="animate-ring absolute inline-flex size-full rounded-full bg-good" />}
         <span className={`relative inline-flex size-2 rounded-full ${dot[c.tone]}`} />
       </span>
       <span aria-hidden="true" className="flex min-w-0 items-baseline gap-1.5 truncate">
-        <span className="font-medium text-ink">{reconnecting ? 'Reconnecting…' : c.state}</span>
+        <span className={`font-medium text-ink ${compact ? 'max-sm:hidden' : ''}`}>{reconnecting ? 'Reconnecting…' : c.state}</span>
         {c.model && !hideModel && (
           <span className={`truncate text-ink-2 ${compact ? 'hidden xl:inline' : ''}`}>
             <span className="text-faint">· </span>

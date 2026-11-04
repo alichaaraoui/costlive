@@ -72,6 +72,11 @@ export function formatPercent(fraction: number, digits = 1): string {
   return `${trimZeros(fixed)}%`
 }
 
+/** Share in a column, always one decimal so figures align: 0.02 → `2.0%`. */
+export function formatShare(fraction: number): string {
+  return `${(fraction * 100).toFixed(1)}%`
+}
+
 /**
  * Coverage never rounds up to 100%: 0.9996 → `99.9%`, and only exactly 1 reads `100%`.
  */

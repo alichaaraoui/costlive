@@ -13,6 +13,7 @@ import {
   formatRange,
   formatStage,
   formatStageShort,
+  formatShare,
 } from '../../lib/format'
 import { Card, PageHeader } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -37,7 +38,7 @@ function SummarySheet({ estimate }: { estimate: EstimateDto }) {
           {estimate.range && ` · likely ${formatRange(estimate.range.low, estimate.range.high)}`}
         </p>
       </div>
-      <div className="overflow-x-auto px-6 sm:px-8">
+      <div className="relative overflow-x-auto px-6 sm:px-8">
         <table className="w-full min-w-[520px] border-collapse text-[13px]">
           <caption className="sr-only">Cost by division</caption>
           <thead>
@@ -59,7 +60,7 @@ function SummarySheet({ estimate }: { estimate: EstimateDto }) {
                   </td>
                   <td className="num px-3 py-1.5 text-right text-ink">{formatMoney(d.total)}</td>
                   <td className="num px-3 py-1.5 text-right text-ink-2">{gfa > 0 ? formatPerSf(d.total / gfa) : '—'}</td>
-                  <td className="num py-1.5 pl-3 text-right text-muted">{formatPercent(d.total / estimate.directCost)}</td>
+                  <td className="num py-1.5 pl-3 text-right text-muted">{formatShare(d.total / estimate.directCost)}</td>
                 </tr>
               ))}
             <tr className="border-b border-rule">

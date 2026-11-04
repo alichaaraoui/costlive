@@ -103,7 +103,7 @@ export function CostTimeline({
     )
   } else if (view === 'table') {
     body = (
-      <div className="max-h-[var(--chart-h)] overflow-y-auto">
+      <div className="relative max-h-[var(--chart-h)] overflow-y-auto">
         <table className="w-full text-[13px]">
           <caption className="sr-only">Total cost over time</caption>
           <thead>

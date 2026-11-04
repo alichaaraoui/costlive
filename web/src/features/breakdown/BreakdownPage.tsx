@@ -8,6 +8,7 @@ import {
   formatPercent,
   formatQuantity,
   formatRate,
+  formatShare,
 } from '../../lib/format'
 import { useChangedKeys } from '../../lib/motion'
 import { PageHeader } from '../../components/Card'
@@ -159,6 +160,7 @@ function BreakdownTable({ estimate }: { estimate: EstimateDto }) {
             className="field pl-9"
           />
         </label>
+        <div className="-mx-1 max-w-full overflow-x-auto px-1">
         <Segmented
           label="Filter by source"
           value={source}
@@ -174,6 +176,7 @@ function BreakdownTable({ estimate }: { estimate: EstimateDto }) {
               ),
             }))}
         />
+        </div>
         <label className="ml-auto flex items-center gap-2 text-[12.5px] text-muted">
           Sort
           <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="field h-8 w-auto pr-8">
@@ -184,7 +187,7 @@ function BreakdownTable({ estimate }: { estimate: EstimateDto }) {
         </label>
       </div>
 
-      <div className="overflow-x-auto rounded-[10px] border border-rule bg-sheet">
+      <div className="relative overflow-x-auto rounded-[10px] border border-rule bg-sheet">
         <table className="w-full min-w-[820px] border-collapse">
           <caption className="sr-only">Cost breakdown by division and line</caption>
           <thead>
@@ -242,7 +245,7 @@ function BreakdownTable({ estimate }: { estimate: EstimateDto }) {
                     </th>
                     <td className="num px-3 py-3 text-right text-[13.5px] font-semibold whitespace-nowrap text-ink">
                       {formatMoney(d.total)}
-                      <span className="block text-[11px] font-normal text-muted">{formatPercent(share)} of direct</span>
+                      <span className="block text-[11px] font-normal text-muted">{formatShare(share)} of direct</span>
                     </td>
                     {showCarbon && (
                       <td className="num px-3 py-3 text-right text-[12.5px] whitespace-nowrap text-muted">

@@ -6,6 +6,7 @@ import {
   formatMoneyCompact,
   formatPercent,
   formatPerSf,
+  formatShare,
 } from '../../lib/format'
 import { useChangedKeys } from '../../lib/motion'
 import { Card } from '../../components/Card'
@@ -49,7 +50,7 @@ export function DivisionChart({ estimate, breakdownHref }: { estimate: EstimateD
             <li key={d.code}>
               <Link
                 to={`${breakdownHref}?open=${d.code}`}
-                aria-label={`${d.name}: ${formatMoney(d.total)}, ${formatPercent(share)} of direct cost. ${detail}`}
+                aria-label={`${d.name}: ${formatMoney(d.total)}, ${formatShare(share)} of direct cost. ${detail}`}
                 className={`group relative grid grid-cols-[34px_minmax(0,1fr)_76px_46px] items-center gap-x-3 rounded-[6px] px-2 py-[7px] hover:bg-sheet-2 focus-visible:bg-sheet-2 sm:grid-cols-[40px_minmax(120px,190px)_minmax(0,1fr)_84px_50px] ${changed.has(d.code) ? 'animate-row-flash' : ''}`}
               >
                 <span className="mono text-[11.5px] text-muted">{d.code}</span>
@@ -72,7 +73,7 @@ export function DivisionChart({ estimate, breakdownHref }: { estimate: EstimateD
                 <span className="num text-right text-[13px] font-medium text-ink" title={formatMoney(d.total)}>
                   {formatMoneyCompact(d.total)}
                 </span>
-                <span className="num text-right text-[12px] text-muted">{formatPercent(share)}</span>
+                <span className="num text-right text-[12px] text-muted">{formatShare(share)}</span>
               </Link>
             </li>
           )

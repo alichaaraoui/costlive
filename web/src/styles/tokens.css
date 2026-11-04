@@ -295,6 +295,15 @@
     background-color: transparent;
   }
 }
+@keyframes chip-flash {
+  0%,
+  40% {
+    background-color: var(--accent-wash-2);
+  }
+  100% {
+    background-color: var(--sheet-2);
+  }
+}
 @keyframes pulse-soft {
   0%,
   100% {
@@ -340,6 +349,9 @@
 .animate-row-flash {
   animation: row-flash 1.6s ease-out;
 }
+.animate-chip-flash {
+  animation: chip-flash 2.2s ease-out;
+}
 .animate-pulse-soft {
   animation: pulse-soft 1.2s ease-in-out infinite;
 }
@@ -358,6 +370,7 @@
   .animate-drawer-in,
   .animate-toast-in,
   .animate-row-flash,
+  .animate-chip-flash,
   .animate-pulse-soft,
   .animate-ring,
   .animate-skeleton {

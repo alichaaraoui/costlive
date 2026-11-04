@@ -35,7 +35,7 @@ export function KpiStrip({ estimate, unpricedHref, buildingType }: { estimate: E
           <>
             <span className="num">{formatArea(estimate.grossFloorAreaSf)} GFA</span>
             {b && estimate.costPerSf != null && (
-              <span className="mt-0.5 block">
+              <span className="mt-0.5 block whitespace-nowrap">
                 <span className="num">
                   Benchmark {formatPerSf(b.lowPerSf).replace('.00', '')}–{formatPerSf(b.highPerSf).replace('.00', '')}
                 </span>{' '}

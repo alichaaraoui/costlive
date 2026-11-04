@@ -181,10 +181,11 @@ Specs: 08
 
 Specs: 05 (rewritten), skill `dataviz`
 
-- [ ] New design system, light and dark
-- [ ] App shell: projects, overview, breakdown, options, changes, rates, reports, settings
-- [ ] Every M9–M11 feature in the UI
-- [ ] Embedded Revit layout redesigned for 360 px
+- [x] New design system, light and dark
+- [x] App shell: projects, overview, breakdown, options, changes, rates, reports, settings
+- [ ] Every M9–M11 feature in the UI (M9 fields done against fixtures; M10–M11 screens are designed placeholders until the endpoints in `web/src/api/pending.ts` exist)
+- [x] Embedded Revit layout redesigned for 360 px
+- [x] Demo mode (`?demo=1`, `/demo`): fixtures + simulated live feed and budget alerts
 
 ---
 
