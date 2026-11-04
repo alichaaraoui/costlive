@@ -44,7 +44,9 @@ public sealed class LiveClient : IAsyncDisposable
         SequenceCounter sequence,
         Action<long> requestSnapshot,
         Action<long[]> onSelect,
-        Action<string> onRejected)
+        Action<string> onRejected,
+        Action<HeatmapDto>? onHeatmap = null,
+        Action? onHeatmapCleared = null)
     {
         _hello = hello;
         _buffer = buffer;
@@ -66,6 +68,19 @@ public sealed class LiveClient : IAsyncDisposable
             try { _onSelect(ids ?? []); }
             catch (Exception ex) { FileLog.Error(ex, "SelectElements handler failed"); }
         });
+        // Heatmap and budget events (spec 06 §12): handlers only hand off to the session, which marshals onto Revit's thread.
+        _connection.On<HeatmapDto>(HubNames.ApplyHeatmap, heatmap =>
+        {
+            try { onHeatmap?.Invoke(heatmap); }
+            catch (Exception ex) { FileLog.Error(ex, "ApplyHeatmap handler failed"); }
+        });
+        _connection.On(HubNames.HeatmapCleared, () =>
+        {
+            try { onHeatmapCleared?.Invoke(); }
+            catch (Exception ex) { FileLog.Error(ex, "HeatmapCleared handler failed"); }
+        });
+        _connection.On<BudgetAlertDto>(HubNames.BudgetAlert, alert =>
+            FileLog.Info($"Budget alert: {alert.Status} at revision {alert.Revision}, total {alert.TotalCost:N2} vs budget {alert.Budget:N2}"));
         _connection.On(HubNames.ResyncRequested, () =>
         {
             FileLog.Info("Server requested a resync");

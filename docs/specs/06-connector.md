@@ -45,6 +45,7 @@ Tracking/DeltaFlusher.cs            background: buffer → ModelDelta every 300 
 Live/LiveClient.cs                  SignalR connection, Hello, pushes, handlers
 Live/RevitDispatcher.cs             ExternalEvent wrapper: run an action on Revit's thread
 Live/ConnectorSession.cs            one tracked document: tracker + buffer + flusher + client
+Live/HeatmapPainter.cs              view graphic overrides for ApplyHeatmap / HeatmapCleared (§12)
 UI/StatusBar.cs                     status bar text (Win32; the Revit API has no status bar call)
 UI/CostPane.xaml(.cs)               IDockablePaneProvider hosting WebView2
 Logging/FileLog.cs                  %AppData%\CostLive\logs\connector-yyyyMMdd.log
@@ -65,7 +66,7 @@ CostLive.addin                      manifest
 Collector: `new FilteredElementCollector(doc).WherePasses(new ElementMulticategoryFilter(supported)).WhereElementIsNotElementType()`.
 
 Exclude:
-- `OST_CurtainWallPanels`, `OST_CurtainWallMullions` (curtain walls are priced by wall area, never by panels; double counting otherwise);
+- unplaced rooms and areas (`SpatialElement.Location` is null);
 - elements in linked models (out of scope for the prototype);
 - elements whose `ViewSpecific` is true.
 
@@ -95,6 +96,22 @@ Quantities per category (Revit internal units are already feet: SF, CF, LF; no c
 | Structural foundations | | `HOST_VOLUME_COMPUTED` | | 1 | |
 | Stairs | | | | 1 | |
 | Railings | | | sum of `Railing.GetPath()` curve lengths | 1 | |
+| Curtain panels | `HOST_AREA_COMPUTED` | | | 1 | `Material` |
+| Curtain mullions | | | `CURVE_ELEM_LENGTH`, fallback `LocationCurve` length | 1 | |
+| Casework, plumbing fixtures, specialty equipment, generic models | `HOST_AREA_COMPUTED` when reported | `HOST_VOLUME_COMPUTED` when reported | | 1 | `Material` |
+| Toposolid | `HOST_AREA_COMPUTED` | `HOST_VOLUME_COMPUTED` | | 1 | `Material` |
+| Rooms | `Room.Area` | `Room.Volume` | `Room.Perimeter` | 1 | `FloorFinish`, `WallFinish`, `CeilingFinish`, `BaseFinish` (`ROOM_FINISH_FLOOR` / `_WALL` / `_CEILING` / `_BASE`, trimmed, omitted when empty), `HeightFt` (`Room.UnboundedHeight`, 3 decimals, invariant) |
+| Areas | `Area.Area` | | | 1 | `AreaScheme` (`Area.AreaScheme.Name`) |
+
+Since M9 curtain panels and mullions are sent: the curtain wall host is priced only for perimeter work (spec 02 appendix B rule 1), so panels and mullions don't double count.
+
+**Names of type-less elements:** rooms send `FamilyName = "Room"`, areas `"Area"`; `TypeName` is the `ROOM_NAME` parameter (falls back to `Element.Name`).
+
+**Material** (`Params["Material"]`): instance `MATERIAL_ID_PARAM`, else type `MATERIAL_ID_PARAM`, else the first layer with a material of a compound type (toposolid); the material element's `Name`.
+
+**Layers** (walls, floors, roofs, ceilings; spec 01 §7.1): `type is HostObjAttributes` → `GetCompoundStructure()` (null for curtain and stacked walls, in-place families) → `GetLayers()` in Revit order (exterior first for walls, top first for floors and roofs). Per layer: `Function` = `MaterialFunctionAssignment` name (layers with `None` or unknown functions are dropped), `Material` = `doc.GetElement(layer.MaterialId)?.Name`, `ThicknessFt` = `layer.Width` (0 for membranes), `AreaSf` = the element's `HOST_AREA_COMPUTED`, `VolumeCf` = area × width. Changing a type's structure or a layer material on the type modifies the type, so every instance is re-extracted (§5 step 3); renaming a `Material` element alone does not.
+
+**Design option set:** `DesignOptionSet` = name of the element `doc.GetElement(option.get_Parameter(OPTION_SET_ID).AsElementId())`; null for main-model elements.
 
 A missing parameter yields `0`, never an exception. `QuantityRules` (in Core) takes raw doubles/ints (nullable) and returns `Quantities` + `Params`, so it can be unit-tested without Revit. A missing *parameter* value (`Function`, `WallKind`, `Structural`, `WidthIn`, `HeightIn`) is omitted from `Params` rather than sent as `0`; `Function`/`WallKind` are sent only when they are one of the spec 01 §3 values (from the Revit enum names); `WidthIn`/`HeightIn` are rounded to 3 decimals, invariant culture.
 
@@ -162,5 +179,22 @@ Record the outcome in this spec.
 - [ ] Delete 10 windows, then undo: total returns to the exact previous value
 - [ ] Click a top driver: elements selected and zoomed
 - [ ] Stop the API, edit, restart the API: reconnects, snapshot, correct total
-- [ ] Curtain wall: panels/mullions not in the element count
+- [ ] Curtain wall: host priced for perimeter only; panels and mullions appear as their own lines (B2020.21–.29, B2020.23)
 - [ ] Revit stays responsive during all of the above (no UI freezes > 200 ms from the add-in)
+- [ ] M9: a compound wall shows assembly lines; editing a layer material in the type re-prices every instance
+- [ ] M9: rooms with finishes add C30 lines; a gross area scheme sets GFA
+- [ ] M9: heatmap colors the active view; clear removes every override; Undo reverts a heatmap
+
+## 12. Heatmap (M9)
+
+The dashboard calls `RequestHeatmap(projectId, metric)`; the server sends `ApplyHeatmap(HeatmapDto)` to `connector:{projectId}` (spec 04 §3) and `ClearHeatmap` → `HeatmapCleared`.
+
+`LiveClient` handles both on a SignalR thread and only hands them to `ConnectorSession`, which queues them on `RevitDispatcher` (hard rule 3). `Live/HeatmapPainter.cs` runs inside the `ExternalEvent` handler:
+
+1. The tracked document must be the active one, not read-only and not already in a transaction (`doc.IsModifiable`); the active view must allow overrides (`View.AreGraphicsOverridesAllowed()`). Otherwise log and do nothing.
+2. One transaction `CostLive heatmap`: reset the overrides this painter set earlier in that view, then per bucket an `OverrideGraphicSettings` with the bucket color (`#RRGGBB` → `Autodesk.Revit.DB.Color`) as projection and cut line color and as surface and cut foreground pattern color, using the document's solid fill pattern (`FillPatternElement` whose `GetFillPattern().IsSolidFill`); `view.SetElementOverrides(id, settings)` for every id that still exists. Commit; on error roll back and log.
+3. The painter remembers view → ids. `HeatmapCleared` opens one transaction `CostLive heatmap (clear)` that sets an empty `OverrideGraphicSettings` on every remembered id in every remembered view that still exists.
+
+This is the connector's only document change. It is view-only and undoable (one Undo step per heatmap). Overrides modify the view, not the elements, so `DocumentChanged` produces no deltas (views aren't a supported category). Budget alerts (`BudgetAlert`) are only logged by the connector in M9; the docked dashboard shows them.
+
+Compile-only on macOS; the manual checks are in §11.

@@ -234,4 +234,117 @@ public sealed class QuantityRulesTests
         Assert.False(QuantityRules.IsSupported("OST_Furniture"));
         Assert.True(QuantityRules.IsSupported(Categories.Walls));
     }
+
+    // --- M9: layers and new categories (spec 01 §7.1–7.2, spec 06 §4) ---------------------------------
+
+    [Theory]
+    [InlineData(Categories.Walls)]
+    [InlineData(Categories.Floors)]
+    [InlineData(Categories.Roofs)]
+    [InlineData(Categories.Ceilings)]
+    public void Compound_layers_get_the_element_area_and_area_times_width_volume(string category)
+    {
+        var raw = new RawElementValues
+        {
+            AreaSf = 200,
+            Layers =
+            [
+                new RawLayer("Finish1", " Masonry - Brick ", 0.3),
+                new RawLayer("Membrane", "Air Barrier", 0.01),
+                new RawLayer("structure", "Masonry - Concrete Masonry Units", 0.5),
+                new RawLayer("Finish2", "", 0.05),
+            ],
+        };
+
+        var layers = QuantityRules.Build(category, raw).Layers!;
+
+        Assert.Equal(
+        [
+            new LayerDto(LayerFunctions.Finish1, "Masonry - Brick", 0.3, 200, 60),
+            new LayerDto(LayerFunctions.Membrane, "Air Barrier", 0, 200, 0),
+            new LayerDto(LayerFunctions.Structure, "Masonry - Concrete Masonry Units", 0.5, 200, 100),
+            new LayerDto(LayerFunctions.Finish2, null, 0.05, 200, 10),
+        ], layers);
+    }
+
+    [Fact]
+    public void Layers_with_unknown_functions_are_dropped_and_none_left_means_null()
+    {
+        var raw = new RawElementValues { AreaSf = 10, Layers = [new RawLayer("None", "Paint", 0.01), new RawLayer(null, "X", 1)] };
+        Assert.Null(QuantityRules.Build(Categories.Walls, raw).Layers);
+        Assert.Null(QuantityRules.Build(Categories.Walls, new RawElementValues { Layers = [] }).Layers);
+        Assert.Null(QuantityRules.Build(Categories.Doors, new RawElementValues { Layers = [new RawLayer("Structure", "Wood", 0.1)] }).Layers);
+    }
+
+    [Fact]
+    public void Curtain_panels_take_area_and_material_and_mullions_take_length()
+    {
+        var panel = QuantityRules.Build(Categories.CurtainWallPanels, new RawElementValues { AreaSf = 35, LengthLf = 9, Material = "Glass" });
+        Assert.Equal(new Quantities(AreaSf: 35), panel.Q);
+        Assert.Equal(new Dictionary<string, string> { [ParamKeys.Material] = "Glass" }, panel.Params);
+
+        var mullion = QuantityRules.Build(Categories.CurtainWallMullions, new RawElementValues { AreaSf = 3, LengthLf = 14, Material = "Aluminum" });
+        Assert.Equal(new Quantities(LengthLf: 14), mullion.Q);
+        Assert.Null(mullion.Params);
+    }
+
+    [Theory]
+    [InlineData(Categories.Casework)]
+    [InlineData(Categories.PlumbingFixtures)]
+    [InlineData(Categories.SpecialtyEquipment)]
+    [InlineData(Categories.GenericModel)]
+    [InlineData(Categories.Toposolid)]
+    public void Family_categories_count_one_with_optional_area_volume_and_material(string category)
+    {
+        var r = QuantityRules.Build(category, new RawElementValues { AreaSf = 12, VolumeCf = 6, LengthLf = 4, Material = "Laminate" });
+        Assert.Equal(new Quantities(AreaSf: 12, VolumeCf: 6), r.Q);
+        Assert.Equal("Laminate", r.Params![ParamKeys.Material]);
+
+        var bare = QuantityRules.Build(category, new RawElementValues { Material = "  " });
+        Assert.Equal(new Quantities(), bare.Q);
+        Assert.Null(bare.Params);
+    }
+
+    [Fact]
+    public void Rooms_take_area_perimeter_volume_trimmed_finishes_and_height()
+    {
+        var r = QuantityRules.Build(Categories.Rooms, new RawElementValues
+        {
+            AreaSf = 400, PerimeterLf = 84, VolumeCf = 3800, UnboundedHeightFt = 9.50001,
+            FloorFinish = " Carpet Tile ", WallFinish = "Paint", CeilingFinish = "", BaseFinish = "Rubber Base",
+        });
+
+        Assert.Equal(new Quantities(AreaSf: 400, VolumeCf: 3800, LengthLf: 84), r.Q);
+        Assert.Equal(new Dictionary<string, string>
+        {
+            [ParamKeys.FloorFinish] = "Carpet Tile",
+            [ParamKeys.WallFinish] = "Paint",
+            [ParamKeys.BaseFinish] = "Rubber Base",
+            [ParamKeys.HeightFt] = "9.5",
+        }, r.Params);
+    }
+
+    [Fact]
+    public void Room_height_is_invariant_culture()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("fr-FR");
+            var r = QuantityRules.Build(Categories.Rooms, new RawElementValues { UnboundedHeightFt = 12.25 });
+            Assert.Equal("12.25", r.Params![ParamKeys.HeightFt]);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Fact]
+    public void Areas_take_area_and_scheme()
+    {
+        var r = QuantityRules.Build(Categories.Areas, new RawElementValues { AreaSf = 11_000, AreaScheme = "Gross Building" });
+        Assert.Equal(new Quantities(AreaSf: 11_000), r.Q);
+        Assert.Equal(new Dictionary<string, string> { [ParamKeys.AreaScheme] = "Gross Building" }, r.Params);
+    }
 }

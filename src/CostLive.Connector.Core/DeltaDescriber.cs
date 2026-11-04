@@ -18,6 +18,15 @@ public static class DeltaDescriber
         [Categories.StructuralFoundation] = ("structural foundation", "structural foundations"),
         [Categories.Stairs] = ("stair", "stairs"),
         [Categories.Railings] = ("railing", "railings"),
+        [Categories.CurtainWallPanels] = ("curtain panel", "curtain panels"),
+        [Categories.CurtainWallMullions] = ("mullion", "mullions"),
+        [Categories.Casework] = ("casework unit", "casework units"),
+        [Categories.PlumbingFixtures] = ("plumbing fixture", "plumbing fixtures"),
+        [Categories.SpecialtyEquipment] = ("specialty equipment item", "specialty equipment items"),
+        [Categories.GenericModel] = ("generic model", "generic models"),
+        [Categories.Toposolid] = ("toposolid", "toposolids"),
+        [Categories.Rooms] = ("room", "rooms"),
+        [Categories.Areas] = ("area", "areas"),
     };
 
     private static readonly ChangeKind[] KindOrder = [ChangeKind.Modified, ChangeKind.Added, ChangeKind.Removed];

@@ -117,9 +117,9 @@ uidoc.ShowElements(ids);
 - [ ] No API calls off Revit's thread (search for `Task.Run`, `await` followed by Revit calls, SignalR `On<…>` handlers touching `Document`).
 - [ ] No exception escapes an event handler or `Execute` (catch and log; an unhandled exception can take Revit down).
 - [ ] Family documents (`doc.IsFamilyDocument`) are refused on Connect.
-- [ ] Curtain panels and mullions excluded.
+- [ ] Curtain panels and mullions sent (M9); the curtain wall host is priced for its perimeter only.
 - [ ] Deleted ids resolved through the cache, unknown ids ignored.
-- [ ] No transactions anywhere in the prototype (read-only add-in).
+- [ ] No transactions anywhere except the heatmap painter (spec 06 §12), and that one only inside the ExternalEvent handler.
 - [ ] Add-in DLL dependencies checked against other add-ins (spec 06 §9).
 
 ## 8. Testing without Revit
