@@ -16,6 +16,12 @@ public sealed record ConnectorConfig
     public string DashboardUrl { get; init; } = DefaultDashboardUrl;
     public Guid ProjectId { get; init; } = DefaultProjectId;
 
+    /// <summary>
+    /// M11: device token from CostLive → Settings → Devices (<c>cld_…</c>), sent as the SignalR access token.
+    /// Required by any server outside Development; a dev API (Auth:Mode=Dev) also accepts a dev sign-in token here.
+    /// </summary>
+    public string? DeviceToken { get; init; }
+
     /// <summary>Ask the server for a newer connector on startup (spec 06 §13).</summary>
     public bool CheckForUpdates { get; init; } = true;
 
@@ -52,6 +58,7 @@ public sealed record ConnectorConfig
                 ServerUrl = string.IsNullOrWhiteSpace(loaded.ServerUrl) ? DefaultServerUrl : loaded.ServerUrl.Trim(),
                 DashboardUrl = string.IsNullOrWhiteSpace(loaded.DashboardUrl) ? DefaultDashboardUrl : loaded.DashboardUrl.Trim(),
                 ProjectId = loaded.ProjectId == Guid.Empty ? DefaultProjectId : loaded.ProjectId,
+                DeviceToken = string.IsNullOrWhiteSpace(loaded.DeviceToken) ? null : loaded.DeviceToken.Trim(),
             };
         }
         catch (Exception ex)

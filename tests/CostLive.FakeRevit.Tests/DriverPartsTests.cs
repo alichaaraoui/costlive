@@ -25,6 +25,46 @@ public class DriverPartsTests
         Assert.Equal(new DriverOptions("http://example.test:9000", Guid.Parse("11111111-2222-3333-4444-555555555555"),
             0.5, true, 500, true, false), o);
         Assert.True(DriverOptions.Parse(["--once"], out _)!.Once);
+        Assert.Equal("cld_abc", DriverOptions.Parse(["--token", "cld_abc"], out _)!.Token);
+        Assert.Equal("owner@firm.test", DriverOptions.Parse(["--as", "owner@firm.test"], out _)!.DevEmail);
+        Assert.Equal((null, "architect@costlive.local"), (DriverOptions.Parse([], out _)!.Token, DriverOptions.Parse([], out _)!.DevEmail));
+    }
+
+    [Fact]
+    public async Task Auth_uses_the_given_token_or_signs_in_as_the_dev_user()
+    {
+        var given = DriverOptions.Default with { Token = "cld_given" };
+        Assert.Equal("cld_given", await new DriverAuth(given).GetTokenAsync());
+
+        var stub = new StubHandler();
+        var auth = new DriverAuth(DriverOptions.Default with { DevEmail = "owner@firm.test" }, stub);
+        Assert.Equal("dev-jwt", await auth.GetTokenAsync());
+        Assert.Equal("dev-jwt", await auth.GetTokenAsync());
+        Assert.Equal(1, stub.Calls);
+        Assert.Equal("http://localhost:5080/api/dev/sign-in", stub.LastUri);
+        Assert.Contains("owner@firm.test", stub.LastBody);
+
+        var refused = new DriverAuth(DriverOptions.Default, new StubHandler(System.Net.HttpStatusCode.NotFound));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => refused.GetTokenAsync());
+        Assert.Contains("--token", ex.Message);
+    }
+
+    private sealed class StubHandler(System.Net.HttpStatusCode status = System.Net.HttpStatusCode.OK) : HttpMessageHandler
+    {
+        public int Calls;
+        public string? LastUri;
+        public string LastBody = "";
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Calls++;
+            LastUri = request.RequestUri?.ToString();
+            LastBody = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
+            return new HttpResponseMessage(status)
+            {
+                Content = new StringContent("""{"accessToken":"dev-jwt","expiresAt":"2026-11-04T00:00:00Z"}""", System.Text.Encoding.UTF8, "application/json"),
+            };
+        }
     }
 
     [Theory]
