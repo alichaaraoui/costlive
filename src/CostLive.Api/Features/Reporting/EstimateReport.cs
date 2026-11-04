@@ -382,7 +382,7 @@ public static class EstimateReport
             t.Header(hd =>
             {
                 foreach (var (text, right) in new[] { ("Code", false), ("Division", false), ("Total", true), ("$/SF", true), ("Share", true) })
-                    HeaderCell(hd.Cell(), text, right);
+                    HeaderCell(text == "Unit" ? hd.Cell().PaddingLeft(8) : hd.Cell(), text, right);
             });
             foreach (var d in e.Divisions)
             {
@@ -421,12 +421,12 @@ public static class EstimateReport
         {
             t.ColumnsDefinition(cd =>
             {
-                cd.ConstantColumn(58); cd.RelativeColumn(); cd.ConstantColumn(64); cd.ConstantColumn(26); cd.ConstantColumn(56); cd.ConstantColumn(78);
+                cd.ConstantColumn(58); cd.RelativeColumn(); cd.ConstantColumn(64); cd.ConstantColumn(34); cd.ConstantColumn(56); cd.ConstantColumn(78);
             });
             t.Header(hd =>
             {
                 foreach (var (text, right) in new[] { ("Code", false), ("Description", false), ("Quantity", true), ("Unit", false), ("Unit rate", true), ("Total", true) })
-                    HeaderCell(hd.Cell(), text, right);
+                    HeaderCell(text == "Unit" ? hd.Cell().PaddingLeft(8) : hd.Cell(), text, right);
             });
             foreach (var d in e.Divisions)
             {
@@ -437,7 +437,7 @@ public static class EstimateReport
                     BodyCell(t.Cell(), l.CostItemCode, muted: true);
                     BodyCell(t.Cell(), l.Description + (l.Source is { } s && s != LineSources.Type ? $"  ({s.ToLowerInvariant()})" : ""));
                     BodyCell(t.Cell(), Num(l.Quantity), right: true);
-                    BodyCell(t.Cell(), l.Unit, muted: true);
+                    BodyCell(t.Cell().PaddingLeft(8), l.Unit, muted: true);
                     BodyCell(t.Cell(), Money(l.UnitRate), right: true);
                     BodyCell(t.Cell(), Money(l.Total), right: true);
                 }
