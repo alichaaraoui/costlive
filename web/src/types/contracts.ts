@@ -294,4 +294,42 @@ export const HubNames = {
   BudgetAlert: 'BudgetAlert',
   ApplyHeatmap: 'ApplyHeatmap',
   HeatmapCleared: 'HeatmapCleared',
+  // M11 sharing (spec 01 §8)
+  CommentAdded: 'CommentAdded',
+  RateProposalUpdated: 'RateProposalUpdated',
 } as const
+
+// M11 · sharing (spec 01 §8) --------------------------------------------------------------------
+
+export type CommentTargetKind = 'project' | 'division' | 'line'
+export type AuthorKind = 'member' | 'guest'
+export type ProposalStatus = 'pending' | 'accepted' | 'rejected'
+
+export interface ProjectCommentDto {
+  id: string
+  projectId: string
+  targetKind: CommentTargetKind
+  targetCode?: string | null
+  body: string
+  authorName: string
+  authorKind: AuthorKind
+  createdAt: string
+}
+
+export interface RateProposalDto {
+  id: string
+  projectId: string
+  costItemCode: string
+  description: string
+  unit: string
+  currentRate: number
+  proposedRate: number
+  note?: string | null
+  status: ProposalStatus
+  authorName: string
+  authorKind: AuthorKind
+  createdAt: string
+  decidedAt?: string | null
+  decidedBy?: string | null
+  decisionNote?: string | null
+}

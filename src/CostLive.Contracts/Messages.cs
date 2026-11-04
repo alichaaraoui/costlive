@@ -57,4 +57,8 @@ public static class HubNames
     public const string BudgetAlert = "BudgetAlert";
     public const string ApplyHeatmap = "ApplyHeatmap";
     public const string HeatmapCleared = "HeatmapCleared";
+
+    // server → dashboards, M11 sharing (spec 01 §8)
+    public const string CommentAdded = "CommentAdded";
+    public const string RateProposalUpdated = "RateProposalUpdated";
 }

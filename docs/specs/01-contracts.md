@@ -220,3 +220,16 @@ Rooms and areas are never "unpriced": rooms are priced only through finish rules
 | `RequestHeatmap(projectId, metric)` | dashboard → server | metric `"cost"` or `"costPerSf"`; server answers by sending `ApplyHeatmap(HeatmapDto)` to the project's connectors |
 | `ClearHeatmap(projectId)` | dashboard → server | server sends `HeatmapCleared` to connectors |
 | `BudgetAlert(BudgetAlertDto)` | server → dashboards and connectors | sent once on the update whose `BudgetStatus` changes to `Near` or `Over` (and back to `Under`) |
+
+## 8. Sharing (M11, 2026-11-03, still schema v1)
+
+Additive: two records and two server → dashboard events, sent to group `project:{id}` (members watching the project and contractors on its share link). Connectors never receive them. REST shapes are spec 04 §10.
+
+| Event | Payload | When |
+|---|---|---|
+| `CommentAdded` | `ProjectCommentDto { id, projectId, targetKind ("project"\|"division"\|"line"), targetCode?, body, authorName, authorKind ("member"\|"guest"), createdAt }` | a comment is posted |
+| `RateProposalUpdated` | `RateProposalDto { id, projectId, costItemCode, description, unit, currentRate, proposedRate, note?, status ("pending"\|"accepted"\|"rejected"), authorName, authorKind, createdAt, decidedAt?, decidedBy?, decisionNote? }` | a proposal is created, accepted or rejected |
+
+`targetCode` is the UniFormat division code for `division` and the cost item code for `line`, null for `project`. Rates are `decimal` (numbers in JSON, spec 01 §1).
+
+Connector authentication (M11) is not part of the message shapes: the connector sends its device token as the SignalR access token (spec 04 §6, spec 06 §8). `Hello` is unchanged.
