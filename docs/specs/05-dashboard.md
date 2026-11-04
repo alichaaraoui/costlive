@@ -1,6 +1,6 @@
 # Spec 05: Dashboard
 
-`web/`: React 19 + TypeScript (strict) + Vite. Runs in the browser and inside Revit's docked pane (`?embed=revit`). Read skill `dataviz` before building any chart. Milestone M13 rewrote this spec together with the UI.
+`web/`: React 19 + TypeScript (strict) + Vite. Runs in the browser and inside Revit's docked pane (`?embed=revit`). Read skill `dataviz` before building any chart. Milestone M13 rewrote this spec together with the UI; M13 v3 replaced the drawing-sheet look (git tag `ui-v2-drawing-sheet`) with the quiet system below.
 
 ## 1. Stack
 
@@ -10,51 +10,59 @@
 | REST + cache | `@tanstack/react-query` |
 | Charts | `recharts` (timeline only, lazy-loaded); every other figure is plain HTML/SVG |
 | Styling | Tailwind CSS v4 on CSS-variable tokens (`styles/tokens.css`) |
-| Icons | `lucide-react`, 1.6 px stroke, wrapped in `components/Icons.tsx` |
-| Fonts | `@fontsource-variable/inter`, `@fontsource-variable/inter-tight`, `@fontsource/ibm-plex-mono` (self-hosted, no CDN) |
+| Icons | `lucide-react`, 1.5 px stroke, used sparingly (chevrons, menu, close, a few button glyphs); never in the nav |
+| Fonts | `@fontsource-variable/instrument-sans` (self-hosted, no CDN), one family for everything |
 | Routing | `react-router` |
 | Tests | Vitest + Testing Library |
 
 Vite dev server on 5174 proxies `/api` and `/hubs` (with `ws: true`) to `http://localhost:5080`, so the app always uses relative URLs.
 
-## 2. Design system
+## 2. Design system (v3, "quiet")
 
-The dashboard should read like a well-set drawing sheet: calm, precise, quiet until something changes.
+One idea: **one number first, everything else on demand.** The owner found v2 "very overwhelming for the eye" and "very claude looking" (warm paper, Inter, clay deltas, dashed SAMPLE badges, uppercase tracked labels, a bordered card on everything). v3 removes all of that. Rule for every later change: add nothing without removing something.
 
-**Surfaces and lines.** Warm paper page (`--paper`), slightly lighter sheets (`--sheet`) for panels, 1 px hairline rules (`--rule`, `--rule-strong`) instead of shadows. Panels: `rounded-[10px] border border-rule bg-sheet`, no shadow. Only floating layers (popovers, toasts, dialogs) carry `--pop`.
+**Surfaces and lines.** A white page. One very light grey (`--sheet-2`) only for subtle fills (active nav item, selected segment, hover rows, the import result box). No card boxes: sections are separated by whitespace and at most one hairline (`--rule`) above them (`Card` = `border-t border-rule pt-5`, no background, no radius). The overview has exactly one hairline. Only floating layers (popovers, toasts, dialogs) carry `--pop`.
 
-**Color.** Near-black ink (`--ink`, `--ink-2`, `--muted`, `--faint`). One accent, a deep blueprint ultramarine (`--accent`, `--accent-ink` for text, `--accent-wash` for quiet fills), used for links, the single chart series, active nav and primary buttons, nothing else. Semantic colors are reserved:
+**Color.** Cool neutral. Near-black ink and three greys carry all hierarchy. There is no accent hue: interactive elements are ink (`--accent*` tokens now resolve to ink; the primary button is black on white, white on black in dark mode; links are ink with a light underline that darkens on hover). Color appears **only for budget status**, muted and desaturated:
 
-| Token | Meaning | Used for |
-|---|---|---|
-| `--good` / `--near` + `--near-fill` / `--over` (+ `-wash`) | Budget status | Status chips, budget meter fill, toasts, embedded budget row |
-| `--dec` / `--inc` | Cost went down / up (diverging pair) | The ▲▼ glyph beside deltas, option delta bars |
-| `--series`, `--series-track`, `--grid`, `--axis` | Charts | Division bars, timeline line, share bars, confidence pips |
+| Token | Light | Dark | Used for |
+|---|---|---|---|
+| `--paper` / `--sheet` | `#ffffff` / `#ffffff` | `#161617` / `#161617` | page, popovers |
+| `--sheet-2` / `--sheet-3` | `#f5f5f6` / `#ebebed` | `#1f1f21` / `#2a2a2c` | subtle fills |
+| `--ink` / `--ink-2` | `#111111` / `#3c3c40` | `#ededee` / `#c9c9cc` | text, primary button |
+| `--muted` | `#6e6e73` | `#9b9ba0` | labels, secondary text (AA on both) |
+| `--faint` | `#a1a1a6` | `#6c6c71` | decoration only, never text |
+| `--rule` / `--rule-strong` | `#ececee` / `#d9d9dc` | `#262628` / `#353538` | hairlines, field borders |
+| `--good` / `--near` / `--over` | `#3d6b4f` / `#84662a` / `#9a4a42` | `#93b89f` / `#cfb27a` / `#d4958c` | budget status words and bar fill (`--near-fill` `#c4a66a` / `#a88f5c`) |
+| `--series` / `--series-track` | `#8e8e93` / `#f0f0f1` | `#77777c` / `#242426` | thin data bars |
+| `--focus` | `#111111` | `#ededee` | focus ring |
 
-Deltas never use status green/red: text stays ink, the sign is explicit (`+$46,344`, `−$12,400`) and a small clay ▲ or blue ▼ carries direction. Chart steps were validated with the dataviz validator against each mode's sheet surface (light `#fbfaf7`, dark `#1b1c1f`).
+Cost deltas are plain ink text with an explicit sign (`+$46,344`, `−$12,400`); no arrows, no colored glyphs (`--dec` / `--inc` resolve to ink). Import statuses, source tags, option tags and share-link states are grey words, not pills. Errors keep `--over` text.
 
-| Token | Light | Dark |
-|---|---|---|
-| paper / sheet | `#f6f4ef` / `#fbfaf7` | `#141517` / `#1b1c1f` |
-| ink / muted | `#18181a` / `#6b6960` | `#ecebe6` / `#94928a` |
-| rule | `#e2ded4` | `#2b2c31` |
-| accent / accent-ink | `#2a44b0` / `#2a44b0` | `#6a80ec` / `#9eadf7` |
-| good / near / over | `#1d7a3e` / `#8a5a00` / `#b1302a` | `#5cc27f` / `#e8b04b` / `#f0857d` |
-| dec / inc | `#2a44b0` / `#b4532a` | `#8b9cf2` / `#e0906b` |
+**Dark mode** is a neutral charcoal (not warm, not blue). It applies under `prefers-color-scheme: dark` (unless the user picked light) and under `[data-theme='dark']`. The theme switch lives in the account menu (and as a small icon on sign-in and the shared view); the choice is remembered in `localStorage` (`costlive-theme`); `applyStoredTheme()` runs before first paint.
 
-**Dark mode** is selected, not flipped: deep graphite, every step chosen for that surface. It applies under `prefers-color-scheme: dark` (unless the user picked light) and under `[data-theme='dark']`. The theme toggle (top bar, project list) writes `data-theme` on `<html>` and remembers the choice in `localStorage` (`costlive-theme`); `applyStoredTheme()` runs before first paint.
+**Type.** Instrument Sans Variable (400–700) for everything; `.num` gives tabular lining figures for all money and quantities; `.mono` keeps codes tabular with slight tracking (same face). Weights: 400 for nearly everything, 500 at most (buttons, a few names); nothing bold. Section labels (`.eyebrow`) are **sentence case, 12.5 px, regular, `--muted`**, no uppercase, no tracking. Scale:
 
-**Type.** Inter Variable for UI (14 px base, `cv11`/`ss03`), Inter Tight for display (hero number, page titles, `.display`), IBM Plex Mono for UniFormat and cost item codes (`.mono`). Section titles use `.eyebrow`: 11 px, 600, uppercase, 0.09 em tracking, muted. All money and quantities use `.num` (tabular, lining figures). The hero total is 56–68 px, weight 500, tight tracking: big and quiet.
+| Use | Size |
+|---|---|
+| Overview total | 64 px (phone) / 88 px, weight 400, −0.035 em |
+| Embedded total | 48 px |
+| Shared-view total, coverage figure | 40 px |
+| Option totals | 28 px |
+| Page title (`PageHeader`) | 24 px, 400 |
+| Budget sentence | 20 px |
+| Range line | 16 px |
+| Body, list rows | 14 px |
+| Secondary lines, table cells | 13 px |
+| Labels, meta | 12–12.5 px |
 
-**Shape.** Radii: 10 px panels, 7 px buttons and inputs (`.field`), 5–6 px badges, full for chips. Spacing rhythm: 20 px between panels, 24 px panel padding, 28 px page top.
+**Shape and rhythm.** Radii 6 px (buttons, fields, fills), 4 px (hover rows), full only for the avatar and status dots. Spacing steps of 4: 8 / 16 / 24 / 32 / 40 / 56 / 64. Page header → content 40 px; sections 48–64 px apart.
 
-**Motion** (all off under `prefers-reduced-motion`):
-- The live total tweens to its new value (650 ms ease-out, `useTweenedNumber`).
-- The latest-change delta chip washes accent for 2 s on a new revision.
-- Rows whose totals changed (divisions, lines, drivers) flash accent-wash for 1.6 s (`useChangedKeys`).
-- Panels, banners, toasts and popovers fade up 4 px; the connection dot has a slow ring while live.
+**Motion** (all off under `prefers-reduced-motion`): the live total tweens (650 ms ease-out, `useTweenedNumber`); the latest delta gets a 2 s grey wash on a new revision; changed rows flash `--accent-wash-2` (a light grey) for 1.6 s; panels and toasts fade up 4 px. No pulsing ring on the live dot (it only pulses while reconnecting).
 
-**Components** (`components/`): `Card` (panel with eyebrow title, subtitle, action), `PageHeader`, `Button`/`IconButton`, `StatusChip` (budget, icon + words + color), `SourceBadge` (Type / Assembly / Room / Allowance), `Delta`, `Segmented`, `ShareBar`, `Stat`, `ComingTag`, `Popover`, `Modal`, `Banner`, `EmptyState`/`ErrorState`, `Skeleton`/`SkeletonCard`, `StatusPill`, `SampleBadge` (dashed, every place sample data shows).
+**Components** (`components/`): `Card` (section with a hairline above, sentence-case title, subtitle, action), `PageHeader`, `Button` (`primary` black, `secondary` hairline, `ghost`, `link` underlined), `IconButton`, `ThemeToggle`, `StatusChip` (budget: small dot + words in the status color, no fill), `SourceBadge` (grey word), `Delta` (signed ink text), `Segmented` (quiet text options, the chosen one on `--sheet-2`), `ShareBar` (2 px), `Stat`, `ComingTag` (grey words), `Popover`, `Modal`, `Banner` (light status wash, no border), `EmptyState`/`ErrorState`, `Skeleton`, `StatusPill` (dot + one word), `SampleBadge` (grey words "Sample rates", used once per surface).
+
+**SAMPLE labeling** (CLAUDE.md rule 8) is said once per surface in quiet grey words instead of a badge on every number: the sidebar footer (`Sample rates`, with library and index date in its tooltip), the embedded pane footer, the Library header strip and version rows, the report's title block, the shared view's title block, the cost-item picker and the location setting.
 
 ## 3. Layout
 
@@ -72,14 +80,15 @@ web/src/
   live/                     connection.ts, useLiveEstimate.ts (§5)
   lib/                      format, budget, theme, motion, categories, demoFlag, useNow
   demo/                     DemoServer, DemoHub, demo transport, installDemo (§8)
-  features/shell/           ProjectRoute, ProjectContext, AppShell (rail + top bar), HeatmapControl, Toasts
-  features/overview/        OverviewPage, HeroTotal, BudgetGauge, KpiStrip, DivisionChart
+  features/shell/           ProjectRoute, ProjectContext, AppShell (sidebar + top bar), HeatmapControl (HeatmapLink, HeatmapToggle), Toasts
+  features/overview/        OverviewPage, HeroTotal (total, range line, context line), BudgetGauge (sentence + bar), DivisionChart
   features/breakdown/       BreakdownPage
   features/options/         OptionsPage
   features/changes/         ChangesPage, ChangeFeed, CostTimeline
   features/drivers/         TopDrivers
-  features/unpriced/        UnpricedPage, AssignCostItemDialog
-  features/rates/           RatesPage
+  features/library/         LibraryPage (tabs: Rates · Mapping)
+  features/unpriced/        UnpricedPage (Mapping tab), AssignCostItemDialog
+  features/rates/           RatesPage (Rates tab)
   features/reports/         ReportsPage
   features/settings/        SettingsPage (tabs), TeamSettings, DeviceSettings, ShareLinkSettings, parts
   features/auth/            SignInPage, AuthPages (RequireAuth, callback, invite), UserMenu, AuthFrame
@@ -101,11 +110,11 @@ web/src/
 | `/` | Project list (name, total, $/SF, connector status). One project → redirect to it |
 | `/demo` | Turns demo mode on and opens the Demo Building (§8) |
 | `/projects/:id` | Overview |
-| `/projects/:id/breakdown` | Breakdown (`?open=B20` opens and scrolls to a division) |
+| `/projects/:id/breakdown` | Breakdown (`?open=B20` opens and scrolls to a division; `?view=drivers` shows top drivers) |
 | `/projects/:id/options` | Design options |
 | `/projects/:id/changes` | Changes |
-| `/projects/:id/unpriced` | Unpriced types / mapping |
-| `/projects/:id/rates` | Rates |
+| `/projects/:id/library` | Library (`?tab=mapping` for unpriced types; default Rates) |
+| `/projects/:id/rates`, `/unpriced` | Redirect to Library `?tab=rates` / `?tab=mapping` |
 | `/projects/:id/reports` | Reports |
 | `/projects/:id/review` | Review: contractor comments and rate proposals |
 | `/projects/:id/settings` | Settings (`?tab=team` \| `devices` \| `share`) |
@@ -113,40 +122,41 @@ web/src/
 
 `/` and every `/projects/*` route sit under the `RequireAuth` layout route (skipped in demo mode). `ProjectRoute` wraps every project screen in `ProjectProvider` (one live connection, project query, timeline, heatmap state, toasts) and renders either the `AppShell` or the embedded layout. All screens except Overview are lazy-loaded.
 
-**Shell.** Left rail: logo, project switcher (popover listing `/api/projects`), nav grouped *Estimate* (Overview, Breakdown, Options, Changes), *Model* (Unpriced, count badge), *Library* (Rates, Reports), *Contractor* (Review, badge = proposals waiting), Settings at the bottom, then the library name, SAMPLE badge and cost index date. Rail is 232 px from 1024 px, icons-only (68 px) from 768 px, a drawer under 768 px. Top bar (sticky, paper with blur): connection pill `● Revit connected · Demo Building.rvt · updated 12s ago` (state only on phones), DEMO tag in demo mode, budget status chip, **Color model** heatmap control, theme toggle, user menu (initials; popover with name, email, firm + role, *Sign out*; also on the project list). A skip link jumps to `#main`.
+**Shell.** Sidebar (220 px from 1024 px; a drawer opened from a menu button below that): the `CostLive` wordmark, then plain text links with no icons: Overview, Breakdown, Options, Changes, Library, Reports, and Review only when the project has rate proposals or comments or a share link exists. Settings sits at the bottom, under it one quiet note `Sample rates` when the library is sample data. Counts appear only where there is something to act on: Library (unpriced types) and Review (proposals waiting). Top bar (sticky, white, no border): the project name as the project switcher (popover listing `/api/projects`), the connection as a small dot and one word (`Live`, `Revit offline`, `Waiting for Revit`, `Connecting…`; the full `Revit connected · model · updated 12s ago` is the tooltip and accessible name), and the avatar with the account menu (name, email, firm · role, theme, *Sign out*). No budget chip, no DEMO tag, no Color model button. A skip link jumps to `#main`.
 
 ### Overview
 
-1. **Hero** (8/12): eyebrow *Estimated total cost*, stage chip, SAMPLE; total compact (`$9.96M`, full value in `title` and as a smaller line under it), last-change delta + age (`▲ +$46,344 since the last change · 2 min ago`); **range band**: one scale with the accuracy range as a band, the estimate as a dot and the budget as a hairline tick (budget label above, range ends below), caption `Likely $8.46M – $11.95M at Schematic Design (−15% / +20%)`. No `range` → the band is hidden.
-2. **Budget** (4/12): status chip, plain headline (`Over budget by $214k`, `Near budget: $143k left`, `Under budget by $1.10M`, `No budget set` + *Set a budget →*), `98.6% of the $10.10M budget`, meter (fill colored by status, hatched near band = the 3% under budget, hairline budget tick), legend for the hatch.
-3. **Key figures** strip (hairline-divided): Cost per SF (+ GFA, + SAMPLE benchmark when `/api/benchmarks` answers), Model priced (`98.8%` + link `3 types unpriced (9 elements) →`), Embodied carbon (`1,705 tCO₂e`, `38.7 kg/SF · A1–A3`, SAMPLE), Elements (revision, priced count).
-4. **Cost by division** (8/12): horizontal bars, UniFormat order, mono code, name, bar (4 px rounded data end), compact value at the tip column, share of direct cost; hover/focus tooltip with full value, lines, $/SF and carbon; each row links to the breakdown with that division open. Ledger below: direct cost, each markup with %, total.
-5. Right column (4/12): **Top cost drivers** (5 lines: rank, description, source badge, quantity and element count, share bar, total; click selects in Revit) and **Recent changes** (5 newest, `All →` to Changes).
-6. **Cost over time**: step line of the total per revision with the budget as a reference line; chart / table toggle.
+Three things, left aligned, max 1000 px:
+
+1. **The total**: label *Estimated total*, the compact total very large and light (`$9.96M`, full value in `title`), one quiet line beneath with the range and stage (`Likely $8.46M – $11.95M · Schematic design`; the full values and stage are in its `title`), then the last change as a small grey line (`+$46,344 since the last change · 2 min ago`). Below it one small grey context line: `$226.29 per SF · 98.8% priced`, followed by the coverage link `3 types unpriced (9 elements)` (to Library › Mapping) **only when there are unpriced types**, and the text action **Color model in Revit** (the heatmap popover; reads `Model colored by total cost` while on). No `range` → the line shows the full total instead.
+2. **Budget** (beside the total from 1024 px, under it below): one sentence (`$143k under the $10.10M budget`, `$214k over the $10.10M budget`, `No budget set. Set a budget`) with the status word (`Near budget`, small dot, status color) and one thin bar (3 px fill in the status color on a hairline track, a short ink tick at the budget; `role="meter"`).
+3. **Cost by division** (after the page's single hairline): a quiet list in UniFormat order: code, name, a 2 px grey bar, compact value, share of direct cost; the row's detail (lines, $/SF, carbon) is its tooltip and accessible name; each row links to the breakdown with that division open. One grey line under it: direct cost · markups · total.
+
+Everything else left the overview: top drivers → Breakdown (*Top drivers* view), carbon → Breakdown (*Carbon* column toggle), $/SF and priced share → the context line, element count and benchmark → gone from the overview, the change feed and cost timeline → Changes. Estimate warnings, if any, are a small grey disclosure at the end.
 
 ### Breakdown
 
-Toolbar: search (item, code or division), source filter (All / Type / Assembly / Room / Allowance with counts), sort (UniFormat order, highest cost, most carbon). One table: division rows (expand/collapse, code, name, line count, total, share, carbon) and line rows (description + code, source badge, quantity + unit, unit rate, total, carbon in tonnes, select-in-Revit button with element count). Searching or filtering expands every matching division. Footer: direct cost, markups, total. Expand all / collapse all.
+Header segmented control: **By division** · **Top drivers** (`?view=drivers`). *Top drivers* is the five largest lines (rank, description, source word, quantity and element count, a 2 px share bar, total and share); clicking one selects its elements in Revit. *By division*: toolbar with search (item, code or division), source filter (All / Type / Assembly / Room / Allowance with counts), sort (UniFormat order, highest cost, most carbon when carbon is on), and two quiet text toggles: **Carbon** (adds the carbon column, `aria-pressed`) and *Expand all / Collapse all*. One borderless table: division rows (expand/collapse, code, name, line count, total, share) and line rows (description + code, source word, quantity + unit, unit rate, total, carbon when on, *Select n* in Revit). Searching or filtering expands every matching division. Footer: direct cost, markups, total.
 
 ### Options
 
-One section per `optionSets` entry: a one-line answer (`Metal panel instead of brick veneer: −$184k`), option tiles side by side (name, Primary / Lowest tags, total, delta vs primary with %, element count) and a table *Where the difference comes from*: division rows × alternative options, each cell a diverging bar (blue left = cheaper, clay right = dearer, gray zero line) plus the delta; last row *Total with markups*. No option sets → empty state explaining design options; `optionSets` missing (v1 API) → "isn't on this server yet".
+One section per `optionSets` entry: a one-line answer (`Metal panel instead of brick veneer: −$184k`), options side by side as columns without boxes (name with a grey *Primary* / *Lowest* word, total, delta vs primary with %, element count) and a table *Where the difference comes from*: division rows × alternative options, each cell a thin grey diverging bar around a hairline zero (left = cheaper, right = dearer) plus the signed delta; last row *Total with markups*. No option sets → empty state explaining design options; `optionSets` missing (v1 API) → "isn't on this server yet".
 
 ### Changes
 
-Summary strip (changes recorded, added cost, removed cost), the timeline at 300 px, and the full change log (live feed merged with `/timeline`, filter All / Model edits / Pricing).
+Three figures without boxes (changes recorded, added cost, removed cost), the timeline at 300 px (one 1.5 px ink-2 step line, dashed budget line), and the full change log (live feed merged with `/timeline`, filter All / Model edits / Pricing).
 
-### Unpriced / mapping
+### Library
 
-Coverage header (`98.8% of the model is priced. 3 types unpriced (9 elements) are left out of the total.`, bar, target note). One row per unpriced type: category eyebrow, type, family, element count, *Select* in Revit; on the right the `suggestions` (description, code, confidence as 4 pips + `Strong / Likely / Weak match · 82%`, reason) each with **Accept** (primary for the best). Accept POSTs an exact-type `CreateMappingRule` (quantity source from the category's first allowed unit) and the row shows *Repricing the model…* until the next `EstimateUpdated`. *Choose a different item…* / *Assign…* opens `AssignCostItemDialog` (search, units filtered by category, quantity source from the unit).
+One page, two tabs in the header: **Rates** (default) and **Mapping** (with the unpriced count). Both are the former pages without their own headers.
 
-### Rates
+**Mapping.** Coverage header (`98.8% of the model is priced. 3 types unpriced (9 elements) are left out of the total.`, bar, target note). One row per unpriced type (rows divided by hairlines, no boxes): category label, type, family, element count, *Select in Revit*; on the right the `suggestions` (description, code, confidence as 4 short dashes + `Strong / Likely / Weak match · 82%`, reason) each with **Accept** (primary for the best). Accept POSTs an exact-type `CreateMappingRule` (quantity source from the category's first allowed unit) and the row shows *Repricing the model…* until the next `EstimateUpdated`. *Choose a different item…* / *Assign…* opens `AssignCostItemDialog` (search, units filtered by category, quantity source from the unit).
 
-Library strip (library + pinned version + SAMPLE, cost index date or escalation midpoint, location factor), cost item browser (items of the pinned version, `?versionId=`; marks items used in the estimate). *Import your rates* (UC7): drop zone or *Choose file* (.xlsx), cost index date, "the sheet is the whole library" (replace vs merge), *Template* download; upload → *Review the import* (counts added / changed / removed / same / errors / warnings, a diff table filtered Changes · Issues · All rows with old → new rate and row issues, removed items struck through) → *Save as vN* (disabled while there are errors) → *Upgrade project to vN*. *Library versions*: the project's library family (`GET /projects/{id}/library-versions`), pinned tag, *Upgrade* for newer versions and *Use* for older ones (`PUT /projects/{id}/library-version`, re-prices live).
+**Rates.** Library strip (library + pinned version + `Sample rates`, cost index date or escalation midpoint, location factor), cost item browser (items of the pinned version, `?versionId=`; marks items used in the estimate). *Import your rates* (UC7): a dashed drop zone or *Choose file* (.xlsx), cost index date, "the sheet is the whole library" (replace vs merge), *Template* download; upload → *Review the import* (counts added / changed / removed / same / errors / warnings, a diff table filtered Changes · Issues · All rows with old → new rate and row issues, removed items struck through) → *Save as vN* (disabled while there are errors) → *Upgrade project to vN*. *Library versions*: the project's library family (`GET /projects/{id}/library-versions`), pinned tag, *Upgrade* for newer versions and *Use* for older ones (`PUT /projects/{id}/library-version`, re-prices live).
 
 ### Reports
 
-Printable estimate summary laid out like a sheet with a title block (stage, revision, date, library, data). **Print summary** works now (`window.print()`, rail and controls hidden by `@media print`). Header PDF / Excel download the current estimate (`GET /projects/{id}/export`); the *Exports* card downloads the current estimate or any milestone. Milestones: list (stage, revision, date, library, delta vs now), *Freeze current* (name + SD/DD/CD/Concept/Custom), compare any milestone with another or with the current estimate by division (expand a division for its line deltas, quantities A → B), markup deltas and total.
+Printable estimate summary laid out like a sheet with a title block (stage, revision, date, library, data). The header has one button, **Print summary** (`window.print()`, sidebar and controls hidden by `@media print`). The *Exports* section downloads PDF or Excel for the current estimate or any milestone (`GET /projects/{id}/export`). Milestones: list (stage, revision, date, library, delta vs now), *Freeze current* (name + SD/DD/CD/Concept/Custom), compare any milestone with another or with the current estimate by division (expand a division for its line deltas, quantities A → B), markup deltas and total.
 
 ### Settings
 
@@ -158,7 +168,7 @@ Two-column groups (explanation left, controls right): Budget (with the near band
 
 ### Review (`/projects/:id/review`)
 
-Two cards. **Rate proposals** (Waiting · Decided filter): code + description, `$41.86 → $38.50 / SF (−8.0%)`, author (contractor marked), age, note; architects get an optional note field, **Accept {code}** and **Reject**. Decided rows say who decided and when; an accepted one whose override is still active shows *Project rate override active.* and *Remove override* (`DELETE …/rate-overrides/{code}`, re-prices). **Comments**: author, age, target (*Whole estimate*, *Division B20 · Exterior Enclosure*, *Line …*), body; members post replies on the whole estimate. `CommentAdded` / `RateProposalUpdated` (contracts §8) patch both lists and the rail badge live; accepting re-prices through the normal `EstimateUpdated`.
+Two sections side by side. **Rate proposals** (Waiting · Decided filter): code + description, `$41.86 → $38.50 / SF (−8.0%)`, author (contractor marked), age, note; architects get an optional note field, **Accept {code}** and **Reject**. Decided rows say who decided and when; an accepted one whose override is still active shows *Project rate override active.* and *Remove override* (`DELETE …/rate-overrides/{code}`, re-prices). **Comments**: author, age, target (*Whole estimate*, *Division B20 · Exterior Enclosure*, *Line …*), body; members post replies on the whole estimate. `CommentAdded` / `RateProposalUpdated` (contracts §8) patch both lists and the sidebar count live; accepting re-prices through the normal `EstimateUpdated`.
 
 ## 4a. Sign-in and session (M11, spec 04 §6)
 
@@ -173,7 +183,7 @@ Two cards. **Rate proposals** (Waiting · Decided filter): code + description, `
 
 No account and no shell. The token from the URL becomes the bearer (`setShareToken`, share mode) for REST and a fresh hub connection, and is dropped when leaving the view. `GET /api/share/session` gives project, firm, label, permissions and expiry; 401/404 (revoked or expired) → *This link has expired or was revoked*.
 
-- Header: logo, *Shared by {firm}*, live state (`Live · updated 12s ago` / Reconnecting / Offline), theme toggle. Title block: *Shared estimate · {label}*, project name, a sentence on what the link allows, SAMPLE badge, *Link valid until …*.
+- Header: the `CostLive` wordmark, *Shared by {firm}*, live state (`Live · updated 12s ago` / Reconnecting / Offline), theme toggle. Title block: *Shared estimate · {label}*, project name, a sentence on what the link allows, `Sample rates, not a licensed cost database`, *Link valid until …*.
 - Summary: estimated total (compact, full in `title`), likely range, $/SF + GFA, direct cost, budget chip, revision + library + rate date.
 - Breakdown: divisions (expand, total, share; comment button) and lines (description + code, quantity, unit rate, total; comment and *Propose a rate* buttons; *rate proposed* marker while one is waiting). Read-only otherwise: no select-in-Revit, heatmap, settings or exports.
 - Side: *Proposed rates* (status Waiting/Accepted/Rejected, architect's note) when the link allows proposals; *Comments* with *Comment* on the whole estimate when it allows comments.
@@ -196,23 +206,23 @@ No account and no shell. The token from the URL becomes the bearer (`setShareTok
 
 | State | Shows |
 |---|---|
-| Loading | Skeleton panels matching the overview layout (`aria-busy`) |
-| No model yet (`revision = 0`) | Dashed panel with a line drawing: "Open your model in Revit and click Connect", plus the fake driver command and a demo link in Development |
+| Loading | Skeleton lines matching the overview layout (`aria-busy`) |
+| No model yet (`revision = 0`) | A hairline section with a line drawing: "Open your model in Revit and click Connect", plus the fake driver command and a demo link in Development |
 | Connector offline, estimate exists | Amber banner "Revit disconnected. Showing the last estimate from 3 min ago."; select and heatmap controls disabled, everything else readable |
-| Hub reconnecting | Status pill pulses ("Reconnecting…"); data stays |
+| Hub reconnecting | The live dot pulses ("Reconnecting…"); data stays |
 | Hub offline with data | Red banner "Live updates paused…" with *Retry now* |
 | Server unreachable, no data | Panel error with Retry, never a blank screen |
 | Project details failed | Red banner with Retry above the content |
-| v1 estimate (no §7 fields) | Range band, carbon, option sets, suggestions and source badges hide or explain themselves; budget status is derived from `variance` with the 3% near band |
-| Endpoint not built yet (404/405/501/unreachable) | Designed placeholder with a `ComingTag` (e.g. `Arrives with M10`) |
+| v1 estimate (no §7 fields) | Range line, carbon toggle, option sets, suggestions and source badges hide or explain themselves; budget status is derived from `variance` with the 3% near band |
+| Endpoint not built yet (404/405/501/unreachable) | Placeholder with a grey `ComingTag` line (e.g. `Arrives with M10`) |
 | Not signed in / token expired (401) | `/sign-in?next=…` (§4a) |
 | Share link revoked or expired | *This link has expired or was revoked* (§4b) |
 | Role too low for an action | The control is hidden or replaced by a sentence saying who can do it |
-| Large numbers | `$9.96M` in hero/tiles, full `$9,956,591` in `title` and tables |
+| Large numbers | `$9.96M` for the total and lists, full `$9,956,591` in `title` and tables |
 
 ## 7. Embedded mode (`?embed=revit`)
 
-Single column for Revit's dock pane (designed at 360 px, min 300): project name + SAMPLE, connection pill (no model title), *Estimated total* with the tweened total, last delta and the compact range band, a budget row (headline, chip, meter), three mini figures ($/SF, priced, carbon), the **Color model by cost** switch, top 5 drivers (click selects), last 4 changes, unpriced link, *Open full dashboard*. No rail, no settings, no timeline: recharts is never downloaded. Links are `target="_blank"` anchors; the connector's WebView2 host handles `NewWindowRequested` by opening the system browser. Toasts (budget alerts) span the pane's width at the top.
+Single column for Revit's dock pane (designed at 360 px, min 300), the same quiet system: project name with the live dot, *Estimated total* (48 px, tweened), the range line, the last change, one grey line `$/SF · priced`; the budget sentence with the status word and the thin bar; then one hairline; the **Color model by cost** switch (with the bucket legend while on); top 5 drivers (click selects); last 4 changes; `3 types unpriced` as a small link when any; a footer with *Open full dashboard* and `Sample rates`. No rail, no settings, no timeline: recharts is never downloaded. Links are `target="_blank"` anchors; the connector's WebView2 host handles `NewWindowRequested` by opening the system browser. Toasts (budget alerts) span the pane's width at the top.
 
 ## 8. Demo mode
 
@@ -223,7 +233,7 @@ Single column for Revit's dock pane (designed at 360 px, min 300): project name 
 - `DemoServer` holds the Demo Building model (`test/fixtures/demoModel.ts`: line specs priced by a small display-only engine, so totals always add up) and, every 4.5 s, applies the next scripted modeling move (partitions, windows, slab, facade swap…), re-prices, pushes `EstimateUpdated`, appends the timeline, and sends a `BudgetAlert` when the status crosses Near / Over / Under. The script drifts over budget and back.
 - Settings, markups, accepting suggestions and assigning cost items all work and re-price live; milestones (freeze, compare with scaled division and line deltas), library versions (pin re-prices), rate import (a plausible preview for any .xlsx; a file name containing "error" shows the blocked path), benchmarks and the heatmap answer from `demo/demoReporting.ts`. Exports download a one-page text PDF or a CSV (the real API returns QuestPDF and .xlsx).
 - Three projects: Demo Building (live), plus two that were never connected (no-model state).
-- The top bar shows a DEMO tag.
+- Nothing on screen marks demo mode beyond the `Sample rates` note: the URL says it.
 
 ## 9. API modules
 
@@ -244,14 +254,14 @@ The M11 placeholders (`api/pending.ts`) are gone; every screen talks to real end
 
 ## 11. Accessibility
 
-WCAG AA contrast for text in both themes; color is never the only signal (status chips carry an icon and words; deltas carry a sign and a glyph with screen-reader text). Every control is a real button/link with a name; disclosure rows use `aria-expanded`; meters use `role="meter"` with `aria-valuetext`; the range band is an `img` with a sentence label; tables have captions; toasts use `role="alert"` for budget warnings and `status` otherwise; focus rings use `--focus`; popovers and dialogs close on Escape and return focus.
+WCAG AA contrast for text in both themes (`--muted` is the lightest text color; `--faint` is decoration only); color is never the only signal (budget status always has words; deltas carry a sign and screen-reader text). Every control is a real button/link with a name; disclosure rows use `aria-expanded`; meters use `role="meter"` with `aria-valuetext`; the range line carries the full values in its `title`; tables have captions; toasts use `role="alert"` for budget warnings and `status` otherwise; focus rings use `--focus` (ink, 2 px, offset 2 px); popovers and dialogs close on Escape and return focus.
 
 ## 12. Tests
 
 - `format.ts` unit tests (money, compact millions, deltas, percent, carbon, ranges, stages).
 - `useLiveEstimate`: ignores older revisions, caps the feed at 50, appends the timeline, budget alerts (dedupe, other projects, dismiss), heatmap gated on the connector.
 - Unpriced dialog filters units by category.
-- App tests on demo mode (`test/renderApp.tsx`): overview figures and plain-language budget, division order and links, select-in-Revit + toast, live tick + budget-crossing toast, disconnected banner, v1 estimate degradation, no-model state, breakdown expand/filter/search/`?open=`, options comparison, one-click suggestion accept, embedded pane + heatmap switch and bucket legend, rail navigation, rate import (upload → preview → commit → upgrade; blocked by errors), reports (export download, freeze, compare with current), settings save, escalation, theme toggle.
+- App tests on demo mode (`test/renderApp.tsx`): overview total, range line and budget sentence; the one context line and its coverage link (absent when everything is priced); nothing else on the overview; division order and links; live tick + budget-crossing toast; disconnected banner and `Revit offline` dot; v1 estimate degradation; no-model state; breakdown top-drivers view (select-in-Revit + toast, disabled while disconnected), carbon column toggle, expand/filter/search/`?open=`; options comparison; one-click suggestion accept (old `/unpriced` URL); embedded pane + heatmap switch and bucket legend + `Sample rates`; sidebar navigation into Library and its Mapping tab; quiet top bar (switcher, live dot, account only); `/rates` and `/unpriced` redirects; rate import (upload → preview → commit → upgrade; blocked by errors); reports (export download, freeze, compare with current); settings save; escalation; theme switch in the account menu.
 - M11 (`features/m11.test.tsx`): Dev sign-in picker stores the token and opens the workspace; a project route without a session goes to `/sign-in?next=`; a 401 clears the session and redirects; a user without a firm creates one; Team lists members and creates an invite link; Devices shows a new token once, lists it by prefix and revokes; Share links create with expiry and permissions; Review shows the pending badge, accept overrides the rate and re-prices, remove override; a share-link comment arrives live; the shared view renders the estimate and posts a guest rate proposal.
 - Demo server: ticks are consistent revisions, budget alerts on crossings; fixtures add up.
 - `npm run build` has zero type errors.
