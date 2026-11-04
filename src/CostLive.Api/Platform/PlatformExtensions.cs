@@ -90,7 +90,7 @@ public static class PlatformExtensions
     private static void AddLogging(WebApplicationBuilder builder)
     {
         if (builder.Environment.IsDevelopment()) return;
-        // One JSON object per line: Container Apps / Log Analytics parse it into columns.
+        // One JSON object per line: CloudWatch Logs Insights parses it into fields.
         builder.Logging.ClearProviders();
         builder.Logging.AddJsonConsole(o =>
         {
@@ -227,7 +227,7 @@ public static class PlatformExtensions
         {
             o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
             o.ForwardLimit = Math.Max(1, s.ForwardLimit);
-            // Container Apps ingress addresses aren't fixed; the API has no public ingress of its own (spec 08 §10),
+            // Load balancer node addresses aren't fixed; the API accepts traffic only from the ALB (spec 08 §10),
             // so only our proxies can reach it and ForwardLimit bounds how many hops are believed.
             o.KnownIPNetworks.Clear();
             o.KnownProxies.Clear();

@@ -1,5 +1,6 @@
 # Rendered by the nginx image's entrypoint (envsubst of defined env vars only) to /etc/nginx/conf.d/default.conf.
-#   API_UPSTREAM  where /api and /hubs go: http://api:8080 in Compose, http://<api app name> in Container Apps.
+#   API_UPSTREAM  where /api and /hubs go: http://api:8080 in Compose. Unused on AWS (the ALB routes
+#                 them to the API directly), where it is set to an unreachable address.
 #   AUTH_ORIGIN   M11: the OIDC issuer's origin (e.g. https://<tenant>.authkit.app); the dashboard fetches its discovery
 #                 document, JWKS and token endpoint, so CSP connect-src must allow it. Empty with dev sign-in.
 

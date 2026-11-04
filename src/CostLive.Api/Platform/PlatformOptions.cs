@@ -65,7 +65,7 @@ public sealed class RequestLimitsOptions
     public long MaxHubBodyBytes { get; set; } = 33 * 1024 * 1024;
 }
 
-/// <summary><c>ForwardedHeaders:*</c>. Enable behind a TLS-terminating proxy (Container Apps ingress, nginx).</summary>
+/// <summary><c>ForwardedHeaders:*</c>. Enable behind a TLS-terminating proxy (AWS Application Load Balancer, nginx).</summary>
 public sealed class ForwardedHeadersSettings
 {
     public const string Section = "ForwardedHeaders";
@@ -73,8 +73,8 @@ public sealed class ForwardedHeadersSettings
     public bool Enabled { get; set; }
 
     /// <summary>
-    /// How many proxy hops to trust from the right of <c>X-Forwarded-For</c>. 2 in Azure (Container Apps ingress, then the
-    /// web container's nginx, which overwrites the header with the real client address).
+    /// How many proxy hops to trust from the right of <c>X-Forwarded-For</c>. 1 on AWS: the Application Load Balancer
+    /// routes <c>/api</c> and <c>/hubs</c> straight to the API and appends the client address it saw (spec 08 §10).
     /// </summary>
     public int ForwardLimit { get; set; } = 1;
 }

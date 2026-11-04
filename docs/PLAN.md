@@ -124,7 +124,7 @@ Done when: someone else can clone, run and see the live loop from the README alo
 
 # Version 2: from prototype to pilot product (started 2026-11-03)
 
-Order: M8 → M9 → M10 → M11 (backend, sequential: each adds a migration). M13 (dashboard) runs in parallel from M9's contracts on. M12 and the Revit-side parts of M9 compile on macOS but need Windows/Azure to verify.
+Order: M8 → M9 → M10 → M11 (backend, sequential: each adds a migration). M13 (dashboard) runs in parallel from M9's contracts on. M12 and the Revit-side parts of M9 compile on macOS but need Windows/AWS to verify.
 
 ## M8: Safety net
 
@@ -171,7 +171,7 @@ Specs: 03, 04 §6, §10
 - [x] Connector device tokens (create in dashboard, paste in connector)
 - [x] Hub authorization on every method
 - [x] GC share link: scoped access, comments and proposed rate changes the architect accepts (UC8)
-- [ ] Ali: WorkOS environment (AuthKit domain, client id, redirect URIs, `email`/`name` claims), `docs/deploy-azure.md` §4
+- [ ] Ali: WorkOS environment (AuthKit domain, client id, redirect URIs, `email`/`name` claims), `docs/deploy-aws.md` §5
 
 Verified: migration `AccountsAndSharing` (memberships from M10 users, Demo Firm architect, role `costlive_app`, RLS on every tenant table but `elements`; upgrade-tested from an M10 database); 15 API tests for sign-in, cross-tenant 404s on every project/library/import route and hub method, roles, RLS without a tenant, device tokens, share links, proposals → project rate override + audit, invites; all earlier API tests run signed in. OIDC validation is configured and unit-checked at startup but not yet exercised against WorkOS. Dashboard: sign-in, user menu, Settings → Team / Devices / Share links, Review panel, shared contractor view; checked in demo mode, light and dark. Revit connector sends `deviceToken` (compile only).
 
@@ -180,11 +180,11 @@ Verified: migration `AccountsAndSharing` (memberships from M10 users, Demo Firm 
 Specs: 08
 
 - [x] Optional Redis SignalR backplane, OpenTelemetry, readiness checks
-- [x] Azure deployment (Bicep: Container Apps + Postgres Flexible Server), backups
+- [x] AWS deployment (CDK: ECS Fargate + RDS), backups
 - [x] Connector installer and update check
-- [ ] Ali: Azure subscription and WorkOS account before first deploy
+- [ ] Ali: AWS account and WorkOS account before first deploy
 
-Verified: scale-out by Redis backplane + per-project owner lease (spec 08 §7), tested with two API hosts on Testcontainers Postgres + Redis; health live/ready, rate limits, body limits, shutdown flush and metrics tested; nginx headers checked in the built image; Bicep passes `az bicep build`/`lint` (not deployed: no subscription yet). `deploy.yml` is manual-only and stops while its secrets are missing. Since M11 the API runs outside Development once `Auth:Mode=Oidc` is configured (`docs/deploy-azure.md` §4). Installer and update banner compile only; Windows checks in spec 06 §13.
+Verified: scale-out by Redis backplane + per-project owner lease (spec 08 §7), tested with two API hosts on Testcontainers Postgres + Redis; health live/ready, rate limits, body limits, shutdown flush and metrics tested; nginx headers checked in the built image; the CDK app in `infra/` synthesizes offline (`npm run synth`) and its assertion tests pass (RDS encrypted / private / 7-day backups, one API task without Redis, ALB routing, idle timeout, HTTPS listener with a domain); CI runs both. Not deployed: no AWS account yet, so the workflow, the migrate task and the PGPASSWORD / Redis connection-string wiring have not run against real AWS. `deploy.yml` is manual-only and stops while its secret and variables are missing. Since M11 the API runs outside Development once `Auth:Mode=Oidc` is configured (`docs/deploy-aws.md` §5). Installer and update banner compile only; Windows checks in spec 06 §13.
 
 ## M13: Dashboard v2
 
