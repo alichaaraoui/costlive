@@ -1,4 +1,5 @@
 import type { ProblemDetails } from '../types/api'
+import { getAccessToken, handleUnauthorized } from '../auth/session'
 
 /** A failed API call. Carries the ProblemDetails body when the server sent one. */
 export class ApiError extends Error {
@@ -47,14 +48,26 @@ async function request<T>(
   signal?: AbortSignal,
   as: 'json' | 'file' = 'json',
 ): Promise<T> {
-  if (transport) return (await transport(method, path, body)) as T
+  if (transport) {
+    try {
+      return (await transport(method, path, body)) as T
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) handleUnauthorized()
+      throw e
+    }
+  }
   const form = typeof FormData !== 'undefined' && body instanceof FormData
+  // Spec 04 §6: every call carries the caller's bearer (user session or share-link token).
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  // Multipart bodies set their own Content-Type (with the boundary).
+  if (body !== undefined && !form) headers['Content-Type'] = 'application/json'
+  const token = getAccessToken()
+  if (token) headers.Authorization = `Bearer ${token}`
   let res: Response
   try {
     res = await fetch(path, {
       method,
-      // Multipart bodies set their own Content-Type (with the boundary).
-      headers: body === undefined || form ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
+      headers,
       body: body === undefined ? undefined : form ? (body as FormData) : JSON.stringify(body),
       signal,
     })
@@ -64,6 +77,7 @@ async function request<T>(
   }
 
   if (!res.ok) {
+    if (res.status === 401) handleUnauthorized()
     let problem: ProblemDetails | null = null
     const type = res.headers.get('content-type') ?? ''
     if (type.includes('json')) {

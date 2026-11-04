@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   ListTree,
   Menu,
+  MessagesSquare,
   Moon,
   PuzzleIcon,
   Settings2,
@@ -28,6 +29,8 @@ import { Popover } from '../../components/Popover'
 import { useProjectContext } from './ProjectContext'
 import { HeatmapControl } from './HeatmapControl'
 import { Toasts } from './Toasts'
+import { UserMenu } from '../auth/UserMenu'
+import { useRateProposals } from '../../api/sharing'
 
 interface NavItem {
   to: string
@@ -41,6 +44,8 @@ function useNav(): { group: string; items: NavItem[] }[] {
   const base = `/projects/${encodeURIComponent(projectId)}`
   const unpriced = estimate?.unpriced.length ?? 0
   const options = estimate?.optionSets?.length ?? 0
+  // M11: contractor rate proposals waiting for a decision (spec 05 §4 Review).
+  const pending = useRateProposals(projectId).data?.filter((p) => p.status === 'pending').length ?? 0
   return [
     {
       group: 'Estimate',
@@ -59,6 +64,7 @@ function useNav(): { group: string; items: NavItem[] }[] {
         { to: `${base}/reports`, label: 'Reports', icon: FileText },
       ],
     },
+    { group: 'Contractor', items: [{ to: `${base}/review`, label: 'Review', icon: MessagesSquare, badge: pending || undefined }] },
   ]
 }
 
@@ -248,6 +254,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
           )}
           <HeatmapControl />
           <ThemeToggle />
+          <UserMenu />
         </div>
       </div>
     </header>

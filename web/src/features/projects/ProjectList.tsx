@@ -8,6 +8,7 @@ import { EmptyState, ErrorState } from '../../components/EmptyState'
 import { Skeleton } from '../../components/Skeleton'
 import { LogoMark } from '../../components/Icons'
 import { ThemeToggle } from '../shell/AppShell'
+import { UserMenu } from '../auth/UserMenu'
 
 /** `/`: project list (name, total, $/SF, connector status). With one project, redirect to it. */
 export function ProjectList() {
@@ -26,8 +27,9 @@ export function ProjectList() {
         <div className="mx-auto flex h-14 max-w-[1040px] items-center gap-2.5 px-4 sm:px-6">
           <LogoMark size={24} />
           <span className="display text-[15px] font-semibold text-ink">CostLive</span>
-          <span className="ml-auto">
+          <span className="ml-auto flex items-center gap-2">
             <ThemeToggle />
+            <UserMenu />
           </span>
         </div>
       </header>

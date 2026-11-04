@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useProject, useTimeline } from '../../api/queries'
+import { useSharingEvents } from '../../api/sharing'
 import { useLiveEstimate, type HeatmapMetric, type UseLiveEstimate } from '../../live/useLiveEstimate'
 import { useNow } from '../../lib/useNow'
 import { isDemoActive } from '../../lib/demoFlag'
@@ -57,6 +58,7 @@ const heatKey = (id: string) => `costlive-heatmap-${id}`
 export function ProjectProvider({ projectId, embed, children }: { projectId: string; embed: boolean; children: ReactNode }) {
   const project = useProject(projectId)
   const live = useLiveEstimate(projectId)
+  useSharingEvents(projectId) // M11: CommentAdded / RateProposalUpdated
   const timeline = useTimeline(projectId, !embed)
   const now = useNow(1000)
   const [toasts, setToasts] = useState<Toast[]>([])

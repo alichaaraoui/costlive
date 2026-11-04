@@ -6,6 +6,7 @@ import { OverviewPage } from './features/overview/OverviewPage'
 import { EmptyState } from './components/EmptyState'
 import { DashboardSkeleton } from './features/dashboard/DashboardStates'
 import { DEMO_PROJECT_ID } from './lib/demoFlag'
+import { AuthCallbackPage, InvitePage, RequireAuth } from './features/auth/AuthPages'
 
 function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
   const C: ComponentType = lazy(() => load().then((m) => ({ default: m[name] as ComponentType })))
@@ -30,21 +31,33 @@ function NotFound() {
 
 /** Spec 05 §3. `?embed=revit` on a project route switches to the compact Revit layout. */
 export const routes: RouteObject[] = [
-  { path: '/', element: <ProjectList /> },
+  // M11 (spec 05 §4a): public screens.
+  { path: '/sign-in', element: page(() => import('./features/auth/SignInPage'), 'SignInPage') },
+  { path: '/auth/callback', element: <AuthCallbackPage /> },
+  { path: '/invite/:token', element: <InvitePage /> },
+  { path: '/share/:token', element: page(() => import('./features/shared/SharedView'), 'SharedView') },
   { path: '/demo', element: <Navigate to={`/projects/${DEMO_PROJECT_ID}`} replace /> },
   {
-    path: '/projects/:id',
-    element: <ProjectRoute />,
+    // Everything else needs a signed-in member (demo mode skips the check).
+    element: <RequireAuth />,
     children: [
-      { index: true, element: <OverviewPage /> },
-      { path: 'breakdown', element: page(() => import('./features/breakdown/BreakdownPage'), 'BreakdownPage') },
-      { path: 'options', element: page(() => import('./features/options/OptionsPage'), 'OptionsPage') },
-      { path: 'changes', element: page(() => import('./features/changes/ChangesPage'), 'ChangesPage') },
-      { path: 'unpriced', element: page(() => import('./features/unpriced/UnpricedPage'), 'UnpricedPage') },
-      { path: 'rates', element: page(() => import('./features/rates/RatesPage'), 'RatesPage') },
-      { path: 'reports', element: page(() => import('./features/reports/ReportsPage'), 'ReportsPage') },
-      { path: 'settings', element: page(() => import('./features/settings/SettingsPage'), 'SettingsPage') },
-      { path: '*', element: <NotFound /> },
+      { path: '/', element: <ProjectList /> },
+      {
+        path: '/projects/:id',
+        element: <ProjectRoute />,
+        children: [
+          { index: true, element: <OverviewPage /> },
+          { path: 'breakdown', element: page(() => import('./features/breakdown/BreakdownPage'), 'BreakdownPage') },
+          { path: 'options', element: page(() => import('./features/options/OptionsPage'), 'OptionsPage') },
+          { path: 'changes', element: page(() => import('./features/changes/ChangesPage'), 'ChangesPage') },
+          { path: 'unpriced', element: page(() => import('./features/unpriced/UnpricedPage'), 'UnpricedPage') },
+          { path: 'rates', element: page(() => import('./features/rates/RatesPage'), 'RatesPage') },
+          { path: 'reports', element: page(() => import('./features/reports/ReportsPage'), 'ReportsPage') },
+          { path: 'review', element: page(() => import('./features/review/ReviewPage'), 'ReviewPage') },
+          { path: 'settings', element: page(() => import('./features/settings/SettingsPage'), 'SettingsPage') },
+          { path: '*', element: <NotFound /> },
+        ],
+      },
     ],
   },
   { path: '*', element: <NotFound /> },
