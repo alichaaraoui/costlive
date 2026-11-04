@@ -1,0 +1,58 @@
+# Rendered by the nginx image's entrypoint (envsubst of defined env vars only) to /etc/nginx/conf.d/default.conf.
+#   API_UPSTREAM  where /api and /hubs go: http://api:8080 in Compose, http://<api app name> in Container Apps.
+
+# HSTS only when the edge terminated TLS (spec 08 §10); an empty value means the header isn't sent.
+map $http_x_forwarded_proto $costlive_hsts {
+  https   "max-age=31536000; includeSubDomains";
+  default "";
+}
+
+# Scheme the edge saw (X-Forwarded-Proto from the ingress), else ours.
+map $http_x_forwarded_proto $costlive_scheme {
+  ""      $scheme;
+  default $http_x_forwarded_proto;
+}
+
+server {
+  listen 80;
+  root /usr/share/nginx/html;
+  server_tokens off;
+  client_max_body_size 33m;   # above the API's 32 MB SignalR message cap; the API enforces its own limits
+
+  # The real client address is the last X-Forwarded-For entry the edge ingress appended. We overwrite
+  # (not append) the header towards the API, so a client can't spoof its address past us.
+  set_real_ip_from 0.0.0.0/0;
+  set_real_ip_from ::/0;
+  real_ip_header X-Forwarded-For;
+
+  location /api/ {
+    proxy_pass ${API_UPSTREAM};
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $costlive_scheme;
+    proxy_set_header X-Forwarded-Host $host;
+  }
+
+  location /hubs/ {
+    proxy_pass ${API_UPSTREAM};
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $costlive_scheme;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+  }
+
+  # Hashed build assets can be cached forever; index.html never.
+  location /assets/ {
+    include /etc/nginx/costlive/security-headers.conf;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+  }
+
+  location / {
+    include /etc/nginx/costlive/security-headers.conf;
+    add_header Cache-Control "no-cache";
+    try_files $uri /index.html;
+  }
+}

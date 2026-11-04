@@ -1,6 +1,8 @@
+using System.Net.Http;
 using System.Reflection;
 using Autodesk.Revit.DB.Events;
 using Autodesk.Revit.UI;
+using CostLive.Connector.Core;
 using CostLive.Connector.Revit.Commands;
 using CostLive.Connector.Revit.Config;
 using CostLive.Connector.Revit.Live;
@@ -40,7 +42,9 @@ public sealed class App : IExternalApplication
             Dispatcher = new RevitDispatcher();
 
             CreateRibbon(application);
-            application.RegisterDockablePane(PaneId, "CostLive", new CostPane(Config.PaneUrl));
+            var pane = new CostPane(Config.PaneUrl);
+            application.RegisterDockablePane(PaneId, "CostLive", pane);
+            if (Config.CheckForUpdates) _ = CheckForUpdateAsync(pane, Config.ServerUrl);
 
             application.ControlledApplication.DocumentChanged += OnDocumentChanged;
             application.ControlledApplication.DocumentClosing += OnDocumentClosing;
@@ -84,6 +88,26 @@ public sealed class App : IExternalApplication
         if (session is null) return;
         session.Stop();
         if (ReferenceEquals(Session, session)) Session = null;
+    }
+
+    /// <summary>
+    /// Spec 06 §13: one GET on a thread-pool thread (no Revit API), then the banner on the pane's WPF dispatcher.
+    /// Never blocks startup and never throws into Revit.
+    /// </summary>
+    private static async Task CheckForUpdateAsync(CostPane pane, string serverUrl)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            var notice = await Task.Run(() => UpdateCheck.CheckAsync(http, serverUrl, ConnectorVersion, CancellationToken.None)).ConfigureAwait(false);
+            if (notice is null) return;
+            FileLog.Info($"Update check: {notice.Message}");
+            await pane.Dispatcher.BeginInvoke(() => pane.ShowUpdateNotice(notice));
+        }
+        catch (Exception ex)
+        {
+            FileLog.Error(ex, "Update check failed");
+        }
     }
 
     private static void CreateRibbon(UIControlledApplication application)

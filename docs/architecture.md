@@ -35,7 +35,10 @@
 | Database | PostgreSQL 17 | SQL Server, MongoDB, Firebase | Relational data; JSONB for Revit parameters; row-level security; open source |
 | Data access | EF Core + migrations, snake_case | Dapper, raw SQL | Versioned schema changes; raw SQL still available for reports |
 | History | `change_events` per delta + throttled `estimate_snapshots` | Totals only | Cost timeline, "what changed the price", audit trail |
-| Live state | In-memory `ProjectStateStore` per API instance, write-through to Postgres | Re-query DB per delta | R2. Single API instance for the prototype; Redis backplane when scaling out |
+| Live state | In-memory `ProjectStateStore` per API instance, write-through to Postgres | Re-query DB per delta | R2. One owner instance per project (below) |
+| Scale-out (M12) | Redis SignalR backplane + per-project owner lease in Redis; pilot runs 1 replica | Shared state in Redis; Azure SignalR Service; sticky sessions | Keeps the < 50 ms in-memory delta path; a lease is small and testable; sticky sessions pin users, not projects |
+| Hosting (M12) | Azure Container Apps + PostgreSQL Flexible Server, Bicep in `infra/`, manual `deploy.yml` | AKS, App Service | Containers we already build; scale-to-few without a cluster to run; managed backups + PITR |
+| Telemetry (M12) | OpenTelemetry → OTLP (Container Apps agent → Application Insights) | App Insights SDK | Vendor-neutral; same code exports to any backend |
 | Frontend | React + TypeScript + Vite | WPF, Blazor, Vue, Svelte, Next.js | R5 + R6; strongest table, chart and 3D libraries; largest hiring pool; app needs no SSR |
 | Styling | Tailwind CSS v4 with CSS-variable tokens | Component library | Fast to build; consistent tokens; light and dark |
 | Charts | Recharts (following skill `dataviz`) | D3 by hand | Enough for bars and a timeline |
@@ -71,7 +74,22 @@
 
 - A cofounder who is strong in Python or Node: keep C# for connector and engine, write the API in their language, accept that the server re-implements or calls the engine.
 - Dropping in-Revit computation entirely: the API language becomes a free choice.
-- Scaling past one API instance: add a Redis backplane for SignalR and move `ProjectStateStore` to sticky routing by project.
+- Scaling past one API instance: see "Scaling out" below. Past a handful of replicas, add project-aware routing.
+
+## Scaling out (M12)
+
+The in-memory `ProjectStateStore` is the reason a delta prices in milliseconds, and also the reason two instances can't both serve one project: each would mutate its own copy and the copies would drift. The options were:
+
+| Option | Verdict |
+|---|---|
+| Move project state into Redis | Every delta becomes a network round trip and a (de)serialisation of the accumulator; loses R2 |
+| Sticky sessions at the load balancer | Pins a *client* to an instance, not a *project*: the connector and two dashboards of one project can land on three instances |
+| Azure SignalR Service | Solves broadcast fan-out only; state affinity is still ours to solve |
+| **Redis backplane + one owner per project (lease)** | **Chosen.** Broadcasts reach every instance; exactly one instance mutates a project; reads elsewhere come fresh from Postgres |
+
+How it works (spec 08 §7): the first instance to write to a project takes a Redis lease (`SET NX PX`, renewed, released on shutdown or idle). Writes on other instances are refused (hub `HubException`, REST `503 Retry-After`) and the connector retries; reads on other instances drop their cache and reload from Postgres; live updates arrive through the backplane. Taking a lease always drops the local cache, so an instance never resumes from a stale copy.
+
+Everything is opt-in: without `Redis:ConnectionString`, one instance owns every project, as before. The pilot runs **one API replica**; the lease still protects the overlap of old and new revisions during a deploy. Before many replicas, add project-aware routing (hash `projectId` → replica) so connectors don't have to retry their way to the owner.
 
 ## Known risks
 

@@ -4,15 +4,17 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <RevitVersion>2025</RevitVersion>
+    <RevitVersion Condition="'$(RevitVersion)' == ''">2025</RevitVersion>
+    <RevitApiPackageVersion Condition="'$(RevitVersion)' == '2025'">2025.4.60</RevitApiPackageVersion>
+    <RevitApiPackageVersion Condition="'$(RevitVersion)' == '2026'">2026.4.10</RevitApiPackageVersion>
     <RootNamespace>CostLive.Connector.Revit</RootNamespace>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Revit supplies the real API DLLs at runtime. -->
-    <PackageReference Include="Nice3point.Revit.Api.RevitAPI" ExcludeAssets="runtime" PrivateAssets="all" />
-    <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" ExcludeAssets="runtime" PrivateAssets="all" />
+    <!-- Revit supplies the real API DLLs at runtime. Compile against the API of the Revit version being built. -->
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPI" ExcludeAssets="runtime" PrivateAssets="all" VersionOverride="$(RevitApiPackageVersion)" />
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" ExcludeAssets="runtime" PrivateAssets="all" VersionOverride="$(RevitApiPackageVersion)" />
     <!-- Revit 2025/2026 run on .NET 8: match its runtime, not the API server's SignalR version. -->
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" VersionOverride="8.0.33" />
     <PackageReference Include="Microsoft.Web.WebView2" />

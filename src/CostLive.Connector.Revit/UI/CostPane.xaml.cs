@@ -2,7 +2,10 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Navigation;
+using System.Windows.Documents;
+using System.Windows.Media;
 using Autodesk.Revit.UI;
+using CostLive.Connector.Core;
 using CostLive.Connector.Revit.Logging;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -47,6 +50,23 @@ public partial class CostPane : System.Windows.Controls.UserControl, IDockablePa
             FileLog.Error(ex, "Reloading the pane failed");
         }
     }
+
+    /// <summary>Shows the update banner (spec 06 §13). Call on the pane's WPF dispatcher; pure WPF, no Revit API.</summary>
+    public void ShowUpdateNotice(UpdateNotice notice)
+    {
+        UpdateText.Inlines.Clear();
+        UpdateText.Inlines.Add(new Run(notice.Message + " "));
+        if (Uri.TryCreate(notice.DownloadUrl, UriKind.Absolute, out var download) && download.Scheme == Uri.UriSchemeHttps)
+        {
+            var link = new Hyperlink(new Run("Download")) { NavigateUri = download };
+            link.RequestNavigate += OnRequestNavigate;
+            UpdateText.Inlines.Add(link);
+        }
+        if (notice.Urgency == UpdateUrgency.Required) UpdateBanner.Background = new SolidColorBrush(Color.FromRgb(0xFD, 0xE8, 0xE8));
+        UpdateBanner.Visibility = Visibility.Visible;
+    }
+
+    private void OnDismissUpdate(object sender, RoutedEventArgs e) => UpdateBanner.Visibility = Visibility.Collapsed;
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -123,7 +143,7 @@ public partial class CostPane : System.Windows.Controls.UserControl, IDockablePa
         }
         catch (Exception ex)
         {
-            FileLog.Error(ex, "Opening the WebView2 download page failed");
+            FileLog.Error(ex, $"Opening {e.Uri} failed");
         }
         e.Handled = true;
     }

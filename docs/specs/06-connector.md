@@ -198,3 +198,13 @@ The dashboard calls `RequestHeatmap(projectId, metric)`; the server sends `Apply
 This is the connector's only document change. It is view-only and undoable (one Undo step per heatmap). Overrides modify the view, not the elements, so `DocumentChanged` produces no deltas (views aren't a supported category). Budget alerts (`BudgetAlert`) are only logged by the connector in M9; the docked dashboard shows them.
 
 Compile-only on macOS; the manual checks are in §11.
+
+## 13. Distribution and update check (M12)
+
+**Package.** `tools/package-connector.sh` builds Release for Revit 2025 and 2026; the csproj picks the Revit API package per version (`RevitApiPackageVersion`: 2025.4.60 / 2026.4.10). The zip holds `2025\`, `2026\`, the `.addin` template, `VERSION`, `README.txt`, `Install-CostLive.ps1`, `Uninstall-CostLive.ps1`. Revit's own API DLLs are never shipped.
+
+**Install (per user, no admin).** `Install-CostLive.ps1` from the extracted zip: refuses while Revit runs; for each packaged version whose Revit is installed (or `-AllVersions` / `-RevitVersion 2026`): copy to `%AppData%\CostLive\Connector\<version>\`, `Unblock-File` (downloaded zips carry the internet zone mark, which Revit refuses to load), write `%AppData%\Autodesk\Revit\Addins\<version>\CostLive.addin` with the absolute DLL path. `-ServerUrl` / `-DashboardUrl` / `-ProjectId` write `connector.json` only if it doesn't exist (or with `-Configure`). In Azure the server and dashboard URL are the same web address. `Uninstall-CostLive.ps1` removes the `.addin` files and the install folders (settings and logs stay unless `-RemoveSettings`). `tools/install-connector.ps1` stays the developer path (build from source + install one version).
+
+**Update check.** `connector.json` `checkForUpdates` (default `true`). In `OnStartup`, after the pane is registered, `App` starts one `GET {serverUrl}/api/connector/latest` (5 s timeout) on a thread-pool thread; no Revit API is touched. `CostLive.Connector.Core.UpdateCheck` (unit-tested on macOS) compares versions (`1.2.3`, suffixes ignored): newer → "available" notice; below `minSupported` → "required" notice. 204, errors and timeouts mean no notice. The notice is a dismissible banner above the docked dashboard (`CostPane.ShowUpdateNotice`, on the pane's WPF dispatcher) with a Download link (https only). Nothing installs itself; the user runs the new installer.
+
+**Not done yet (needs Windows):** an MSI (WiX v5 `Scope="perUser"`; WiX needs Windows to build) and code signing; see `docs/deploy-azure.md` §8. Manual checks on Windows: install from a browser-downloaded zip for 2025 and 2026; banner appears with `Connector:LatestVersion` set higher; no banner on 204 or with the server down; Revit starts normally with the server unreachable.

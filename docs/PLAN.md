@@ -174,10 +174,12 @@ Specs: 03, 04 §6, §10
 
 Specs: 08
 
-- [ ] Optional Redis SignalR backplane, OpenTelemetry, readiness checks
-- [ ] Azure deployment (Bicep: Container Apps + Postgres Flexible Server), backups
-- [ ] Connector installer and update check
+- [x] Optional Redis SignalR backplane, OpenTelemetry, readiness checks
+- [x] Azure deployment (Bicep: Container Apps + Postgres Flexible Server), backups
+- [x] Connector installer and update check
 - [ ] Ali: Azure subscription and WorkOS account before first deploy
+
+Verified: scale-out by Redis backplane + per-project owner lease (spec 08 §7), tested with two API hosts on Testcontainers Postgres + Redis; health live/ready, rate limits, body limits, shutdown flush and metrics tested; nginx headers checked in the built image; Bicep passes `az bicep build`/`lint` (not deployed: no subscription yet). `deploy.yml` is manual-only and stops while its secrets are missing. The API still refuses to run outside Development until M11, so the first serving deploy follows M11 (`docs/deploy-azure.md`). Installer and update banner compile only; Windows checks in spec 06 §13.
 
 ## M13: Dashboard v2
 

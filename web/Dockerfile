@@ -1,4 +1,4 @@
-# Build: docker build web   (served by nginx; /api and /hubs are proxied to the api service)
+# Build: docker build web   (served by nginx; /api and /hubs are proxied to API_UPSTREAM)
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -7,6 +7,9 @@ COPY . .
 RUN npm run build
 
 FROM nginx:alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Compose default; Container Apps sets API_UPSTREAM to the API app's internal address (spec 08 §10).
+ENV API_UPSTREAM=http://api:8080
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY security-headers.conf /etc/nginx/costlive/security-headers.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80

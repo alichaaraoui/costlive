@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using CostLive.Api.Platform;
 using CostLive.Contracts;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
@@ -9,7 +10,12 @@ namespace CostLive.Api.Live;
 /// Sends EstimateUpdated at most once per interval per project; the latest estimate in a window wins,
 /// and the first one after a quiet period goes out immediately (spec 04 §4).
 /// </summary>
-public sealed class BroadcastCoalescer(IHubContext<LiveHub> hub, IOptions<LiveOptions> options, ILogger<BroadcastCoalescer> log)
+public sealed class BroadcastCoalescer(
+    IHubContext<LiveHub> hub,
+    IOptions<LiveOptions> options,
+    TimeProvider clock,
+    CostLiveMetrics metrics,
+    ILogger<BroadcastCoalescer> log)
 {
     private readonly ConcurrentDictionary<Guid, Slot> _slots = new();
     private readonly long _intervalMs = Math.Max(0, options.Value.BroadcastIntervalMs);
@@ -50,6 +56,27 @@ public sealed class BroadcastCoalescer(IHubContext<LiveHub> hub, IOptions<LiveOp
         else _ = FlushAfterAsync(slot, delayMs);
     }
 
+    /// <summary>
+    /// Sends every estimate still waiting for its window, now (graceful shutdown, spec 08 §9). Returns how many were sent.
+    /// The pending timers still fire later but find nothing to send.
+    /// </summary>
+    public async Task<int> FlushAllAsync()
+    {
+        var due = new List<EstimateDto>();
+        foreach (var slot in _slots.Values)
+        {
+            lock (slot)
+            {
+                if (slot.Pending is null) continue;
+                due.Add(slot.Pending);
+                slot.Pending = null;
+                slot.LastSentAt = Environment.TickCount64;
+            }
+        }
+        await Task.WhenAll(due.Select(SendAsync));
+        return due.Count;
+    }
+
     /// <summary>Not coalesced: a budget alert goes to dashboards and connectors immediately (spec 04 §3).</summary>
     public void PublishBudgetAlert(BudgetAlertDto alert) => _ = SendAlertAsync(alert);
 
@@ -84,6 +111,7 @@ public sealed class BroadcastCoalescer(IHubContext<LiveHub> hub, IOptions<LiveOp
     {
         try
         {
+            metrics.BroadcastLag((clock.GetUtcNow() - estimate.ComputedAt).TotalMilliseconds);
             await hub.Clients.Group(Groups.Project(estimate.ProjectId)).SendAsync(HubNames.EstimateUpdated, estimate);
         }
         catch (Exception ex)
