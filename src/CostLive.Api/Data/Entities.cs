@@ -38,13 +38,81 @@ public sealed class CostLibrary
     public bool IsSample { get; set; }
     public string Currency { get; set; } = "USD";
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>M10: the library an org library was copied from on its first import (copy-on-write of SAMPLE).</summary>
+    public Guid? BasedOnLibraryId { get; set; }
     public List<CostItemEntity> Items { get; set; } = [];
+}
+
+/// <summary>Immutable snapshot of a library's items (spec 03 cost_library_versions, M10).</summary>
+public sealed class CostLibraryVersion
+{
+    public Guid Id { get; set; }
+    public Guid CostLibraryId { get; set; }
+    public CostLibrary? CostLibrary { get; set; }
+    public int Version { get; set; }
+    /// <summary>Date the rates are current as of; escalation starts here (spec 02 §17).</summary>
+    public DateOnly CostIndexDate { get; set; }
+    public required string SourceNote { get; set; }
+    /// <summary>True when any item is SAMPLE data (notes contain "SAMPLE"); drives <c>EstimateDto.IsSampleData</c>.</summary>
+    public bool IsSample { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid? CreatedBy { get; set; }
+}
+
+/// <summary>Parsed rate sheet waiting for commit (spec 03 rate_imports, M10).</summary>
+public sealed class RateImport
+{
+    public Guid Id { get; set; }
+    public Guid OrganizationId { get; set; }
+    /// <summary>The library the user imported against (may be the shared SAMPLE library).</summary>
+    public Guid CostLibraryId { get; set; }
+    /// <summary>Version the preview was diffed against; commit refuses if the target has moved on.</summary>
+    public Guid? BaseVersionId { get; set; }
+    public required string FileName { get; set; }
+    public required string Mode { get; set; }
+    public DateOnly CostIndexDate { get; set; }
+    public required string SourceNote { get; set; }
+    public required string Payload { get; set; }   // jsonb, RateImportPreview
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public Guid? CommittedVersionId { get; set; }
+}
+
+/// <summary>Frozen copy of a project's estimate at a design milestone (spec 03 estimate_milestones, M10).</summary>
+public sealed class EstimateMilestone
+{
+    public Guid Id { get; set; }
+    public Guid ProjectId { get; set; }
+    public required string Name { get; set; }
+    public required string Stage { get; set; }
+    public long Revision { get; set; }
+    public decimal TotalCost { get; set; }
+    public decimal? CostPerSf { get; set; }
+    public Guid? CostLibraryVersionId { get; set; }
+    public required string Payload { get; set; }   // jsonb, EstimateDto
+    public DateTimeOffset FrozenAt { get; set; }
+    public Guid? FrozenBy { get; set; }
+}
+
+/// <summary>SAMPLE $/SF range by building type, national (spec 03 benchmarks, M10).</summary>
+public sealed class Benchmark
+{
+    public Guid Id { get; set; }
+    public required string BuildingType { get; set; }
+    public required string Name { get; set; }
+    public decimal LowPerSf { get; set; }
+    public decimal MedianPerSf { get; set; }
+    public decimal HighPerSf { get; set; }
+    public bool IsSample { get; set; }
+    public required string SourceNote { get; set; }
 }
 
 public sealed class CostItemEntity
 {
     public Guid Id { get; set; }
     public Guid CostLibraryId { get; set; }
+    /// <summary>M10: items belong to one immutable library version.</summary>
+    public Guid CostLibraryVersionId { get; set; }
     public required string Code { get; set; }
     public required string Uniformat { get; set; }
     public required string Description { get; set; }
@@ -64,6 +132,13 @@ public sealed class Project
     public string? BuildingType { get; set; }
     public Guid CostLibraryId { get; set; }
     public CostLibrary? CostLibrary { get; set; }
+    /// <summary>M10: the pinned library version that prices this project.</summary>
+    public Guid CostLibraryVersionId { get; set; }
+    public CostLibraryVersion? CostLibraryVersion { get; set; }
+    /// <summary>M10: midpoint of construction; with <see cref="EscalationRate"/> replaces the fixed Escalation markup (spec 02 §17).</summary>
+    public DateOnly? EscalationMidpoint { get; set; }
+    /// <summary>M10: annual escalation rate, fraction.</summary>
+    public decimal? EscalationRate { get; set; }
     public Guid LocationFactorId { get; set; }
     public LocationFactor? LocationFactor { get; set; }
     public decimal? Budget { get; set; }

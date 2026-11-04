@@ -21,12 +21,14 @@ public sealed record EstimateCore(
     CostRangeDto? Range = null,
     BudgetStatus BudgetStatus = BudgetStatus.None,
     CarbonDto? Carbon = null,
-    IReadOnlyList<OptionSetDto>? OptionSets = null)
+    IReadOnlyList<OptionSetDto>? OptionSets = null,
+    string? LibraryName = null,
+    DateOnly? CostIndexDate = null)
 {
     public EstimateDto ToDto(Guid projectId, long revision, DateTimeOffset computedAt, ChangeSummary? lastChange) =>
         new(projectId, revision, computedAt, IsSampleData, DirectCost, Markups, TotalCost, GrossFloorAreaSf,
             CostPerSf, Budget, Variance, PricedCoverage, ElementCount, Divisions, TopDrivers, Unpriced, Warnings, lastChange,
-            Range, BudgetStatus, Carbon, OptionSets);
+            Range, BudgetStatus, Carbon, OptionSets, LibraryName, CostIndexDate);
 }
 
 /// <summary>Turns priced elements into an estimate (spec 02 §6). Thin wrapper over <see cref="EstimateAccumulator"/>.</summary>
@@ -244,7 +246,7 @@ public sealed class EstimateAccumulator(ElementPricer pricer)
             .ToArray();
 
         var direct = divisions.Sum(d => d.Total);
-        var (markups, total) = EstimateAggregator.ApplyMarkups(direct, ctx.Markups);
+        var (markups, total) = EstimateAggregator.ApplyMarkups(direct, ctx.EffectiveMarkups);
 
         var topDrivers = lines
             .Select(l => l.Line)
@@ -298,7 +300,9 @@ public sealed class EstimateAccumulator(ElementPricer pricer)
             EstimateAggregator.Range(total, ctx.Stage, coverage),
             EstimateAggregator.StatusFor(total, ctx.Budget, ctx.BudgetNearPercent),
             carbon,
-            BuildOptionSets(direct, total, ctx));
+            BuildOptionSets(direct, total, ctx),
+            ctx.LibraryName,
+            ctx.CostIndexDate);
     }
 
     private static decimal? SumCarbon(IEnumerable<decimal?> values)
@@ -342,7 +346,7 @@ public sealed class EstimateAccumulator(ElementPricer pricer)
                     .ToArray();
                 var optionTotal = isPrimary
                     ? total
-                    : EstimateAggregator.ApplyMarkups(direct + deltas.Sum(d => d.Delta), ctx.Markups).Total;
+                    : EstimateAggregator.ApplyMarkups(direct + deltas.Sum(d => d.Delta), ctx.EffectiveMarkups).Total;
                 dtos.Add(new OptionDto(name, isPrimary, optionTotal, optionTotal - total, option.ElementCount, deltas));
             }
             result.Add(new OptionSetDto(setName, dtos));

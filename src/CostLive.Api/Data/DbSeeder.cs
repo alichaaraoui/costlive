@@ -10,6 +10,11 @@ public static class DbSeeder
     public static readonly Guid DemoUserId = Guid.Parse("00000000-0000-0000-0000-00000000a001");
     public static readonly Guid DemoProjectId = Guid.Parse("00000000-0000-0000-0000-00000000b001");
     public static readonly Guid SampleLibraryId = Guid.Parse("00000000-0000-0000-0000-00000000c001");
+    /// <summary>M10: version 1 of the SAMPLE library (fixed so migration RatesAndReporting and the seeder agree).</summary>
+    public static readonly Guid SampleLibraryV1Id = Guid.Parse("00000000-0000-0000-0000-00000000c101");
+    /// <summary>Cost index date of SAMPLE v1: rates are illustrative "as of" this date.</summary>
+    public static readonly DateOnly SampleCostIndexDate = new(2026, 1, 1);
+    public const string SampleSourceNote = "SAMPLE: illustrative rates (spec 02 appendix A), not from any licensed source";
 
     /// <summary>Demo Building budget (spec 03 §3): the M9 base model (≈ $9.90M) is Under; adding Level 5 goes Over.</summary>
     public const decimal DemoBudget = 10_500_000.00m;
@@ -47,10 +52,22 @@ public static class DbSeeder
             Source = "sample",
             IsSample = true,
             CreatedAt = now,
-            Items = SampleLibrary.Items.Select(i => new CostItemEntity
+        });
+        db.CostLibraryVersions.Add(new CostLibraryVersion
+        {
+            Id = SampleLibraryV1Id,
+            CostLibraryId = SampleLibraryId,
+            Version = 1,
+            CostIndexDate = SampleCostIndexDate,
+            SourceNote = SampleSourceNote,
+            IsSample = true,
+            CreatedAt = now,
+        });
+        db.CostItems.AddRange(SampleLibrary.Items.Select(i => new CostItemEntity
             {
                 Id = Guid.CreateVersion7(),
                 CostLibraryId = SampleLibraryId,
+                CostLibraryVersionId = SampleLibraryV1Id,
                 Code = i.Code,
                 Uniformat = i.Uniformat,
                 Description = i.Description,
@@ -59,8 +76,7 @@ public static class DbSeeder
                 WasteFactor = i.WasteFactor,
                 CarbonFactor = i.CarbonFactor,
                 Notes = "SAMPLE",
-            }).ToList(),
-        });
+            }));
 
         foreach (var r in SampleLibrary.Rules)
         {
@@ -93,6 +109,7 @@ public static class DbSeeder
             Name = "Demo Building",
             BuildingType = "mixed-use",
             CostLibraryId = SampleLibraryId,
+            CostLibraryVersionId = SampleLibraryV1Id,
             LocationFactorId = LocationFactors[1].Id,
             Budget = DemoBudget,
             CreatedAt = now,

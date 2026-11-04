@@ -62,6 +62,7 @@ app.MapGet("/api/health", async (CostLiveDbContext db, CancellationToken ct) =>
 app.MapProjectEndpoints();
 app.MapMappingEndpoints();
 app.MapLibraryEndpoints();
+app.MapRatesAndReportingEndpoints();   // M10: versions, rate import, milestones, export, benchmarks
 app.MapHub<LiveHub>(HubNames.Path);
 
 app.Run();

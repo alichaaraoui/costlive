@@ -42,6 +42,8 @@ public static class ProjectEndpoints
             if (!await db.LocationFactors.AnyAsync(f => f.Id == req.LocationFactorId, ct)) errors["locationFactorId"] = ["Unknown location factor"];
             if (!await LibraryVisibleAsync(db, req.CostLibraryId, ct)) errors["costLibraryId"] = ["Unknown cost library"];
             if (errors.Count > 0) return Results.ValidationProblem(errors);
+            var version = await LibraryVersions.LatestAsync(db, req.CostLibraryId, ct);
+            if (version is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["costLibraryId"] = ["The library has no versions"] });
 
             var now = clock.GetUtcNow();
             var project = new Project
@@ -51,6 +53,7 @@ public static class ProjectEndpoints
                 Name = req.Name.Trim(),
                 BuildingType = req.BuildingType,
                 CostLibraryId = req.CostLibraryId,
+                CostLibraryVersionId = version.Id,
                 LocationFactorId = req.LocationFactorId,
                 Budget = req.Budget,
                 CreatedAt = now,
@@ -80,21 +83,38 @@ public static class ProjectEndpoints
             if (req.CostLibraryId is { } lib && !await LibraryVisibleAsync(db, lib, ct)) errors["costLibraryId"] = ["Unknown cost library"];
             if (req.DesignStage is { } stage && !Enum.IsDefined(stage)) errors["designStage"] = ["Unknown design stage"];
             if (req.BudgetNearPercent is < 0 or >= 1) errors["budgetNearPercent"] = ["Near band must be at least 0 and below 1"];
+            if (req.EscalationRate is < 0 or >= 1) errors["escalationRate"] = ["Escalation rate must be at least 0 and below 1"];
+            if (req.ClearEscalation != true && (req.EscalationMidpoint is not null || req.EscalationRate is not null)
+                && ((req.EscalationMidpoint ?? project.EscalationMidpoint) is null || (req.EscalationRate ?? project.EscalationRate) is null))
+                errors["escalation"] = ["Set both the construction midpoint and the annual escalation rate"];
             if (errors.Count > 0) return Results.ValidationProblem(errors);
 
-            var before = new { project.Name, project.Budget, project.GfaOverrideSf, project.LocationFactorId, project.CostLibraryId, project.DesignStage, project.BudgetNearPercent };
+            CostLibraryVersion? newVersion = null;
+            if (req.CostLibraryId is { } libId && libId != project.CostLibraryId)
+            {
+                newVersion = await LibraryVersions.LatestAsync(db, libId, ct);
+                if (newVersion is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["costLibraryId"] = ["The library has no versions"] });
+            }
+
+            var before = new { project.Name, project.Budget, project.GfaOverrideSf, project.LocationFactorId, project.CostLibraryId, project.CostLibraryVersionId, project.DesignStage, project.BudgetNearPercent, project.EscalationMidpoint, project.EscalationRate };
             if (req.Name is not null) project.Name = req.Name.Trim();
             if (req.ClearBudget == true) project.Budget = null;
             else if (req.Budget is not null) project.Budget = req.Budget;
             if (req.ClearGfaOverride == true) project.GfaOverrideSf = null;
             else if (req.GfaOverrideSf is not null) project.GfaOverrideSf = req.GfaOverrideSf;
             if (req.LocationFactorId is not null) project.LocationFactorId = req.LocationFactorId.Value;
-            if (req.CostLibraryId is not null) project.CostLibraryId = req.CostLibraryId.Value;
+            if (newVersion is not null) await LibraryVersions.PinAsync(db, project, newVersion, ct);
             if (req.DesignStage is not null) project.DesignStage = req.DesignStage.Value.ToString();
             if (req.BudgetNearPercent is not null) project.BudgetNearPercent = req.BudgetNearPercent.Value;
+            if (req.ClearEscalation == true) (project.EscalationMidpoint, project.EscalationRate) = (null, null);
+            else
+            {
+                if (req.EscalationMidpoint is not null) project.EscalationMidpoint = req.EscalationMidpoint;
+                if (req.EscalationRate is not null) project.EscalationRate = req.EscalationRate;
+            }
             project.UpdatedAt = clock.GetUtcNow();
 
-            var after = new { project.Name, project.Budget, project.GfaOverrideSf, project.LocationFactorId, project.CostLibraryId, project.DesignStage, project.BudgetNearPercent };
+            var after = new { project.Name, project.Budget, project.GfaOverrideSf, project.LocationFactorId, project.CostLibraryId, project.CostLibraryVersionId, project.DesignStage, project.BudgetNearPercent, project.EscalationMidpoint, project.EscalationRate };
             Audit.Record(db, project.OrganizationId, project.UpdatedAt, "project", id.ToString(), "update", before, after);
             await db.SaveChangesAsync(ct);
 
@@ -157,20 +177,27 @@ public static class ProjectEndpoints
     internal static Task<bool> LibraryVisibleAsync(CostLiveDbContext db, Guid libraryId, CancellationToken ct) =>
         db.CostLibraries.AnyAsync(l => l.Id == libraryId && (l.OrganizationId == null || l.OrganizationId == DbSeeder.DemoOrgId), ct);
 
-    private static async Task<ProjectDetail?> LoadDetailAsync(CostLiveDbContext db, ConnectionRegistry registry, Guid id, CancellationToken ct)
+    internal static async Task<ProjectDetail?> LoadDetailAsync(CostLiveDbContext db, ConnectionRegistry registry, Guid id, CancellationToken ct)
     {
         var p = await db.Projects.AsNoTracking()
             .Include(x => x.LocationFactor)
             .Include(x => x.CostLibrary)
+            .Include(x => x.CostLibraryVersion)
             .SingleOrDefaultAsync(x => x.Id == id, ct);
         if (p is null) return null;
         var lf = p.LocationFactor!;
         var lib = p.CostLibrary!;
+        var v = p.CostLibraryVersion!;
+        var itemCount = await db.CostItems.CountAsync(i => i.CostLibraryVersionId == v.Id, ct);
+        var latest = await db.CostLibraryVersions.Where(x => x.CostLibraryId == lib.Id).MaxAsync(x => x.Version, ct);
         return new ProjectDetail(p.Id, p.Name, p.BuildingType, p.Budget, p.GfaOverrideSf,
             new LocationFactorDto(lf.Id, lf.RegionCode, lf.Name, lf.Factor, lf.IsSample),
             new CostLibraryDto(lib.Id, lib.Name, lib.Source, lib.IsSample),
             registry.StatusFor(p.Id),
             Enum.Parse<DesignStage>(p.DesignStage),
-            p.BudgetNearPercent);
+            p.BudgetNearPercent,
+            LibraryVersions.ToDto(lib, v, itemCount, isPinned: true, isLatest: v.Version == latest),
+            p.EscalationMidpoint,
+            p.EscalationRate);
     }
 }

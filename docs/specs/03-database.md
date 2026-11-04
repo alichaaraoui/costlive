@@ -51,14 +51,50 @@ Seeded but unused until auth (backlog 1).
 | source | text not null | `sample` \| `firm` \| `contractor` \| `licensed` |
 | is_sample | boolean not null | drives `EstimateDto.IsSampleData` |
 | currency | char(3) not null default `USD` | |
+| based_on_library_id | uuid FK → cost_libraries null | M10: the shared library an organization library was copied from on its first import |
 | created_at | timestamptz not null | |
+
+A library's items live in **versions** (M10). The shared SAMPLE library (`organization_id` null) is never changed by an import: importing against it creates, on commit, the organization's own library (`source = firm`, `based_on_library_id` = SAMPLE, firm-wide mapping rules copied) and every later import against either becomes a new version of that copy.
+
+### cost_library_versions (M10)
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | SAMPLE v1 = `00000000-0000-0000-0000-00000000c101` |
+| cost_library_id | uuid FK not null, cascade | |
+| version | int not null | 1, 2, 3… per library; unique `(cost_library_id, version)` |
+| cost_index_date | date not null | rates are current as of this date; escalation starts here (spec 02 §17). SAMPLE v1: 2026-01-01 |
+| source_note | text not null | e.g. `Imported from firm-rates.xlsx` |
+| is_sample | boolean not null | any item's notes contain `SAMPLE`; drives `EstimateDto.IsSampleData` (with the library flag) |
+| created_at | timestamptz not null | |
+| created_by | uuid FK → users null | null until auth (M11) |
+
+Immutable: rows and their items are never updated or deleted. A project pins exactly one version (`projects.cost_library_version_id`); "upgrade" = pin a newer one, which re-prices through the pricing-change path (spec 04 §4).
+
+### rate_imports (M10)
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | the preview id |
+| organization_id | uuid FK not null | |
+| cost_library_id | uuid FK not null, cascade | library the sheet was uploaded against (may be SAMPLE) |
+| base_version_id | uuid null | version the preview was diffed against; commit refuses if the target moved on |
+| file_name | text not null | |
+| mode | text not null | `replace` \| `merge` (spec 04 §7.2) |
+| cost_index_date | date not null | |
+| source_note | text not null | |
+| payload | jsonb not null | the `RateImportPreview` returned to the dashboard (parsed rows, issues, diff) |
+| created_at | timestamptz not null | |
+| created_by | uuid FK → users null | |
+| committed_version_id | uuid FK → cost_library_versions null, set null | set once; a second commit is a 409 |
+
+Index `(organization_id, created_at)`. Kept for audit; previews older than a day can be purged (not automated yet).
 
 ### cost_items
 | Column | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| cost_library_id | uuid FK not null, cascade | |
-| code | text not null | unique per library |
+| cost_library_id | uuid FK not null, cascade | denormalized from the version, indexed |
+| cost_library_version_id | uuid FK → cost_library_versions not null, cascade | M10 |
+| code | text not null | unique per version |
 | uniformat | text not null | |
 | description | text not null | |
 | unit | text not null | `SF` \| `CY` \| `LF` \| `EA` \| `GSF` |
@@ -67,7 +103,7 @@ Seeded but unused until auth (backlog 1).
 | carbon_factor | numeric(12,4) null | kgCO2e (A1–A3) per unit; null = unknown (spec 02 §12). Sample values are SAMPLE |
 | notes | text null | |
 
-Unique `(cost_library_id, code)`.
+Unique `(cost_library_version_id, code)` (M10; was `(cost_library_id, code)`).
 
 ### projects
 | Column | Type | Notes |
@@ -77,6 +113,9 @@ Unique `(cost_library_id, code)`.
 | name | text not null | |
 | building_type | text null | e.g. `mixed-use` |
 | cost_library_id | uuid FK not null | |
+| cost_library_version_id | uuid FK → cost_library_versions not null, restrict | M10: the pinned version that prices the project |
+| escalation_midpoint | date null | M10: midpoint of construction (spec 02 §17) |
+| escalation_rate | numeric(6,4) null | M10: annual rate; both set or both null (API-enforced) |
 | location_factor_id | uuid FK not null | |
 | budget | numeric(14,2) null | |
 | gfa_override_sf | double precision null | |
@@ -201,7 +240,36 @@ Written at most once per 10 s per project (latest state wins), plus always after
 | action | text not null | `create` \| `update` \| `delete` |
 | before, after | jsonb null | |
 
-Written for every change to rules, rates, markups and project settings.
+Written for every change to rules, rates, markups and project settings; M10 adds `cost_library_version` (create, on import commit) and `milestone` (create).
+
+### estimate_milestones (M10)
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| project_id | uuid FK not null, cascade | |
+| name | text not null | ≤ 120 chars |
+| stage | text not null | `Concept` \| `SchematicDesign` \| `DesignDevelopment` \| `ConstructionDocuments` \| `Custom` |
+| revision | bigint not null | project revision frozen |
+| total_cost | numeric(14,2) not null | |
+| cost_per_sf | numeric(14,2) null | |
+| cost_library_version_id | uuid FK null, set null | version that priced it |
+| payload | jsonb not null | the full `EstimateDto` as it stood: comparisons and exports read it, never re-price |
+| frozen_at | timestamptz not null | |
+| frozen_by | uuid FK → users null | |
+
+Index `(project_id, frozen_at)`. Frozen rows are never updated.
+
+### benchmarks (M10)
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | fixed ids `…0f0001`–`…0f000b` |
+| building_type | text not null unique | e.g. `mixed-use`; matched to `projects.building_type` ignoring case and punctuation |
+| name | text not null | |
+| low_per_sf, median_per_sf, high_per_sf | numeric(14,2) not null | national $/SF of GFA; the API multiplies by the project's location factor |
+| is_sample | boolean not null | all seeded rows are SAMPLE |
+| source_note | text not null | |
+
+Reference data like `location_factors` (no `organization_id`). Seeded by migration `RatesAndReporting` (`HasData`, values in `Data/SampleBenchmarks.cs`): illustrative round numbers, not from any licensed source.
 
 ## 3. Seed data (Development and tests)
 
@@ -212,9 +280,9 @@ Idempotent `DbSeeder.SeedAsync()`, keyed on fixed GUIDs so ids are stable across
 | Organization | `Demo Firm`, slug `demo`, id `00000000-0000-0000-0000-00000000d001` |
 | User | `demo@costlive.local`, owner |
 | Location factors (SAMPLE) | `US-NAT` 1.0000, `US-NC-CLT` 0.9200, `US-NY-NYC` 1.3200, `US-CA-SF` 1.2800, `US-TX-AUS` 0.9400 |
-| Cost library | `Sample Library 2026`, system (`organization_id` null), `is_sample = true`, items = spec 02 appendix A |
+| Cost library | `Sample Library 2026`, system (`organization_id` null), `is_sample = true`; version 1 (`…c101`, index date 2026-01-01, SAMPLE) with items = spec 02 appendix A |
 | Mapping rules | Firm-wide rules for Demo Firm = spec 02 appendix B (ids 1–75: type, layer and finish rules) |
-| Project | `Demo Building`, id `00000000-0000-0000-0000-00000000b001`, `mixed-use`, Charlotte factor, budget `10,500,000.00`, `SchematicDesign`, near band 0.03 (the fake building's base total is ≈ $9.90M, so it is Under and adding Level 5 goes Over; M3–M8 used 9,800,000.00 against ≈ $9.56M) |
+| Project | `Demo Building`, id `00000000-0000-0000-0000-00000000b001`, `mixed-use`, SAMPLE v1 pinned, no escalation, Charlotte factor, budget `10,500,000.00`, `SchematicDesign`, near band 0.03 (the fake building's base total is ≈ $9.90M, so it is Under and adding Level 5 goes Over; M3–M8 used 9,800,000.00 against ≈ $9.56M) |
 | Markups | spec 02 defaults |
 
 ## 4. Migrations
@@ -227,6 +295,7 @@ Idempotent `DbSeeder.SeedAsync()`, keyed on fixed GUIDs so ids are stable across
 |---|---|---|---|
 | `Initial` | M2 | all tables above as of M2 | none (the seeder fills an empty database) |
 | `EstimateDepth` | M9 | `cost_items.carbon_factor`; `projects.design_stage`, `projects.budget_near_percent`; `mapping_rules.material_contains`, `layer_function`, `room_finish` + 2 check constraints; `elements.layers`, `elements.design_option_set` | Existing databases only (guarded by `WHERE EXISTS` on the sample library / Demo Firm): SAMPLE carbon factors on existing items, `D20.ALW` $14 → $9/GSF, 45 new SAMPLE items, rule 1 → `B2020.24`, 46 new firm rules (identity ids in appendix order), Demo Building budget 9.8M → 10.5M. A fresh database gets the same data from `DbSeeder`. Tested by `Estimate_depth_migration_upgrades_an_m8_database` |
+| `RatesAndReporting` | M10 | new tables `cost_library_versions`, `rate_imports`, `estimate_milestones`, `benchmarks`; `cost_items.cost_library_version_id` (unique `(version, code)` replaces `(library, code)`); `cost_libraries.based_on_library_id`; `projects.cost_library_version_id`, `escalation_midpoint`, `escalation_rate` | Every existing library becomes its own version 1 (SAMPLE gets the fixed `…c101`, index date 2026-01-01; others their `created_at` date); items and projects point at it. 11 SAMPLE benchmarks (`HasData`, so fresh databases get them too). Tested by `Rates_and_reporting_migration_upgrades_an_m9_database` |
 
 ## 5. Row-level security (backlog 1, schema ready now)
 

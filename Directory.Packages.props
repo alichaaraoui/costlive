@@ -17,5 +17,8 @@
     <PackageVersion Include="Nice3point.Revit.Api.RevitAPIUI" Version="2025.4.60" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.16.0" />
+    <!-- M10 rates and reporting: Excel import/export (MIT) and PDF export (Community license, docs/architecture.md) -->
+    <PackageVersion Include="ClosedXML" Version="0.105.0" />
+    <PackageVersion Include="QuestPDF" Version="2026.9.1" />
   </ItemGroup>
 </Project>

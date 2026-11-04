@@ -16,14 +16,16 @@ public sealed record ProjectSummary(
 public sealed record ProjectDetail(
     Guid Id, string Name, string? BuildingType, decimal? Budget, double? GfaOverrideSf,
     LocationFactorDto LocationFactor, CostLibraryDto CostLibrary, ConnectorStatus Connector,
-    DesignStage DesignStage = DesignStage.SchematicDesign, decimal BudgetNearPercent = 0.03m);
+    DesignStage DesignStage = DesignStage.SchematicDesign, decimal BudgetNearPercent = 0.03m,
+    LibraryVersionDto? LibraryVersion = null, DateOnly? EscalationMidpoint = null, decimal? EscalationRate = null);   // M10
 
 public sealed record CreateProject(string Name, string? BuildingType, Guid LocationFactorId, Guid CostLibraryId, decimal? Budget);
 
 public sealed record UpdateProject(
     string? Name, decimal? Budget, bool? ClearBudget, double? GfaOverrideSf, bool? ClearGfaOverride,
     Guid? LocationFactorId, Guid? CostLibraryId,
-    DesignStage? DesignStage = null, decimal? BudgetNearPercent = null);
+    DesignStage? DesignStage = null, decimal? BudgetNearPercent = null,
+    DateOnly? EscalationMidpoint = null, decimal? EscalationRate = null, bool? ClearEscalation = null);   // M10: spec 02 §17
 
 public sealed record TimelinePoint(DateTimeOffset At, long Revision, decimal TotalCost, decimal DeltaCost, string Description, string Kind);
 
