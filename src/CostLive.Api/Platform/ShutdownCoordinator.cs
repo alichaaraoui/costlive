@@ -3,7 +3,7 @@ using CostLive.Api.Live;
 namespace CostLive.Api.Platform;
 
 /// <summary>
-/// Graceful shutdown (spec 08 §9). Container Apps sends SIGTERM and waits <c>Shutdown:TimeoutSeconds</c>:
+/// Graceful shutdown (spec 08 §9). ECS sends SIGTERM and waits <c>Shutdown:TimeoutSeconds</c>:
 /// 1. <see cref="StoppingAsync"/> (before the server stops): readiness turns unhealthy and every coalesced
 ///    <c>EstimateUpdated</c> still waiting for its window is sent now, while dashboards are still connected.
 /// 2. Kestrel drains in-flight requests and closes hub connections (connectors reconnect and resync).

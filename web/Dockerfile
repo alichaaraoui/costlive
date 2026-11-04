@@ -7,7 +7,7 @@ COPY . .
 RUN npm run build
 
 FROM nginx:alpine
-# Compose default; Container Apps sets API_UPSTREAM to the API app's internal address (spec 08 §10).
+# Compose default. On AWS the ALB routes /api and /hubs to the API itself, so API_UPSTREAM is a dead end (spec 08 §10).
 ENV API_UPSTREAM=http://api:8080
 # M11: OIDC issuer origin for CSP connect-src (empty = dev sign-in only).
 ENV AUTH_ORIGIN=""

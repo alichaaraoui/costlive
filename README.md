@@ -52,7 +52,7 @@ Working on the code with Claude: start at [CLAUDE.md](CLAUDE.md).
 
 ## Known limitations (prototype)
 
-- **Sign-in is dev-only until WorkOS is configured.** Accounts, roles, device tokens and share links work (M11); production needs an OIDC issuer (`docs/deploy-azure.md` §4). Invites return a link; no email is sent.
+- **Sign-in is dev-only until WorkOS is configured.** Accounts, roles, device tokens and share links work (M11); production needs an OIDC issuer (`docs/deploy-aws.md` §5). Invites return a link; no email is sent.
 - **Sample cost data.** Rates are illustrative and labeled SAMPLE; firms will bring their own rates (rate import is on the backlog).
 - **Revit connector untested in Revit.** It compiles and its logic is unit-tested; the Windows checklist in spec 06 §11 hasn't been run, including the add-in dependency check (§9).
 - **Revit 2025/2026 only**; Revit 2024 needs a separate build.

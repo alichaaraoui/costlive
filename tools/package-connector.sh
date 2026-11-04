@@ -2,7 +2,7 @@
 # Builds the Revit connector for Revit 2025 and 2026 (Release) and zips it with the per-user installer
 # (spec 06 §13). Runs on macOS, Linux or Windows (Git Bash). Output: artifacts/CostLive-Connector-<version>.zip
 #   tools/package-connector.sh
-# The DLLs are not code-signed yet; see docs/deploy-azure.md "Connector releases".
+# The DLLs are not code-signed yet; see docs/deploy-aws.md "Connector releases".
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 project="$repo/src/CostLive.Connector.Revit/CostLive.Connector.Revit.csproj"

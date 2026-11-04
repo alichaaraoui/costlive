@@ -36,9 +36,9 @@
 | Data access | EF Core + migrations, snake_case | Dapper, raw SQL | Versioned schema changes; raw SQL still available for reports |
 | History | `change_events` per delta + throttled `estimate_snapshots` | Totals only | Cost timeline, "what changed the price", audit trail |
 | Live state | In-memory `ProjectStateStore` per API instance, write-through to Postgres | Re-query DB per delta | R2. One owner instance per project (below) |
-| Scale-out (M12) | Redis SignalR backplane + per-project owner lease in Redis; pilot runs 1 replica | Shared state in Redis; Azure SignalR Service; sticky sessions | Keeps the < 50 ms in-memory delta path; a lease is small and testable; sticky sessions pin users, not projects |
-| Hosting (M12) | Azure Container Apps + PostgreSQL Flexible Server, Bicep in `infra/`, manual `deploy.yml` | AKS, App Service | Containers we already build; scale-to-few without a cluster to run; managed backups + PITR |
-| Telemetry (M12) | OpenTelemetry → OTLP (Container Apps agent → Application Insights) | App Insights SDK | Vendor-neutral; same code exports to any backend |
+| Scale-out (M12) | Redis SignalR backplane + per-project owner lease in Redis; pilot runs 1 replica | Shared state in Redis; a managed SignalR/WebSocket service; sticky sessions | Keeps the < 50 ms in-memory delta path; a lease is small and testable; sticky sessions pin users, not projects |
+| Hosting (M12) | AWS ECS Fargate (ARM64) behind an ALB + RDS for PostgreSQL, CDK (TypeScript) in `infra/`, manual `deploy.yml` | App Runner (as far as we know it doesn't carry WebSocket connections, so SignalR would fall back to SSE/long polling; check again before reconsidering); Elastic Beanstalk; EKS; Azure (owner preference against) | Containers we already build; no cluster or servers to run; ALB carries WebSockets with path routing; managed backups + PITR; typed, unit-tested infrastructure code |
+| Telemetry (M12) | OpenTelemetry → OTLP (endpoint optional, nothing exported by default) | A vendor SDK | Vendor-neutral; same code exports to any backend |
 | Frontend | React + TypeScript + Vite | WPF, Blazor, Vue, Svelte, Next.js | R5 + R6; strongest table, chart and 3D libraries; largest hiring pool; app needs no SSR |
 | Styling | Tailwind CSS v4 with CSS-variable tokens | Component library | Fast to build; consistent tokens; light and dark |
 | Charts | Recharts (following skill `dataviz`) | D3 by hand | Enough for bars and a timeline |
@@ -50,7 +50,7 @@
 | Defense in depth (M11) | Postgres RLS keyed on `app.organization_id`, app drops to non-owner role `costlive_app` per connection | App-level filters only; schema per tenant | One forgotten `WHERE` can't leak a firm's estimate; cheap to add; schemas multiply migrations. `elements` stays outside RLS because `COPY` can't write to RLS tables (spec 03 §5) |
 | Connector credentials (M11) | Named device tokens (shown once, SHA-256 at rest, revocable, last used), optionally per project | OAuth device flow inside Revit; user JWT in the add-in | Revit has no browser flow worth trusting; a pasted token is simple, revocable per machine, and never expires mid-model |
 | GC sharing (M11, UC8) | Share link = scoped credential (one project, expiry, comment / propose flags); accepted proposals become **project rate overrides** | GC accounts; accept into a new library version | Contractors shouldn't need an account; a GC's number is about this job, so it shouldn't change the firm's library or other projects |
-| Hosting | Docker containers + managed Postgres (Azure or AWS) | Single VPS | Portable; backups; SOC 2 path |
+| Hosting | Docker containers + managed Postgres (AWS, M12) | Single VPS | Portable; backups; SOC 2 path |
 | Data and AI (later) | Separate Python service reading Postgres | ML in C# | Python's ML ecosystem; stays off the live path |
 
 ## System diagram
@@ -90,7 +90,7 @@ The in-memory `ProjectStateStore` is the reason a delta prices in milliseconds, 
 |---|---|
 | Move project state into Redis | Every delta becomes a network round trip and a (de)serialisation of the accumulator; loses R2 |
 | Sticky sessions at the load balancer | Pins a *client* to an instance, not a *project*: the connector and two dashboards of one project can land on three instances |
-| Azure SignalR Service | Solves broadcast fan-out only; state affinity is still ours to solve |
+| A managed SignalR/WebSocket service | Solves broadcast fan-out only; state affinity is still ours to solve |
 | **Redis backplane + one owner per project (lease)** | **Chosen.** Broadcasts reach every instance; exactly one instance mutates a project; reads elsewhere come fresh from Postgres |
 
 How it works (spec 08 §7): the first instance to write to a project takes a Redis lease (`SET NX PX`, renewed, released on shutdown or idle). Writes on other instances are refused (hub `HubException`, REST `503 Retry-After`) and the connector retries; reads on other instances drop their cache and reload from Postgres; live updates arrive through the backplane. Taking a lease always drops the local cache, so an instance never resumes from a stale copy.

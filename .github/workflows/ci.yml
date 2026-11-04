@@ -20,7 +20,7 @@ jobs:
       # API tests use Testcontainers; the Ubuntu runner has Docker.
       - run: dotnet test CostLive.sln --no-build -c Release --logger "console;verbosity=normal"
 
-  # M12: the deploy images and the Azure templates must keep building; nothing is pushed or deployed here.
+  # M12: the deploy images must keep building; nothing is pushed or deployed here.
   images:
     runs-on: ubuntu-latest
     steps:
@@ -29,8 +29,23 @@ jobs:
       - run: docker build -t costlive-web:ci web
       - name: nginx config renders and passes nginx -t
         run: docker run --rm -e API_UPSTREAM=http://127.0.0.1:9 costlive-web:ci sh -c '/docker-entrypoint.d/20-envsubst-on-templates.sh && nginx -t'
-      - name: Bicep builds
-        run: az bicep build --file infra/main.bicep --stdout > /dev/null && az bicep build-params --file infra/pilot.bicepparam --stdout > /dev/null
+
+  # M12: the AWS CDK app (infra/) synthesizes offline and its assertions pass; no AWS account or credentials.
+  infra:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+      - run: npm ci
+      - run: npm run synth
+      - run: npm test
 
   web:
     runs-on: ubuntu-latest

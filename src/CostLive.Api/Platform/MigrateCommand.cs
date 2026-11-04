@@ -5,7 +5,7 @@ namespace CostLive.Api.Platform;
 
 /// <summary>
 /// <c>dotnet CostLive.Api.dll --migrate</c>: apply pending EF migrations and exit (spec 08 §10). Deploys run it as a
-/// Container Apps job from the same image before the new API revision takes traffic. Never seeds demo data.
+/// one-off ECS task from the same image before the API service moves to the new image. Never seeds demo data.
 /// </summary>
 public static class MigrateCommand
 {

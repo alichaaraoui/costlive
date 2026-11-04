@@ -127,7 +127,7 @@ Server-side targets: delta of 50 elements → broadcast ≤ 150 ms p95 (excludin
 | `Telemetry:OtlpEndpoint` / `OTEL_EXPORTER_OTLP_ENDPOINT`, `Telemetry:OtlpProtocol`, `Telemetry:ServiceName` | unset (no export), `grpc`, `costlive-api` (spec 08 §8) |
 | `RateLimiting:Enabled`, `RestPermitsPerWindow`, `HubConnectsPerWindow`, `WindowSeconds` | off in Development (on elsewhere), `600`, `60`, `60` |
 | `Limits:MaxRestBodyBytes`, `Limits:MaxHubBodyBytes` | 10 MB, 33 MB |
-| `ForwardedHeaders:Enabled`, `ForwardedHeaders:ForwardLimit` | `false`, `1` (Azure: `true`, `2`) |
+| `ForwardedHeaders:Enabled`, `ForwardedHeaders:ForwardLimit` | `false`, `1` (AWS: `true`, `1`: the ALB is the only hop, spec 08 §10) |
 | `Shutdown:TimeoutSeconds` | `20` |
 | `Connector:LatestVersion`, `Connector:DownloadUrl`, `Connector:MinSupported` | unset |
 | `Auth:*`, `App:PublicUrl`, `Database:AppRole` | M11: §6.6 |
@@ -216,7 +216,7 @@ Every change here is written to `audit_log` (`membership`, `invite`, `device_tok
 
 ### 6.7 Email (not built)
 
-Invites return their link and log it. To send mail, implement `IInviteNotifier` (default `LogInviteNotifier`) with a provider (e.g. Postmark, Resend, Azure Communication Services) and register it in `AuthSetup`; nothing else changes.
+Invites return their link and log it. To send mail, implement `IInviteNotifier` (default `LogInviteNotifier`) with a provider (e.g. Postmark, Resend, Amazon SES) and register it in `AuthSetup`; nothing else changes.
 
 ## 7. Versioned libraries and rate import (M10, UC7)
 

@@ -1,0 +1,40 @@
+{
+  "app": "npx tsx bin/costlive.ts",
+  "watch": {
+    "include": [
+      "bin/**",
+      "lib/**"
+    ]
+  },
+  "context": {
+    "namePrefix": "costlive",
+    "environmentName": "pilot",
+    "domainName": "",
+    "hostedZoneId": "",
+    "hostedZoneName": "",
+    "certificateArn": "",
+    "apiImageTag": "bootstrap",
+    "webImageTag": "bootstrap",
+    "firstDeploy": false,
+    "enableRedis": false,
+    "apiDesiredCount": 1,
+    "dbInstanceType": "t4g.micro",
+    "dbAllocatedStorageGb": 20,
+    "dbMaxAllocatedStorageGb": 100,
+    "dbBackupRetentionDays": 7,
+    "dbHostOverride": "",
+    "logRetentionDays": 30,
+    "albIdleTimeoutSeconds": 300,
+    "authAuthority": "",
+    "authClientId": "",
+    "authAudience": "",
+    "authJwksUri": "",
+    "authIssuer": "",
+    "otlpEndpoint": "",
+    "otlpProtocol": "",
+    "connectorLatestVersion": "",
+    "connectorDownloadUrl": "",
+    "connectorMinSupported": "",
+    "cli-telemetry": false
+  }
+}
