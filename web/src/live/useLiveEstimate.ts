@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../api/queries'
 import type { TimelinePoint } from '../types/api'
-import { HubNames, type ChangeSummary, type ConnectorStatus, type EstimateDto } from '../types/contracts'
+import { HubNames, type BudgetAlertDto, type ChangeSummary, type ConnectorStatus, type EstimateDto } from '../types/contracts'
 import { getLiveConnection, type ConnectionState } from './connection'
 
 export type HubState = 'connecting' | 'live' | 'reconnecting' | 'offline'
@@ -20,7 +20,11 @@ export interface LiveState {
   hubState: HubState
   feed: FeedItem[]
   error: Error | null
+  /** BudgetAlert events not yet dismissed, newest first (contracts §7.5). */
+  alerts: BudgetAlertDto[]
 }
+
+export type HeatmapMetric = 'cost' | 'costPerSf'
 
 export type LiveAction =
   | { type: 'reset' }
@@ -29,6 +33,8 @@ export type LiveAction =
   | { type: 'updated'; estimate: EstimateDto }
   | { type: 'connector'; status: ConnectorStatus }
   | { type: 'error'; error: Error }
+  | { type: 'budgetAlert'; alert: BudgetAlertDto }
+  | { type: 'dismissAlert'; revision: number }
 
 export const initialLiveState: LiveState = {
   estimate: null,
@@ -36,6 +42,7 @@ export const initialLiveState: LiveState = {
   hubState: 'connecting',
   feed: [],
   error: null,
+  alerts: [],
 }
 
 /** Push a change to the front of the feed (newest first), dedupe by revision, keep FEED_LIMIT. */
@@ -68,6 +75,11 @@ export function liveReducer(state: LiveState, action: LiveAction): LiveState {
       return { ...state, connector: action.status }
     case 'error':
       return { ...state, error: action.error }
+    case 'budgetAlert':
+      if (state.alerts.some((a) => a.revision === action.alert.revision)) return state
+      return { ...state, alerts: [action.alert, ...state.alerts].slice(0, 5) }
+    case 'dismissAlert':
+      return { ...state, alerts: state.alerts.filter((a) => a.revision !== action.revision) }
   }
 }
 
@@ -89,6 +101,10 @@ export interface UseLiveEstimate extends LiveState {
   selectInRevit: (elementIds: readonly number[]) => void
   canSelect: boolean
   retry: () => void
+  /** RequestHeatmap / ClearHeatmap (contracts §7.5). Resolve false when the hub is offline. */
+  requestHeatmap: (metric: HeatmapMetric) => Promise<boolean>
+  clearHeatmap: () => Promise<boolean>
+  dismissAlert: (revision: number) => void
 }
 
 /** Live estimate for one project over the shared SignalR connection (spec 05 §4). */
@@ -148,8 +164,14 @@ export function useLiveEstimate(projectId: string): UseLiveEstimate {
       dispatch({ type: 'connector', status })
     }
 
+    const onBudgetAlert = (alert: BudgetAlertDto) => {
+      if (disposed || alert.projectId.toLowerCase() !== projectId.toLowerCase()) return
+      dispatch({ type: 'budgetAlert', alert })
+    }
+
     hub.on(HubNames.EstimateUpdated, onEstimate as (...args: never[]) => void)
     hub.on(HubNames.ConnectorStatusChanged, onConnector as (...args: never[]) => void)
+    hub.on(HubNames.BudgetAlert, onBudgetAlert as (...args: never[]) => void)
 
     const unsubscribe = live.subscribe((s) => {
       if (disposed) return
@@ -175,6 +197,7 @@ export function useLiveEstimate(projectId: string): UseLiveEstimate {
       unsubscribe()
       hub.off(HubNames.EstimateUpdated, onEstimate as (...args: never[]) => void)
       hub.off(HubNames.ConnectorStatusChanged, onConnector as (...args: never[]) => void)
+      hub.off(HubNames.BudgetAlert, onBudgetAlert as (...args: never[]) => void)
       if (live.state === 'connected') hub.invoke(HubNames.UnwatchProject, projectId).catch(() => {})
     }
   }, [projectId, qc])
@@ -206,7 +229,28 @@ export function useLiveEstimate(projectId: string): UseLiveEstimate {
     }
   }, [projectId])
 
-  return { ...state, selectInRevit, canSelect, retry }
+  const requestHeatmap = useCallback(
+    (metric: HeatmapMetric) => {
+      if (!canSelect) return Promise.resolve(false)
+      return getLiveConnection()
+        .hub.invoke(HubNames.RequestHeatmap, projectId, metric)
+        .then(() => true)
+        .catch(() => false)
+    },
+    [canSelect, projectId],
+  )
+
+  const clearHeatmap = useCallback(() => {
+    if (state.hubState !== 'live') return Promise.resolve(false)
+    return getLiveConnection()
+      .hub.invoke(HubNames.ClearHeatmap, projectId)
+      .then(() => true)
+      .catch(() => false)
+  }, [state.hubState, projectId])
+
+  const dismissAlert = useCallback((revision: number) => dispatch({ type: 'dismissAlert', revision }), [])
+
+  return { ...state, selectInRevit, canSelect, retry, requestHeatmap, clearHeatmap, dismissAlert }
 }
 
 function toError(e: unknown): Error {

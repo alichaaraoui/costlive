@@ -72,7 +72,7 @@ export function AssignCostItemDialog({
       title="Assign a cost item"
       description={
         <>
-          <span className="font-medium text-text">{type.typeName}</span>
+          <span className="font-medium text-ink">{type.typeName}</span>
           <span className="text-muted">
             {' '}
             · {categoryLabel(type.category)} · {type.familyName} · {type.count} {type.count === 1 ? 'element' : 'elements'}
@@ -82,7 +82,7 @@ export function AssignCostItemDialog({
       footer={
         <>
           {saveError && (
-            <p role="alert" className="mr-auto text-xs text-up">
+            <p role="alert" className="mr-auto text-xs text-over">
               {saveError}
             </p>
           )}
@@ -105,10 +105,10 @@ export function AssignCostItemDialog({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by description or code"
-          className="h-9 w-full rounded-lg border border-border-strong bg-surface pr-3 pl-9 text-[13px] text-text placeholder:text-muted"
+          className="field pl-9"
         />
       </label>
-      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
+      <div className="mt-2 flex items-center justify-between gap-2 text-[12px] text-muted">
         <span>
           Showing items priced per {units.length > 0 ? units.join(' or ') : '—'} for {categoryLabel(type.category).toLowerCase()}
         </span>
@@ -137,15 +137,15 @@ export function AssignCostItemDialog({
                     role="radio"
                     aria-checked={isSel}
                     onClick={() => setSelected(item.code)}
-                    className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors ${isSel ? 'border-accent bg-accent-wash' : 'border-transparent hover:bg-surface-2'}`}
+                    className={`flex w-full items-center gap-3 rounded-[7px] border px-3 py-2 text-left transition-colors ${isSel ? 'border-accent bg-accent-wash' : 'border-transparent hover:bg-sheet-2'}`}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium text-text">{item.description}</span>
-                      <span className="block text-[11px] text-muted tabular-nums">
+                      <span className="block truncate text-[13px] font-medium text-ink">{item.description}</span>
+                      <span className="block mono text-[11px] text-faint">
                         {item.code} · {item.uniformat}
                       </span>
                     </span>
-                    <span className="shrink-0 text-right text-[13px] text-text-2 tabular-nums">
+                    <span className="shrink-0 text-right num text-[13px] text-ink-2">
                       {formatRate(item.rate)}
                       <span className="text-muted">/{item.unit}</span>
                     </span>
@@ -158,8 +158,8 @@ export function AssignCostItemDialog({
       </div>
 
       {chosen && qs && (
-        <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-xs text-text-2">
-          Every <span className="font-medium text-text">{type.typeName}</span> will be priced by {quantityLabel[qs]} at{' '}
+        <p className="mt-3 rounded-[7px] bg-sheet-2 px-3 py-2 text-xs text-ink-2">
+          Every <span className="font-medium text-ink">{type.typeName}</span> will be priced by {quantityLabel[qs]} at{' '}
           {formatRate(chosen.rate)}/{chosen.unit} (base rate, before location factor). Applies to this project only.
         </p>
       )}

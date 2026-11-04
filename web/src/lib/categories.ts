@@ -13,6 +13,15 @@ const labels: Record<string, string> = {
   [Categories.StructuralFoundation]: 'Foundations',
   [Categories.Stairs]: 'Stairs',
   [Categories.Railings]: 'Railings',
+  [Categories.CurtainWallPanels]: 'Curtain Panels',
+  [Categories.CurtainWallMullions]: 'Curtain Mullions',
+  [Categories.Casework]: 'Casework',
+  [Categories.PlumbingFixtures]: 'Plumbing Fixtures',
+  [Categories.SpecialtyEquipment]: 'Specialty Equipment',
+  [Categories.GenericModel]: 'Generic Models',
+  [Categories.Toposolid]: 'Toposolid',
+  [Categories.Rooms]: 'Rooms',
+  [Categories.Areas]: 'Areas',
 }
 
 /** `OST_Walls` → `Walls`. Unknown categories drop the `OST_` prefix. */
@@ -33,6 +42,13 @@ const unitsByCategory: Record<string, readonly CostUnit[]> = {
   [Categories.StructuralFoundation]: ['CY'],
   [Categories.StructuralColumns]: ['CY', 'LF'],
   [Categories.StructuralFraming]: ['CY', 'LF'],
+  [Categories.CurtainWallPanels]: ['SF'],
+  [Categories.CurtainWallMullions]: ['LF'],
+  [Categories.Casework]: ['EA', 'LF'],
+  [Categories.PlumbingFixtures]: ['EA'],
+  [Categories.SpecialtyEquipment]: ['EA'],
+  [Categories.GenericModel]: ['EA', 'SF', 'CY'],
+  [Categories.Toposolid]: ['SF', 'CY'],
 }
 
 export function allowedUnits(category: string): readonly CostUnit[] {

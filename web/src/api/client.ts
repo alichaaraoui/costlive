@@ -20,9 +20,22 @@ export class ApiError extends Error {
   }
 }
 
-type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+/**
+ * Replaces `fetch` for every API call. Demo mode installs one that answers from fixtures
+ * (web/src/demo); it resolves with the parsed body or throws an `ApiError`.
+ */
+export type Transport = (method: Method, path: string, body: unknown) => Promise<unknown>
+
+let transport: Transport | null = null
+
+export function setTransport(t: Transport | null) {
+  transport = t
+}
 
 async function request<T>(method: Method, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  if (transport) return (await transport(method, path, body)) as T
   let res: Response
   try {
     res = await fetch(path, {

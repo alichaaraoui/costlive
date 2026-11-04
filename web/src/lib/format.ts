@@ -72,6 +72,11 @@ export function formatPercent(fraction: number, digits = 1): string {
   return `${trimZeros(fixed)}%`
 }
 
+/** Share in a column, always one decimal so figures align: 0.02 → `2.0%`. */
+export function formatShare(fraction: number): string {
+  return `${(fraction * 100).toFixed(1)}%`
+}
+
 /**
  * Coverage never rounds up to 100%: 0.9996 → `99.9%`, and only exactly 1 reads `100%`.
  */
@@ -125,4 +130,63 @@ function isNegative(value: number): boolean {
 
 function trimZeros(fixed: string): string {
   return fixed.includes('.') ? fixed.replace(/\.?0+$/, '') : fixed
+}
+
+/** Embodied carbon: kg → `1,705 tCO₂e` (≥ 10 t) or `840 kgCO₂e`. */
+export function formatCarbon(kg: number): string {
+  if (Math.abs(kg) >= 10_000) return `${int.format(Math.round(kg / 1000))} tCO₂e`
+  return `${int.format(Math.round(kg))} kgCO₂e`
+}
+
+/** Tonnes for table columns (header carries the unit): 8,976 kg → `9.0`, 510,400 kg → `510`. */
+export function formatTonnes(kg: number): string {
+  const t = kg / 1000
+  return t >= 100 ? int.format(Math.round(t)) : t.toFixed(1)
+}
+
+/** Carbon intensity: `38.7 kg/SF`. */
+export function formatCarbonPerSf(kgPerSf: number | null | undefined): string {
+  if (kgPerSf == null) return '—'
+  return `${kgPerSf.toFixed(1)} kg/SF`
+}
+
+/** Accuracy range: `$8.46M – $11.95M`. */
+export function formatRange(low: number, high: number): string {
+  return `${formatMoneyCompact(low)} – ${formatMoneyCompact(high)}`
+}
+
+/** Signed percent from a fraction: −0.15 → `−15%`, 0.2 → `+20%`. */
+export function formatSignedPercent(fraction: number, digits = 1): string {
+  if (Math.abs(fraction) < 0.0005) return '0%'
+  return (fraction > 0 ? '+' : MINUS) + formatPercent(Math.abs(fraction), digits)
+}
+
+const stageLabels: Record<string, string> = {
+  Concept: 'Concept',
+  SchematicDesign: 'Schematic Design',
+  DesignDevelopment: 'Design Development',
+  ConstructionDocuments: 'Construction Documents',
+}
+const stageShort: Record<string, string> = {
+  Concept: 'Concept',
+  SchematicDesign: 'SD',
+  DesignDevelopment: 'DD',
+  ConstructionDocuments: 'CD',
+}
+
+/** `SchematicDesign` → `Schematic Design`. */
+export function formatStage(stage: string): string {
+  return stageLabels[stage] ?? stage
+}
+
+/** `SchematicDesign` → `SD`. */
+export function formatStageShort(stage: string): string {
+  return stageShort[stage] ?? stage
+}
+
+/** Date for lists: `Oct 25, 2026`. */
+export function formatDate(iso: string): string {
+  const t = Date.parse(iso)
+  if (Number.isNaN(t)) return ''
+  return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
