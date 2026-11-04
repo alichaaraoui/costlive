@@ -5,10 +5,13 @@ import type { ReactNode } from 'react'
 import { setHubConnectionFactory } from './connection'
 import { FEED_LIMIT, initialLiveState, liveReducer, useLiveEstimate } from './useLiveEstimate'
 import { FakeHub } from '../test/fakeHub'
-import { DEMO_PROJECT_ID, demoEstimate, nextEstimate } from '../test/fixtures/demoEstimate'
+import { DEMO_PROJECT_ID, demoEstimate as demoV2, nextEstimate } from '../test/fixtures/demoEstimate'
 import { HubNames, type ConnectorStatus } from '../types/contracts'
 import { queryKeys } from '../api/queries'
 import type { TimelinePoint } from '../types/api'
+
+/** The Demo Building at revision 1 (the fixture itself sits at a later revision). */
+const demoEstimate = { ...demoV2, revision: 1 }
 
 let hub: FakeHub
 let qc: QueryClient
@@ -39,7 +42,7 @@ describe('useLiveEstimate', () => {
     const { result } = await renderLive()
     expect(hub.calls(HubNames.WatchProject)).toEqual([{ method: 'WatchProject', args: [DEMO_PROJECT_ID] }])
     expect(result.current.estimate?.revision).toBe(1)
-    expect(result.current.estimate?.totalCost).toBe(9558684.2)
+    expect(result.current.estimate?.totalCost).toBe(9956590.77)
   })
 
   it('replaces the estimate with newer revisions and ignores older ones', async () => {
@@ -83,7 +86,7 @@ describe('useLiveEstimate', () => {
     act(() => hub.emit(HubNames.EstimateUpdated, nextEstimate(demoEstimate, 2, 5617.13)))
     const points = qc.getQueryData<TimelinePoint[]>(queryKeys.timeline(DEMO_PROJECT_ID))!
     expect(points.map((p) => p.revision)).toEqual([1, 2])
-    expect(points[1]!.totalCost).toBe(9564301.33)
+    expect(points[1]!.totalCost).toBe(9962207.9)
   })
 
   it('tracks connector status and gates selection on it', async () => {
@@ -113,6 +116,38 @@ describe('useLiveEstimate', () => {
     await waitFor(() => expect(hub.calls(HubNames.WatchProject)).toHaveLength(2))
     await waitFor(() => expect(result.current.hubState).toBe('live'))
     expect(result.current.estimate?.revision).toBe(1)
+  })
+
+  it('collects BudgetAlert events for this project and dismisses them', async () => {
+    const { result } = await renderLive()
+    const alert = {
+      projectId: DEMO_PROJECT_ID,
+      revision: 7,
+      status: 'Over' as const,
+      totalCost: 10_314_000,
+      budget: 10_100_000,
+      variance: 214_000,
+      at: '2026-10-25T14:40:00Z',
+    }
+    act(() => hub.emit(HubNames.BudgetAlert, alert))
+    act(() => hub.emit(HubNames.BudgetAlert, { ...alert, projectId: 'other', revision: 8 }))
+    act(() => hub.emit(HubNames.BudgetAlert, alert))
+    expect(result.current.alerts.map((a) => a.revision)).toEqual([7])
+    act(() => result.current.dismissAlert(7))
+    expect(result.current.alerts).toEqual([])
+  })
+
+  it('requests and clears the heatmap only while Revit is connected', async () => {
+    const { result } = await renderLive()
+    expect(await result.current.requestHeatmap('cost')).toBe(false)
+    expect(hub.calls(HubNames.RequestHeatmap)).toHaveLength(0)
+    act(() =>
+      hub.emit(HubNames.ConnectorStatusChanged, { projectId: DEMO_PROJECT_ID, connected: true, modelTitle: 'Demo Building.rvt' }),
+    )
+    expect(await result.current.requestHeatmap('costPerSf')).toBe(true)
+    expect(hub.calls(HubNames.RequestHeatmap)).toEqual([{ method: 'RequestHeatmap', args: [DEMO_PROJECT_ID, 'costPerSf'] }])
+    expect(await result.current.clearHeatmap()).toBe(true)
+    expect(hub.calls(HubNames.ClearHeatmap)).toEqual([{ method: 'ClearHeatmap', args: [DEMO_PROJECT_ID] }])
   })
 
   it('reports an error when the hub cannot start', async () => {

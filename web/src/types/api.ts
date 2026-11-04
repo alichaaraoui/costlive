@@ -1,5 +1,5 @@
 // Mirror of the REST types in spec 04 §2 (API-only, live in src/CostLive.Api/Features/*).
-import type { ConnectorStatus, Guid, IsoDateTime } from './contracts'
+import type { ConnectorStatus, DesignStage, Guid, IsoDateTime } from './contracts'
 
 export interface CostLibraryDto {
   id: Guid
@@ -35,6 +35,8 @@ export interface ProjectDetail {
   locationFactor: LocationFactorDto
   costLibrary: CostLibraryDto
   connector: ConnectorStatus
+  /** M9 (spec 02 range by stage). Missing until the API sends it; the UI assumes SchematicDesign. */
+  designStage?: DesignStage | null
 }
 
 export interface CreateProject {
@@ -53,6 +55,8 @@ export interface UpdateProject {
   clearGfaOverride?: boolean
   locationFactorId?: Guid
   costLibraryId?: Guid
+  /** M9: design stage drives the accuracy range. */
+  designStage?: DesignStage
 }
 
 export type TimelineKind = 'snapshot' | 'delta' | 'pricing'
@@ -115,4 +119,91 @@ export interface ProblemDetails {
   detail?: string
   instance?: string
   errors?: Record<string, string[]>
+}
+
+// ---------------------------------------------------------------------------------------------
+// Planned REST types (M10–M11). The dashboard calls these through web/src/api/pending.ts; until
+// the API serves them, the screens show designed placeholders. Shapes are the dashboard's
+// proposal; spec 04 is authoritative once the endpoints land.
+
+export interface LibraryVersionDto {
+  id: Guid
+  libraryId: Guid
+  version: number
+  label: string
+  /** yyyy-mm-dd */
+  costIndexDate: string
+  itemCount: number
+  createdAt: IsoDateTime
+  createdBy?: string | null
+  isPinned: boolean
+  isSample: boolean
+}
+
+export interface RateImportRowIssue {
+  row: number
+  column: string
+  message: string
+}
+
+export interface RateImportPreview {
+  importId: Guid
+  fileName: string
+  rows: number
+  added: number
+  changed: number
+  removed: number
+  issues: RateImportRowIssue[]
+}
+
+export interface MilestoneDto {
+  id: Guid
+  name: string
+  stage: DesignStage
+  revision: number
+  totalCost: number
+  costPerSf?: number | null
+  frozenAt: IsoDateTime
+  frozenBy?: string | null
+}
+
+export interface CreateMilestone {
+  name: string
+  stage: DesignStage
+}
+
+export interface MilestoneComparison {
+  a: MilestoneDto
+  b: MilestoneDto
+  divisions: { code: string; name: string; a: number; b: number; delta: number }[]
+}
+
+export type ExportFormat = 'pdf' | 'xlsx'
+
+export type MemberRole = 'owner' | 'architect' | 'viewer' | 'gc'
+
+export interface MemberDto {
+  id: Guid
+  name: string
+  email: string
+  role: MemberRole
+  invitedAt?: IsoDateTime | null
+  isPending: boolean
+}
+
+export interface ShareLinkDto {
+  id: Guid
+  label: string
+  role: MemberRole
+  url: string
+  createdAt: IsoDateTime
+  expiresAt?: IsoDateTime | null
+}
+
+export interface BenchmarkDto {
+  buildingType: string
+  lowPerSf: number
+  medianPerSf: number
+  highPerSf: number
+  isSample: boolean
 }

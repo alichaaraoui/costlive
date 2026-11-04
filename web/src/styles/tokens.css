@@ -1,150 +1,189 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens (spec 05 §8). Calm warm neutrals, one accent, status colors reserved for
- * up (cost increase, red), down (cost decrease, green) and warn (amber).
- * Chart colors follow the dataviz reference palette (series-1 blue, hairline grid).
+ * CostLive design tokens (spec 05 §2).
+ *
+ * "A well-set drawing sheet": warm paper, near-black ink, 1px hairline rules instead of
+ * shadows, one ultramarine accent used sparingly. Budget status alone uses green / amber /
+ * red. Cost deltas use a diverging pair (decrease = blueprint blue, increase = clay), so
+ * they never read as budget status. Chart steps were run through the dataviz validator
+ * against each mode's sheet surface (light #fbfaf7, dark #1b1c1f): all checks pass.
+ *
+ * Dark mode is selected, not flipped: deep graphite, every step chosen for that surface.
+ * It applies under prefers-color-scheme (unless the user picked light) and under
+ * [data-theme='dark'] (the toggle).
  */
 :root {
   color-scheme: light;
-  --bg: #f6f6f3;
-  --surface: #ffffff;
-  --surface-2: #f3f2ee;
-  --surface-3: #ebeae4;
-  --text: #161614;
-  --text-2: #4f4e4a;
-  --muted: #74726c;
-  --border: #e3e2dc;
-  --border-strong: #cfcdc5;
-  --accent: #1f64b5;
-  --accent-hover: #1a5398;
+  --paper: #f6f4ef;
+  --sheet: #fbfaf7;
+  --sheet-2: #f0ede6;
+  --sheet-3: #e8e4db;
+  --ink: #18181a;
+  --ink-2: #48473f;
+  --muted: #6b6960;
+  --faint: #9a978d;
+  --rule: #e2ded4;
+  --rule-strong: #cbc6b9;
+  --accent: #2a44b0;
+  --accent-hover: #213896;
+  --accent-ink: #2a44b0;
   --accent-fg: #ffffff;
-  --accent-wash: #e8f0fa;
-  --up: #c4302f;
-  --up-wash: #fbeceb;
-  --down: #13792c;
-  --down-wash: #e8f4eb;
-  --warn: #8f5a00;
-  --warn-strong: #e8a317;
-  --warn-wash: #fdf4e1;
-  --warn-border: #f0d496;
-  --focus: #1f64b5;
+  --accent-wash: #e7eaf6;
+  --accent-wash-2: #d3d9f1;
+  /* budget status only */
+  --good: #1d7a3e;
+  --good-wash: #e3f1e6;
+  --near: #8a5a00;
+  --near-fill: #d9971c;
+  --near-wash: #f8eed8;
+  --over: #b1302a;
+  --over-wash: #f7e3e0;
+  /* cost deltas (diverging pair) */
+  --dec: #2a44b0;
+  --inc: #b4532a;
   /* charts */
-  --chart-series: #2a78d6;
-  --chart-track: #e6eefa;
-  --chart-grid: #ebeae5;
-  --chart-axis: #c3c2b7;
-  --shadow: 0 1px 2px rgb(22 22 20 / 0.04), 0 1px 1px rgb(22 22 20 / 0.03);
-  --shadow-lg: 0 12px 32px rgb(22 22 20 / 0.14), 0 2px 6px rgb(22 22 20 / 0.06);
+  --series: #2a44b0;
+  --series-wash: rgb(42 68 176 / 0.1);
+  --series-track: #e3e6f2;
+  --grid: #e7e3da;
+  --axis: #c9c4b8;
+  --focus: #2a44b0;
+  --overlay: rgb(24 24 26 / 0.28);
+  --pop: 0 1px 0 rgb(24 24 26 / 0.04), 0 12px 32px -8px rgb(24 24 26 / 0.18);
+  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Inter Tight Variable', 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #0f0f0e;
-    --surface: #1a1a19;
-    --surface-2: #222220;
-    --surface-3: #2b2b28;
-    --text: #f0efec;
-    --text-2: #c3c2b7;
-    --muted: #9a988f;
-    --border: #2e2e2b;
-    --border-strong: #3d3d39;
-    --accent: #5d9ff0;
-    --accent-hover: #7bb2f4;
-    --accent-fg: #0b1a2c;
-    --accent-wash: #17273b;
-    --up: #f07a77;
-    --up-wash: #3a1c1b;
-    --down: #4cc46a;
-    --down-wash: #16301d;
-    --warn: #f2bd57;
-    --warn-strong: #f2bd57;
-    --warn-wash: #33270f;
-    --warn-border: #5b4515;
-    --focus: #7bb2f4;
-    --chart-series: #3987e5;
-    --chart-track: #1d2a3b;
-    --chart-grid: #2c2c2a;
-    --chart-axis: #383835;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-lg: 0 16px 40px rgb(0 0 0 / 0.5);
+    --paper: #141517;
+    --sheet: #1b1c1f;
+    --sheet-2: #222327;
+    --sheet-3: #2a2b30;
+    --ink: #ecebe6;
+    --ink-2: #c1bfb7;
+    --muted: #94928a;
+    --faint: #6d6b65;
+    --rule: #2b2c31;
+    --rule-strong: #3b3c42;
+    --accent: #6a80ec;
+    --accent-hover: #8194f0;
+    --accent-ink: #9eadf7;
+    --accent-fg: #0e1430;
+    --accent-wash: #1f2440;
+    --accent-wash-2: #2a3157;
+    --good: #5cc27f;
+    --good-wash: #16291d;
+    --near: #e8b04b;
+    --near-fill: #e0a53a;
+    --near-wash: #2e2512;
+    --over: #f0857d;
+    --over-wash: #351b1a;
+    --dec: #8b9cf2;
+    --inc: #e0906b;
+    --series: #6a80ec;
+    --series-wash: rgb(106 128 236 / 0.14);
+    --series-track: #262a3a;
+    --grid: #2a2b30;
+    --axis: #3d3e44;
+    --focus: #9eadf7;
+    --overlay: rgb(0 0 0 / 0.55);
+    --pop: 0 0 0 1px rgb(255 255 255 / 0.04), 0 16px 40px -8px rgb(0 0 0 / 0.6);
   }
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0f0f0e;
-  --surface: #1a1a19;
-  --surface-2: #222220;
-  --surface-3: #2b2b28;
-  --text: #f0efec;
-  --text-2: #c3c2b7;
-  --muted: #9a988f;
-  --border: #2e2e2b;
-  --border-strong: #3d3d39;
-  --accent: #5d9ff0;
-  --accent-hover: #7bb2f4;
-  --accent-fg: #0b1a2c;
-  --accent-wash: #17273b;
-  --up: #f07a77;
-  --up-wash: #3a1c1b;
-  --down: #4cc46a;
-  --down-wash: #16301d;
-  --warn: #f2bd57;
-  --warn-strong: #f2bd57;
-  --warn-wash: #33270f;
-  --warn-border: #5b4515;
-  --focus: #7bb2f4;
-  --chart-series: #3987e5;
-  --chart-track: #1d2a3b;
-  --chart-grid: #2c2c2a;
-  --chart-axis: #383835;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-lg: 0 16px 40px rgb(0 0 0 / 0.5);
+  --paper: #141517;
+  --sheet: #1b1c1f;
+  --sheet-2: #222327;
+  --sheet-3: #2a2b30;
+  --ink: #ecebe6;
+  --ink-2: #c1bfb7;
+  --muted: #94928a;
+  --faint: #6d6b65;
+  --rule: #2b2c31;
+  --rule-strong: #3b3c42;
+  --accent: #6a80ec;
+  --accent-hover: #8194f0;
+  --accent-ink: #9eadf7;
+  --accent-fg: #0e1430;
+  --accent-wash: #1f2440;
+  --accent-wash-2: #2a3157;
+  --good: #5cc27f;
+  --good-wash: #16291d;
+  --near: #e8b04b;
+  --near-fill: #e0a53a;
+  --near-wash: #2e2512;
+  --over: #f0857d;
+  --over-wash: #351b1a;
+  --dec: #8b9cf2;
+  --inc: #e0906b;
+  --series: #6a80ec;
+  --series-wash: rgb(106 128 236 / 0.14);
+  --series-track: #262a3a;
+  --grid: #2a2b30;
+  --axis: #3d3e44;
+  --focus: #9eadf7;
+  --overlay: rgb(0 0 0 / 0.55);
+  --pop: 0 0 0 1px rgb(255 255 255 / 0.04), 0 16px 40px -8px rgb(0 0 0 / 0.6);
 }
 
 @theme inline {
-  --color-bg: var(--bg);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-surface-3: var(--surface-3);
-  --color-text: var(--text);
-  --color-text-2: var(--text-2);
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-sheet-2: var(--sheet-2);
+  --color-sheet-3: var(--sheet-3);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
   --color-muted: var(--muted);
-  --color-border: var(--border);
-  --color-border-strong: var(--border-strong);
+  --color-faint: var(--faint);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
   --color-accent-fg: var(--accent-fg);
   --color-accent-wash: var(--accent-wash);
-  --color-up: var(--up);
-  --color-up-wash: var(--up-wash);
-  --color-down: var(--down);
-  --color-down-wash: var(--down-wash);
-  --color-warn: var(--warn);
-  --color-warn-strong: var(--warn-strong);
-  --color-warn-wash: var(--warn-wash);
-  --color-warn-border: var(--warn-border);
-  --color-chart-series: var(--chart-series);
-  --color-chart-track: var(--chart-track);
-  --shadow-card: var(--shadow);
-  --shadow-pop: var(--shadow-lg);
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-accent-wash-2: var(--accent-wash-2);
+  --color-good: var(--good);
+  --color-good-wash: var(--good-wash);
+  --color-near: var(--near);
+  --color-near-fill: var(--near-fill);
+  --color-near-wash: var(--near-wash);
+  --color-over: var(--over);
+  --color-over-wash: var(--over-wash);
+  --color-dec: var(--dec);
+  --color-inc: var(--inc);
+  --color-series: var(--series);
+  --color-series-track: var(--series-track);
+  --shadow-pop: var(--pop);
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono);
 }
 
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    background: var(--paper);
   }
   body {
     margin: 0;
-    background: var(--bg);
-    color: var(--text);
+    background: var(--paper);
+    color: var(--ink);
     font-family: var(--font-sans);
     font-size: 14px;
-    line-height: 1.45;
+    line-height: 1.5;
+    font-feature-settings: 'cv11', 'ss03';
+  }
+  ::selection {
+    background: var(--accent-wash-2);
   }
   :focus-visible {
     outline: 2px solid var(--focus);
@@ -152,12 +191,111 @@
     border-radius: 4px;
   }
   button:not(:disabled),
-  [role='button']:not([aria-disabled='true']) {
+  [role='button']:not([aria-disabled='true']),
+  summary {
     cursor: pointer;
+  }
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+    color: inherit;
   }
 }
 
-@keyframes pill-pulse {
+@layer components {
+  /* Section label: small caps-style uppercase with tracking. */
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--muted);
+    line-height: 1.3;
+  }
+  /* Money and quantities: tabular, lining figures. */
+  .num {
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: 'tnum', 'lnum', 'cv11';
+  }
+  .mono {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+    letter-spacing: -0.01em;
+  }
+  .display {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+  }
+  .field {
+    height: 36px;
+    width: 100%;
+    border-radius: 6px;
+    border: 1px solid var(--rule-strong);
+    background: var(--sheet);
+    padding: 0 12px;
+    font-size: 13px;
+    color: var(--ink);
+    transition: border-color 120ms;
+  }
+  .field::placeholder {
+    color: var(--faint);
+  }
+  .field:hover:not(:disabled) {
+    border-color: var(--muted);
+  }
+  .field:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -1px;
+    border-color: transparent;
+    border-radius: 6px;
+  }
+  .field:disabled {
+    opacity: 0.55;
+  }
+}
+
+/* Motion: subtle, and off under prefers-reduced-motion. */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(-12px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes toast-in {
+  from {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes row-flash {
+  0% {
+    background-color: var(--accent-wash-2);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+@keyframes pulse-soft {
   0%,
   100% {
     opacity: 1;
@@ -166,56 +304,73 @@
     opacity: 0.35;
   }
 }
-.animate-pill-pulse {
-  animation: pill-pulse 1.2s ease-in-out infinite;
-}
-
-@keyframes delta-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
+@keyframes ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.45;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-.animate-delta-in {
-  animation: delta-in 160ms ease-out;
-}
-
-@keyframes drawer-in {
-  from {
-    transform: translateX(16px);
+  100% {
+    transform: scale(2.6);
     opacity: 0;
   }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
 }
-.animate-drawer-in {
-  animation: drawer-in 180ms ease-out;
-}
-
 @keyframes skeleton {
   0%,
   100% {
     opacity: 1;
   }
   50% {
-    opacity: 0.55;
+    opacity: 0.5;
   }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.animate-fade-up {
+  animation: fade-up 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.animate-drawer-in {
+  animation: drawer-in 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.animate-toast-in {
+  animation: toast-in 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.animate-row-flash {
+  animation: row-flash 1.6s ease-out;
+}
+.animate-pulse-soft {
+  animation: pulse-soft 1.2s ease-in-out infinite;
+}
+.animate-ring {
+  animation: ring 2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
 }
 .animate-skeleton {
   animation: skeleton 1.4s ease-in-out infinite;
 }
+.animate-spin-slow {
+  animation: spin 0.8s linear infinite;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-pill-pulse,
-  .animate-delta-in,
+  .animate-fade-up,
   .animate-drawer-in,
+  .animate-toast-in,
+  .animate-row-flash,
+  .animate-pulse-soft,
+  .animate-ring,
   .animate-skeleton {
     animation: none;
+  }
+}
+
+@media print {
+  :root {
+    --paper: #ffffff;
+    --sheet: #ffffff;
+  }
+  .no-print {
+    display: none !important;
   }
 }

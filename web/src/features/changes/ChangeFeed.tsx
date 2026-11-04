@@ -1,8 +1,10 @@
+import { Link } from 'react-router'
+import { Tag } from 'lucide-react'
 import type { TimelinePoint } from '../../types/api'
 import { FEED_LIMIT, type FeedItem } from '../../live/useLiveEstimate'
-import { formatDelta, formatRelativeTime } from '../../lib/format'
+import { formatClock, formatRelativeTime } from '../../lib/format'
 import { Card } from '../../components/Card'
-import { TagIcon } from '../../components/Icons'
+import { Delta } from '../../components/ui'
 
 export interface FeedRow extends FeedItem {
   kind?: string
@@ -32,39 +34,70 @@ export function mergeFeed(feed: readonly FeedItem[], timeline: readonly Timeline
   return [...byRevision.values()].sort((a, b) => b.revision - a.revision).slice(0, FEED_LIMIT)
 }
 
-export function ChangeFeed({ rows, now }: { rows: FeedRow[]; now: number }) {
+export function FeedList({
+  rows,
+  now,
+  limit,
+  dense = false,
+  clamp = false,
+}: {
+  rows: FeedRow[]
+  now: number
+  limit?: number
+  dense?: boolean
+  /** One line per description (overview panel). */
+  clamp?: boolean
+}) {
+  const shown = limit ? rows.slice(0, limit) : rows
+  if (shown.length === 0) {
+    return <p className="py-6 text-center text-[13px] text-muted">Changes from Revit show up here as you model.</p>
+  }
   return (
-    <Card title="Changes" subtitle="Newest first" bodyClassName="px-2! pb-2!">
-      {rows.length === 0 ? (
-        <p className="px-3 py-6 text-center text-[13px] text-muted">Changes from Revit will show up here as you model.</p>
-      ) : (
-        <ol className="flex max-h-[360px] flex-col overflow-y-auto" aria-label="Recent changes">
-          {rows.map((r) => {
-            const up = r.deltaCost > 0
-            const zero = Math.round(r.deltaCost) === 0
-            return (
-              <li key={r.revision} className="flex items-start gap-3 rounded-lg px-3 py-2 hover:bg-surface-2/60">
-                <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center text-muted">
-                  {r.kind === 'pricing' ? (
-                    <TagIcon size={14} aria-label="Pricing change" role="img" aria-hidden={false} />
-                  ) : (
-                    <span className="size-1.5 rounded-full bg-border-strong" aria-hidden="true" />
-                  )}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] text-text">{r.description}</span>
-                  <span className="block text-[11px] text-muted">{formatRelativeTime(r.at, now)}</span>
-                </span>
-                <span
-                  className={`shrink-0 text-[13px] font-medium tabular-nums ${zero ? 'text-muted' : up ? 'text-up' : 'text-down'}`}
-                >
-                  {formatDelta(r.deltaCost)}
-                </span>
-              </li>
-            )
-          })}
-        </ol>
-      )}
+    <ol className="-mx-2 flex flex-col" aria-label="Recent changes">
+      {shown.map((r) => (
+        <li
+          key={r.revision}
+          className={`animate-fade-up grid grid-cols-[14px_minmax(0,1fr)_auto] items-start gap-x-3 rounded-[6px] px-2 ${dense ? 'py-1.5' : 'py-2'}`}
+        >
+          <span className="flex h-[19px] items-center justify-center text-faint">
+            {r.kind === 'pricing' ? (
+              <Tag size={12} aria-label="Pricing change" role="img" />
+            ) : r.kind === 'snapshot' ? (
+              <span className="size-[7px] rounded-full border border-muted" aria-hidden="true" />
+            ) : (
+              <span className="size-[5px] rounded-full bg-rule-strong" aria-hidden="true" />
+            )}
+          </span>
+          <span className="min-w-0">
+            <span title={r.description} className={`block text-ink ${dense ? 'truncate text-[12.5px]' : clamp ? 'truncate text-[13px]' : 'text-[13px] leading-snug'}`}>
+              {r.description}
+            </span>
+            <span className="block text-[11.5px] text-muted" title={formatClock(r.at)}>
+              {formatRelativeTime(r.at, now)}
+            </span>
+          </span>
+          <Delta value={r.deltaCost} compact={dense} className={`${dense ? 'text-[12px]' : 'text-[13px]'} font-medium`} />
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+export function ChangeFeed({ rows, now, changesHref, limit = 7 }: { rows: FeedRow[]; now: number; changesHref?: string; limit?: number }) {
+  return (
+    <Card
+      title="Recent changes"
+      label="Recent changes"
+      subtitle="Each edit in Revit, with what it did to the total"
+      action={
+        changesHref && rows.length > limit ? (
+          <Link to={changesHref} className="text-[12.5px] font-medium text-accent-ink hover:underline">
+            All →
+          </Link>
+        ) : undefined
+      }
+    >
+      <FeedList rows={rows} now={now} limit={limit} clamp />
     </Card>
   )
 }

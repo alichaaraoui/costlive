@@ -1,66 +1,82 @@
+import { useMemo } from 'react'
+import { MousePointer2 } from 'lucide-react'
 import type { EstimateDto } from '../../types/contracts'
 import { formatMoney, formatMoneyCompact, formatPercent, formatQuantity } from '../../lib/format'
+import { useChangedKeys } from '../../lib/motion'
 import { Card } from '../../components/Card'
-import { CursorIcon } from '../../components/Icons'
-import type { SelectProps } from '../overview/LineTable'
+import { ShareBar, SourceBadge } from '../../components/ui'
 
-/** The 5 `topDrivers`; clicking a row selects its elements in Revit. */
+export interface SelectProps {
+  onSelect: (ids: readonly number[], what?: string) => void
+  canSelect: boolean
+}
+
+/** The 5 largest lines; clicking one selects its elements in Revit (UC5). */
 export function TopDrivers({ estimate, onSelect, canSelect, compact = false }: { estimate: EstimateDto; compact?: boolean } & SelectProps) {
   const drivers = estimate.topDrivers.slice(0, 5)
-  const total = estimate.totalCost
-  const direct = estimate.directCost
-  return (
-    <Card
-      title="Top cost drivers"
-      subtitle={canSelect ? 'Click a row to select it in Revit' : 'Share of direct cost'}
-      bodyClassName="px-2! pb-2!"
-    >
-      {drivers.length === 0 ? (
-        <p className="px-3 py-4 text-[13px] text-muted">Nothing priced yet.</p>
-      ) : (
-        <ol className="flex flex-col">
-          {drivers.map((line, i) => {
-            const share = direct > 0 ? line.total / direct : 0
-            return (
-              <li key={line.costItemCode}>
-                <button
-                  type="button"
-                  disabled={!canSelect}
-                  onClick={() => onSelect(line.elementIds)}
-                  aria-label={`${line.description}, ${formatMoney(line.total)}. Select ${line.elementCount} elements in Revit`}
-                  title={canSelect ? `Select ${line.elementCount} elements in Revit` : 'Revit is not connected'}
-                  className="group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors enabled:hover:bg-surface-2 disabled:cursor-default"
-                >
-                  <span className="w-4 shrink-0 text-xs text-muted tabular-nums">{i + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium text-text">{line.description}</span>
-                    {!compact && (
-                      <span className="block text-[11px] text-muted tabular-nums">
-                        {formatQuantity(line.quantity, line.unit)} · {line.elementCount.toLocaleString('en-US')} elements
-                      </span>
-                    )}
-                  </span>
-                  <span className="shrink-0 text-right tabular-nums">
-                    <span className="block text-[13px] font-medium text-text" title={formatMoney(line.total)}>
-                      {compact ? formatMoneyCompact(line.total) : formatMoney(line.total)}
+  const totals = useMemo(() => new Map(drivers.map((d) => [d.costItemCode, d.total])), [drivers])
+  const changed = useChangedKeys(totals)
+
+  const list =
+    drivers.length === 0 ? (
+      <p className="py-4 text-[13px] text-muted">No priced lines yet.</p>
+    ) : (
+      <ol className="-mx-2 flex flex-col">
+        {drivers.map((d, i) => {
+          const share = estimate.totalCost > 0 ? d.total / estimate.directCost : 0
+          const selectable = canSelect && d.elementIds.length > 0
+          return (
+            <li key={d.costItemCode}>
+              <button
+                type="button"
+                disabled={!selectable}
+                onClick={() => onSelect(d.elementIds, d.description)}
+                title={canSelect ? `Select ${d.elementCount} elements in Revit` : 'Revit is not connected'}
+                aria-label={`${d.description}, ${formatMoney(d.total)}. Select ${d.elementCount} elements in Revit`}
+                className={`group grid w-full grid-cols-[22px_minmax(0,1fr)_auto] items-start gap-x-3 rounded-[7px] px-2 text-left transition-colors enabled:hover:bg-sheet-2 disabled:cursor-default ${compact ? 'py-2' : 'py-2.5'} ${changed.has(d.costItemCode) ? 'animate-row-flash' : ''}`}
+              >
+                <span className="mono pt-px text-[11.5px] text-faint">{String(i + 1).padStart(2, '0')}</span>
+                <span className="min-w-0">
+                  <span className={`block text-ink ${compact ? 'text-[12.5px] leading-snug' : 'line-clamp-2 text-[13px] leading-snug'}`}>{d.description}</span>
+                  <span className="mt-1 flex items-center gap-2 text-[11.5px] text-muted">
+                    {!compact && <SourceBadge source={d.source} />}
+                    <span className="num truncate">
+                      {formatQuantity(d.quantity, d.unit)} · {d.elementCount} el.
                     </span>
-                    <span className="block text-[11px] text-muted">{formatPercent(share)}</span>
                   </span>
-                  <CursorIcon
-                    size={13}
-                    className={`shrink-0 text-muted opacity-0 transition-opacity ${canSelect ? 'group-hover:opacity-100 group-focus-visible:opacity-100' : ''}`}
-                  />
-                </button>
-              </li>
-            )
-          })}
-        </ol>
-      )}
-      {total > 0 && !compact && (
-        <p className="px-3 pt-1 pb-2 text-[11px] text-muted">
-          Top 5 lines make up {formatPercent(drivers.reduce((s, l) => s + l.total, 0) / Math.max(1, direct))} of direct cost.
-        </p>
-      )}
+                  {!compact && <ShareBar fraction={share} className="mt-2" />}
+                </span>
+                <span className="flex flex-col items-end gap-1">
+                  <span className="num text-[13px] font-medium text-ink" title={formatMoney(d.total)}>
+                    {formatMoneyCompact(d.total)}
+                  </span>
+                  <span className="flex items-center gap-1 text-[11.5px] text-muted">
+                    <span className="num">{formatPercent(share)}</span>
+                    <MousePointer2
+                      size={12}
+                      aria-hidden="true"
+                      className="text-faint opacity-0 transition-opacity group-enabled:group-hover:opacity-100 group-focus-visible:opacity-100"
+                    />
+                  </span>
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    )
+
+  if (compact) {
+    return (
+      <section aria-label="Top cost drivers">
+        <h2 className="eyebrow mb-1.5">Top cost drivers</h2>
+        {list}
+      </section>
+    )
+  }
+  return (
+    <Card title="Top cost drivers" label="Top cost drivers" subtitle={canSelect ? 'Click one to select its elements in Revit' : 'Connect Revit to select elements'} >
+      {list}
     </Card>
   )
 }

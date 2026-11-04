@@ -4,60 +4,102 @@ import { formatRelativeTime } from '../lib/format'
 
 export type PillTone = 'live' | 'waiting' | 'disconnected' | 'connecting'
 
+export interface PillContent {
+  tone: PillTone
+  /** `Revit connected`, `Waiting for Revit`, `Revit disconnected`, `Connecting…`, `Offline`. */
+  state: string
+  model?: string | null
+  /** `updated 12s ago` */
+  seen?: string | null
+  /** Everything in one line, for screen readers and narrow layouts. */
+  label: string
+}
+
 export function statusPillContent(
   connector: ConnectorStatus | null | undefined,
   hubState: HubState,
   now: number,
   lastActivityAt?: string | null,
-): { tone: PillTone; label: string } {
-  if (hubState === 'offline' && !connector) return { tone: 'disconnected', label: 'Offline' }
-  if (hubState === 'connecting' && !connector) return { tone: 'connecting', label: 'Connecting…' }
+): PillContent {
+  const make = (tone: PillTone, state: string, model?: string | null, seen?: string | null): PillContent => ({
+    tone,
+    state,
+    model,
+    seen,
+    label: [state, model, seen].filter(Boolean).join(' · '),
+  })
+  if (hubState === 'offline' && !connector) return make('disconnected', 'Offline')
+  if (hubState === 'connecting' && !connector) return make('connecting', 'Connecting…')
   if (connector?.connected) {
-    const parts = ['Revit live']
-    if (connector.modelTitle) parts.push(connector.modelTitle)
-    const seen = lastActivityAt ?? connector.lastSeenAt
-    if (seen) parts.push(formatRelativeTime(seen, now))
-    return { tone: 'live', label: parts.join(' · ') }
+    const at = lastActivityAt ?? connector.lastSeenAt
+    return make('live', 'Revit connected', connector.modelTitle, at ? `updated ${formatRelativeTime(at, now)}` : null)
   }
-  if (connector && (connector.lastSeenAt || connector.modelTitle)) return { tone: 'disconnected', label: 'Revit disconnected' }
-  return { tone: 'waiting', label: 'Waiting for Revit' }
+  if (connector && (connector.lastSeenAt || connector.modelTitle))
+    return make(
+      'disconnected',
+      'Revit disconnected',
+      connector.modelTitle,
+      connector.lastSeenAt ? `last seen ${formatRelativeTime(connector.lastSeenAt, now)}` : null,
+    )
+  return make('waiting', 'Waiting for Revit')
 }
 
 const dot: Record<PillTone, string> = {
-  live: 'bg-down',
-  waiting: 'bg-muted',
-  disconnected: 'bg-warn-strong',
-  connecting: 'bg-muted',
+  live: 'bg-good',
+  waiting: 'bg-faint',
+  disconnected: 'bg-near-fill',
+  connecting: 'bg-faint',
 }
 
-/** `Revit live · Demo Building.rvt · 2s ago` / `Waiting for Revit` / `Revit disconnected`. Pulses while reconnecting. */
+/** Live connection: `● Revit connected · Demo Building.rvt · updated 2s ago`. Pulses while reconnecting. */
 export function StatusPill({
   connector,
   hubState,
   now,
   lastActivityAt,
+  compact = false,
+  hideModel = false,
 }: {
   connector: ConnectorStatus | null | undefined
   hubState: HubState
   now: number
   lastActivityAt?: string | null
+  /** State only (plus the model on wide screens). */
+  compact?: boolean
+  /** Leave the model title out (the embedded pane already names the project). */
+  hideModel?: boolean
 }) {
-  const { tone, label } = statusPillContent(connector, hubState, now, lastActivityAt)
+  const c = statusPillContent(connector, hubState, now, lastActivityAt)
   const reconnecting = hubState === 'reconnecting'
+  const label = reconnecting ? `Reconnecting… · ${c.label}` : c.label
   return (
     <span
       role="status"
       aria-live="polite"
-      data-tone={tone}
-      className={`inline-flex h-7 max-w-full min-w-0 items-center gap-2 rounded-full border border-border bg-surface px-3 text-xs font-medium text-text-2 ${reconnecting ? 'animate-pill-pulse' : ''}`}
+      aria-label={label}
+      title={label}
+      data-tone={c.tone}
+      className={`inline-flex h-8 max-w-full min-w-0 items-center gap-2 rounded-full border border-rule bg-sheet pr-3 pl-2.5 text-[12.5px] ${reconnecting ? 'animate-pulse-soft' : ''}`}
     >
-      <span className="relative flex size-2 shrink-0">
-        {tone === 'live' && !reconnecting && (
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-down opacity-40 motion-reduce:hidden" />
-        )}
-        <span className={`relative inline-flex size-2 rounded-full ${dot[tone]}`} />
+      <span className="relative flex size-2 shrink-0" aria-hidden="true">
+        {c.tone === 'live' && !reconnecting && <span className="animate-ring absolute inline-flex size-full rounded-full bg-good" />}
+        <span className={`relative inline-flex size-2 rounded-full ${dot[c.tone]}`} />
       </span>
-      <span className="truncate">{reconnecting ? `Reconnecting… · ${label}` : label}</span>
+      <span aria-hidden="true" className="flex min-w-0 items-baseline gap-1.5 truncate">
+        <span className="font-medium text-ink">{reconnecting ? 'Reconnecting…' : c.state}</span>
+        {c.model && !hideModel && (
+          <span className={`truncate text-ink-2 ${compact ? 'hidden xl:inline' : ''}`}>
+            <span className="text-faint">· </span>
+            {c.model}
+          </span>
+        )}
+        {c.seen && (
+          <span className={`truncate text-muted ${compact ? 'hidden lg:inline' : ''}`}>
+            <span className="text-faint">· </span>
+            {c.seen}
+          </span>
+        )}
+      </span>
     </span>
   )
 }

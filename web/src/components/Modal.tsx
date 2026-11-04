@@ -64,7 +64,7 @@ export function Modal({ open, onClose, title, description, children, footer, var
   const isDrawer = variant === 'drawer'
   return createPortal(
     <div className={`fixed inset-0 z-50 flex ${isDrawer ? 'justify-end' : 'items-start justify-center px-4 pt-[10vh]'}`}>
-      <div className="absolute inset-0 bg-black/30 backdrop-blur-[1px]" onClick={onClose} aria-hidden="true" />
+      <div className="absolute inset-0 bg-[var(--overlay)]" onClick={onClose} aria-hidden="true" />
       <div
         ref={panel}
         role="dialog"
@@ -73,17 +73,17 @@ export function Modal({ open, onClose, title, description, children, footer, var
         aria-describedby={description ? descId : undefined}
         className={
           isDrawer
-            ? 'animate-drawer-in relative flex h-full w-full max-w-[440px] flex-col border-l border-border bg-surface shadow-pop'
-            : 'animate-delta-in relative flex max-h-[80vh] w-full max-w-[560px] flex-col rounded-xl border border-border bg-surface shadow-pop'
+            ? 'animate-fade-up relative flex h-full w-full max-w-[440px] flex-col border-l border-rule bg-sheet shadow-pop'
+            : 'animate-fade-up relative flex max-h-[80vh] w-full max-w-[560px] flex-col rounded-[12px] border border-rule bg-sheet shadow-pop'
         }
       >
-        <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-rule px-6 py-4">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-[15px] font-semibold text-text">
+            <h2 id={titleId} className="display text-[17px] font-semibold text-ink">
               {title}
             </h2>
             {description && (
-              <div id={descId} className="mt-1 text-[13px] text-text-2">
+              <div id={descId} className="mt-1 text-[13px] text-ink-2">
                 {description}
               </div>
             )}
@@ -92,13 +92,13 @@ export function Modal({ open, onClose, title, description, children, footer, var
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="-mr-1.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
+            className="-mr-1.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-sheet-2 hover:text-ink"
           >
             <CloseIcon />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">{children}</div>
+        {footer && <div className="flex items-center justify-end gap-2 border-t border-rule px-6 py-3">{footer}</div>}
       </div>
     </div>,
     document.body,
