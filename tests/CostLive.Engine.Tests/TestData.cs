@@ -17,6 +17,9 @@ internal static class TestData
         int count = 1,
         bool demolished = false,
         DesignOptionKind option = DesignOptionKind.Main,
+        IReadOnlyList<LayerDto>? layers = null,
+        string? optionName = null,
+        string? optionSet = null,
         params (string Key, string Value)[] parameters)
     {
         var id = Interlocked.Increment(ref _nextId);
@@ -29,11 +32,18 @@ internal static class TestData
             Level: "Level 1",
             Phase: "New Construction",
             IsDemolished: demolished,
-            DesignOption: option == DesignOptionKind.Main ? null : "Option",
+            DesignOption: option == DesignOptionKind.Main ? null : optionName ?? "Option",
             OptionKind: option,
             Q: new Quantities(area, volume, length, count),
-            Params: parameters.Length == 0 ? null : parameters.ToDictionary(p => p.Key, p => p.Value));
+            Params: parameters.Length == 0 ? null : parameters.ToDictionary(p => p.Key, p => p.Value),
+            Layers: layers,
+            DesignOptionSet: option == DesignOptionKind.Main ? null : optionSet);
     }
+
+    /// <summary>A layer over <paramref name="area"/> SF; VolumeCf = area × thickness (spec 01 §7.1).</summary>
+    public static LayerDto Layer(string function, string? material, double thicknessFt, double area) =>
+        new(function, material, function == LayerFunctions.Membrane ? 0 : thicknessFt, area,
+            function == LayerFunctions.Membrane ? 0 : area * thicknessFt);
 
     public static PricingContext Context(
         IReadOnlyList<CostItem> items,

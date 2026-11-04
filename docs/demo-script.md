@@ -21,9 +21,9 @@ docker compose up -d --build                      # db + api + dashboard on http
 |---|---|---|
 | 0:00 | Dashboard open, empty state ("Open your model in Revit and click Connect") | "Architects get cost feedback weeks after they design. CostLive gives it to them while they design." |
 | 0:05 | Run `dotnet run --project tools/CostLive.FakeRevit -- --server http://localhost:8080 --interval 5` | "Here's a 4-story mixed-use building connecting from Revit." |
-| 0:08 | Total appears: **$9.56M, $217/SF**, under the $9.8M budget | "Every wall, slab, door and column priced instantly: $9.56 million, $217 a square foot." |
-| 0:18 | Step 2 lands: curtain wall facade, **+$100k** | "Swap one facade to curtain wall: a hundred thousand dollars, the moment it's drawn." |
-| 0:33 | Step 5 lands: Level 5 added, **+$2.35M**, budget bar turns red, **over budget** | "Add a floor and you're $2.4 million over budget. You know now, not in three weeks." |
+| 0:08 | Total appears: **$9.90M, $225/SF**, under the $10.5M budget | "Every wall, slab, door and column priced instantly: $9.9 million, $225 a square foot." |
+| 0:18 | Step 2 lands: curtain wall facade, **+$79k** | "Swap one facade to curtain wall: eighty thousand dollars, the moment it's drawn." |
+| 0:33 | Step 5 lands: Level 5 added, **+$2.42M**, budget bar turns red, **over budget** | "Add a floor and you're $1.9 million over budget. You know now, not in three weeks." |
 | 0:38 | Step 6: Level 5 removed, total back exactly | "Take it back out, and it's exact to the cent." |
 | 0:42 | Click the top cost driver, show the terminal printing `SELECT 3 elements` | "Click any cost driver and those elements are selected in Revit." |
 | 0:47 | Unpriced panel: assign **SIP Panel 6in → gypsum partition** | "Anything we can't price is flagged, and one click maps it. The rule is remembered." |

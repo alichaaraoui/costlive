@@ -41,6 +41,9 @@ public sealed class Driver : IAsyncDisposable
         _connection.On<long[]>(HubNames.SelectElements, ids => _out.WriteLine(ConsoleFormat.SelectLine(ids)));
         _connection.On(HubNames.ResyncRequested, OnResyncRequested);
         _connection.On<EstimateDto>(HubNames.EstimateUpdated, _estimates.Update);
+        _connection.On<HeatmapDto>(HubNames.ApplyHeatmap, h => _out.WriteLine(ConsoleFormat.HeatmapLine(h)));
+        _connection.On(HubNames.HeatmapCleared, () => _out.WriteLine("HEATMAP cleared"));
+        _connection.On<BudgetAlertDto>(HubNames.BudgetAlert, a => _out.WriteLine(ConsoleFormat.BudgetAlertLine(a)));
 
         _connection.Reconnecting += ex =>
         {

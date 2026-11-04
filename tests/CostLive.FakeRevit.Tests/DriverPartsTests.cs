@@ -91,11 +91,29 @@ public class DriverPartsTests
             {
                 var old = before[u.Key];
                 Assert.Equal(Categories.Walls, u.Category);
-                Assert.Equal(old with { Q = u.Q }, u);
+                Assert.True(ElementEquality.AreEqual(DemoBuilding.WithArea(old, u.Q.AreaSf), u));
                 Assert.InRange(u.Q.AreaSf, old.Q.AreaSf * 0.9 - 0.01, old.Q.AreaSf * 1.1 + 0.01);
+                Assert.All(u.Layers ?? [], l => Assert.Equal(u.Q.AreaSf, l.AreaSf));
             }
         }
-        Assert.Equal(613, session.State.Count);
+        Assert.Equal(DemoBuilding.ElementCount, session.State.Count);
+    }
+
+    [Fact]
+    public void Formats_heatmap_and_budget_alert_lines()
+    {
+        var heatmap = new HeatmapDto(Guid.Empty, "cost",
+        [
+            new HeatmapBucketDto("#FFFFB2", 0m, 1_850m, [1, 2]),
+            new HeatmapBucketDto("#BD0026", 50_000m, 96_522.54m, [3]),
+        ]);
+        Assert.Equal("HEATMAP cost: 3 elements in 2 buckets  #FFFFB2 $0–$1,850 (2)  #BD0026 $50,000–$96,523 (1)",
+            ConsoleFormat.HeatmapLine(heatmap));
+        Assert.Equal("HEATMAP costPerSf: 1 elements in 1 bucket  #FFFFB2 $1.50/SF–$1.50/SF (1)",
+            ConsoleFormat.HeatmapLine(new HeatmapDto(Guid.Empty, "costPerSf", [new HeatmapBucketDto("#FFFFB2", 1.5m, 1.5m, [9])])));
+
+        var alert = new BudgetAlertDto(Guid.Empty, 12, BudgetStatus.Over, 12_426_668.77m, 10_500_000m, 1_926_668.77m, DateTimeOffset.UnixEpoch);
+        Assert.Equal("BUDGET Over at rev 12: total $12,426,669 vs budget $10,500,000 (+$1,926,669)", ConsoleFormat.BudgetAlertLine(alert));
     }
 
     [Fact]

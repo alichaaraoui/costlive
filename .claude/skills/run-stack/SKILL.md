@@ -31,7 +31,7 @@ curl -s localhost:5080/api/projects/00000000-0000-0000-0000-00000000b001/estimat
 
 In the preview tab at `/projects/00000000-0000-0000-0000-00000000b001`:
 
-1. `read_page`: hero shows a total near $9.56M, `$/SF` near $217, status pill `Revit live · Demo Building.rvt`, SAMPLE DATA badge.
+1. `read_page`: hero shows a total near $9.90M, `$/SF` near $225, status pill `Revit live · Demo Building.rvt`, SAMPLE DATA badge.
 2. Wait one fake-driver step (default 4 s); `read_page` again: total changed and the change feed has the step's description.
 3. Click a top driver; the fake driver's output shows `SELECT n elements`.
 4. Unpriced panel: assign `SIP Panel 6in` → `C1010.10`; the row disappears and the feed shows a pricing change.
@@ -48,7 +48,7 @@ Embedded layout: same URL with `?embed=revit`, resize to 360 px wide.
 | Dashboard stuck "Waiting for Revit" | Fake driver not running, or wrong `--project` |
 | Hub connects then drops in Vite | Vite proxy for `/hubs` missing `ws: true` |
 | CORS error | Origin missing from `Cors:Origins` |
-| Total differs from ≈ $9.56M | Sample library, rules, location factor or markups changed; check spec 02 appendices and the pinned M3 test |
+| Total differs from ≈ $9.90M | Sample library, rules, location factor or markups changed; check spec 02 appendices and the pinned test (spec 07 §5) |
 
 ## 4. Stop
 
