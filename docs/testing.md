@@ -34,7 +34,7 @@ CostLive.FakeRevit.Tests       Passed!  Failed 0, Passed  35
 web (vitest)                   Test Files 6 passed, Tests 75 passed
 ```
 
-API tests run in Docker (`tools/test-in-docker.sh tests/CostLive.Api.Tests/CostLive.Api.Tests.csproj`) and in CI.
+API tests run in Docker (`tools/test-in-docker.sh tests/CostLive.Api.Tests/CostLive.Api.Tests.csproj`) and in CI. **CI on `main` is green** (GitHub Actions run 47691125809: dotnet build + all tests including the API against Postgres, container images, CDK infrastructure, web), after the two fixes in the table below.
 
 Manual live-loop check: `docker compose up -d --build`, then the fake driver against `http://localhost:8080`. Output from that run:
 
