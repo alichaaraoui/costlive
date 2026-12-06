@@ -4,7 +4,7 @@ import { Popover } from '../../components/Popover'
 import { Button } from '../../components/Button'
 import { Segmented } from '../../components/ui'
 import { SpinnerIcon } from '../../components/Icons'
-import type { HeatmapBucketDto } from '../../types/contracts'
+import { ConnectorHosts, type HeatmapBucketDto } from '../../types/contracts'
 import { formatCount, formatMoneyCompact, formatPerSf } from '../../lib/format'
 import { useProjectContext } from './ProjectContext'
 import { hostOf } from '../../lib/host'
@@ -50,15 +50,18 @@ export function HeatLegend({
 }
 
 function HeatmapPanel({ close }: { close?: () => void }) {
-  const { heatmap, live } = useProjectContext()
+  const { heatmap, live, connector } = useProjectContext()
+  const host = hostOf(connector)
   const [metric, setMetric] = useState<HeatmapMetric>(heatmap.metric ?? 'cost')
   const disabled = !live.canSelect
   const showing = heatmap.metric === metric
   return (
     <div className="w-[300px] p-4">
-      <p className="text-[13px] font-medium text-ink">Color the Revit view by cost</p>
+      <p className="text-[13px] font-medium text-ink">Color the {host} view by cost</p>
       <p className="mt-1 text-[12.5px] leading-snug text-muted">
-        Temporary overrides in the active view, so the expensive parts of the model stand out.
+        {host === ConnectorHosts.Rhino
+          ? 'Drawn over the viewports without changing the file, so the expensive parts of the model stand out.'
+          : 'Temporary overrides in the active view, so the expensive parts of the model stand out.'}
       </p>
       <div className="mt-4 flex items-center justify-between gap-3">
         <span className="text-[12px] text-ink-2">Measure</span>
@@ -73,7 +76,7 @@ function HeatmapPanel({ close }: { close?: () => void }) {
         />
       </div>
       <HeatLegend className="mt-4" buckets={showing ? heatmap.buckets : []} metric={heatmap.metric} />
-      {disabled && <p className="mt-3 text-[12px] text-muted">Connect Revit to color the model.</p>}
+      {disabled && <p className="mt-3 text-[12px] text-muted">Connect {host} to color the model.</p>}
       <div className="mt-4 flex justify-end gap-2">
         {heatmap.metric && (
           <Button

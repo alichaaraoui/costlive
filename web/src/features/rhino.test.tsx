@@ -26,6 +26,13 @@ describe('Rhino model (demo data, host=rhino)', () => {
     expect(status).toHaveTextContent('Live· Revit')
   })
 
+  it('offers to select in Rhino, not Revit, in the Rhino panel', async () => {
+    renderApp(`${base}?embed=rhino`, (s) => s.useRhinoHost())
+    const drivers = await screen.findByRole('region', { name: 'Top cost drivers' }, slow)
+    await waitFor(() => expect(within(drivers).getAllByRole('button')[0]).toHaveAccessibleName(/Select \d+ elements in Rhino$/), slow)
+    expect(screen.queryByText(/in Revit/)).not.toBeInTheDocument()
+  })
+
   it('counts unclassified objects on the overview and links to their layers in Mapping', async () => {
     const user = userEvent.setup()
     renderApp(base, (s) => s.useRhinoHost())

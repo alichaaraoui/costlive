@@ -70,7 +70,7 @@ function ChooseSignIn({ next }: { next: string }) {
   }
 
   return (
-    <AuthFrame title="Sign in" description="Live construction cost for your Revit models.">
+    <AuthFrame title="Sign in" description="Live construction cost for your Revit and Rhino models.">
       {config.isError ? (
         <ErrorState title="Can’t reach the CostLive server" message={errorText(config.error)} onRetry={() => void config.refetch()} />
       ) : config.isLoading ? (

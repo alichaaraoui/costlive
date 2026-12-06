@@ -1,3 +1,4 @@
+import { hostOf } from '../../lib/host'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { Check, ChevronDown, Menu, X } from 'lucide-react'
@@ -90,7 +91,7 @@ function ProjectSwitcher() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13.5px] text-ink">{p.name}</span>
                     <span className="num block text-[12px] text-muted">
-                      {formatMoneyCompact(p.totalCost)} · {p.connector.connected ? 'Revit connected' : 'Not connected'}
+                      {formatMoneyCompact(p.totalCost)} · {p.connector.connected ? `${hostOf(p.connector)} connected` : 'Not connected'}
                     </span>
                   </span>
                   {p.id.toLowerCase() === projectId.toLowerCase() && <Check size={15} strokeWidth={1.6} className="text-ink" aria-label="Current" />}

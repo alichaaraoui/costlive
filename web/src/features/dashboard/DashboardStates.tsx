@@ -1,3 +1,4 @@
+import { hostOf } from '../../lib/host'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Skeleton, SkeletonCard } from '../../components/Skeleton'
@@ -97,7 +98,7 @@ export function StaleBanners({
       )}
       {estimate.revision > 0 && connector && !connector.connected && (
         <Banner tone="warn">
-          Revit disconnected. Showing the last estimate from {formatRelativeTime(connector.lastSeenAt ?? estimate.computedAt, now)}.
+          {hostOf(connector)} disconnected. Showing the last estimate from {formatRelativeTime(connector.lastSeenAt ?? estimate.computedAt, now)}.
         </Banner>
       )}
     </>

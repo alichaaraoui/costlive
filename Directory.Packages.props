@@ -13,6 +13,7 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
+    <PackageVersion Include="RhinoCommon" Version="8.22.25217.12451-rc" />
     <PackageVersion Include="Nice3point.Revit.Api.RevitAPI" Version="2025.4.60" />
     <PackageVersion Include="Nice3point.Revit.Api.RevitAPIUI" Version="2025.4.60" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />

@@ -31,7 +31,7 @@ export function ProjectList() {
       </header>
       <main className="mx-auto max-w-[1040px] px-4 py-10 sm:px-6">
         <h1 className="display text-[24px] font-normal text-ink">Projects</h1>
-        <p className="mt-1.5 text-[14px] text-muted">Live estimates from your Revit models.</p>
+        <p className="mt-1.5 text-[14px] text-muted">Live estimates from your Revit and Rhino models.</p>
 
         <div className="mt-7 overflow-hidden border-t border-rule">
           {projects.isError ? (

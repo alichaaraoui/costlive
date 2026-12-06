@@ -9,6 +9,8 @@ import { Segmented, SourceBadge } from '../../components/ui'
 import { EstimateGate } from '../dashboard/DashboardStates'
 import { TopDrivers } from '../drivers/TopDrivers'
 import { useLineTotals, useProjectContext } from '../shell/ProjectContext'
+import { hostOf } from '../../lib/host'
+import type { ConnectorHost } from '../../types/contracts'
 
 type SourceFilter = 'all' | LineSource
 type Sort = 'code' | 'cost' | 'carbon'
@@ -44,12 +46,14 @@ function LineRow({
   flash,
   canSelect,
   onSelect,
+  host,
   showCarbon,
 }: {
   line: LineDto
   flash: boolean
   canSelect: boolean
   onSelect: (ids: readonly number[], what?: string) => void
+  host: ConnectorHost
   showCarbon: boolean
 }) {
   return (
@@ -78,8 +82,8 @@ function LineRow({
             type="button"
             disabled={!canSelect}
             onClick={() => onSelect(line.elementIds, line.description)}
-            aria-label={`Select ${line.elementCount} ${line.description} in Revit`}
-            title={canSelect ? `Select ${line.elementCount} elements in Revit` : 'Revit is not connected'}
+            aria-label={`Select ${line.elementCount} ${line.description} in ${host}`}
+            title={canSelect ? `Select ${line.elementCount} elements in ${host}` : `${host} is not connected`}
             className="num inline-flex h-7 items-center rounded-[6px] px-2 text-[12px] text-muted transition-colors enabled:hover:bg-sheet-2 enabled:hover:text-ink disabled:opacity-40"
           >
             Select {line.elementCount}
@@ -167,7 +171,7 @@ function BreakdownTable({ estimate }: { estimate: EstimateDto }) {
 
       {view === 'drivers' ? (
         <div className="max-w-[760px]">
-          <TopDrivers estimate={estimate} onSelect={ctx.select} canSelect={ctx.live.canSelect} />
+          <TopDrivers estimate={estimate} onSelect={ctx.select} canSelect={ctx.live.canSelect} host={hostOf(ctx.connector)} />
         </div>
       ) : (
         <>
@@ -236,7 +240,7 @@ function BreakdownTable({ estimate }: { estimate: EstimateDto }) {
                     </th>
                   )}
                   <th scope="col" className="py-2.5 pr-0 pl-1 text-right font-normal">
-                    <span className="sr-only">Select in Revit</span>
+                    <span className="sr-only">Select in model</span>
                   </th>
                 </tr>
               </thead>
@@ -300,6 +304,7 @@ function BreakdownTable({ estimate }: { estimate: EstimateDto }) {
                             flash={changed.has(l.costItemCode)}
                             canSelect={ctx.live.canSelect}
                             onSelect={ctx.select}
+                            host={hostOf(ctx.connector)}
                             showCarbon={showCarbon}
                           />
                         ))}

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { EstimateDto } from '../../types/contracts'
+import { ConnectorHosts, type ConnectorHost, type EstimateDto } from '../../types/contracts'
 import { formatMoney, formatMoneyCompact, formatQuantity, formatShare } from '../../lib/format'
 import { useChangedKeys } from '../../lib/motion'
 import { ShareBar, SourceBadge } from '../../components/ui'
@@ -7,10 +7,12 @@ import { ShareBar, SourceBadge } from '../../components/ui'
 export interface SelectProps {
   onSelect: (ids: readonly number[], what?: string) => void
   canSelect: boolean
+  /** The connected design tool, for the select wording (spec 11). Revit when unknown. */
+  host?: ConnectorHost
 }
 
-/** The largest lines, cost first; clicking one selects its elements in Revit (UC5). */
-export function TopDrivers({ estimate, onSelect, canSelect, compact = false }: { estimate: EstimateDto; compact?: boolean } & SelectProps) {
+/** The largest lines, cost first; clicking one selects its elements in the model (UC5). */
+export function TopDrivers({ estimate, onSelect, canSelect, compact = false, host = ConnectorHosts.Revit }: { estimate: EstimateDto; compact?: boolean } & SelectProps) {
   const drivers = estimate.topDrivers.slice(0, 5)
   const totals = useMemo(() => new Map(drivers.map((d) => [d.costItemCode, d.total])), [drivers])
   const changed = useChangedKeys(totals)
@@ -19,7 +21,7 @@ export function TopDrivers({ estimate, onSelect, canSelect, compact = false }: {
     <section aria-label="Top cost drivers">
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="eyebrow">Top cost drivers</h2>
-        {!compact && <p className="text-[12.5px] text-muted">{canSelect ? 'Click one to select it in Revit' : 'Connect Revit to select elements'}</p>}
+        {!compact && <p className="text-[12.5px] text-muted">{canSelect ? `Click one to select it in ${host}` : `Connect ${host} to select elements`}</p>}
       </div>
       {drivers.length === 0 ? (
         <p className="py-4 text-[13px] text-muted">No priced lines yet.</p>
@@ -34,8 +36,8 @@ export function TopDrivers({ estimate, onSelect, canSelect, compact = false }: {
                   type="button"
                   disabled={!selectable}
                   onClick={() => onSelect(d.elementIds, d.description)}
-                  title={canSelect ? `Select ${d.elementCount} elements in Revit` : 'Revit is not connected'}
-                  aria-label={`${d.description}, ${formatMoney(d.total)}. Select ${d.elementCount} elements in Revit`}
+                  title={canSelect ? `Select ${d.elementCount} elements in ${host}` : `${host} is not connected`}
+                  aria-label={`${d.description}, ${formatMoney(d.total)}. Select ${d.elementCount} elements in ${host}`}
                   className={`-mx-2 grid w-[calc(100%+16px)] grid-cols-[20px_minmax(0,1fr)_auto] items-start gap-x-3 rounded-[4px] px-2 text-left transition-colors enabled:hover:bg-sheet-2 disabled:cursor-default ${compact ? 'py-2' : 'py-3'} ${changed.has(d.costItemCode) ? 'animate-row-flash' : ''}`}
                 >
                   <span className="num pt-px text-[12px] text-muted">{i + 1}</span>

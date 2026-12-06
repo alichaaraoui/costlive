@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Rhino 8 plug-in for Windows and macOS (spec 11 §1). One .rhp: no WPF, no WinForms; UI is Eto (ships with Rhino). -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <TargetExt>.rhp</TargetExt>
+    <AssemblyName>CostLive.Connector.Rhino</AssemblyName>
+    <RootNamespace>CostLive.Connector.Rhino</RootNamespace>
+    <Version>0.1.0</Version>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Built against Rhino 8.22 (the version tested; the newest 8.22 package on NuGet is the release candidate); Rhino supplies RhinoCommon and Eto at runtime. -->
+    <PackageReference Include="RhinoCommon" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CostLive.Contracts\CostLive.Contracts.csproj" />
+    <ProjectReference Include="..\CostLive.Connector.Core\CostLive.Connector.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\**" />
+  </ItemGroup>
+
+</Project>

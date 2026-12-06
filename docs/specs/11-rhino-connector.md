@@ -26,8 +26,8 @@ The server, engine, dashboard, rates, sharing and hosting are unchanged except f
 
 | Package | Notes |
 |---|---|
-| `RhinoCommon` 8.x | `ExcludeAssets="runtime"`: Rhino supplies it |
-| `Eto.Forms` (ships with Rhino) | Panel UI; `ExcludeAssets="runtime"` |
+| `RhinoCommon` 8.22 | `ExcludeAssets="runtime"`: Rhino supplies it. As built: `8.22.25217.12451-rc`, the newest 8.22 package on NuGet (the 8.22 release itself is not published there); the 8.0 package only ships `net48` assemblies, so it cannot be used for a `net8.0` plug-in |
+| `Eto.Forms` (ships with Rhino) | Panel UI; comes with the RhinoCommon package (`Eto.dll`, `Rhino.UI.dll`), excluded at runtime too |
 | `Microsoft.AspNetCore.SignalR.Client` | Same major as the runtime target |
 | `CostLive.Contracts`, `CostLive.Connector.Core` | Project references; both `net8.0`, which Rhino 8 loads (§11 Q1). Core brings `Microsoft.AspNetCore.SignalR.Client` 8.0.x |
 
@@ -51,12 +51,15 @@ CostLive.Connector.Core/ (additions)
 The plug-in holds only RhinoCommon code:
 
 ```
-CostLivePlugIn.cs              PlugIn: load, settings, event wiring
-Commands/CostLiveConnect.cs, CostLiveDisconnect.cs, CostLiveResync.cs, CostLivePanel.cs, CostLiveClassify.cs
+CostLivePlugIn.cs              PlugIn (loads at startup): registers the panel, disconnects on shutdown
+Commands/Commands.cs           CostLiveConnect, CostLiveDisconnect, CostLiveResync, CostLivePanel, CostLiveClassify
 Extraction/ObjectExtractor.cs  RhinoObject → ElementDto(s) (geometry → numbers, then Core)
 Extraction/GeometryMeasure.cs  area, volume, oriented box, plane sections; unit scale to feet
-Tracking/ChangeTracker.cs      RhinoDoc events → ChangeBuffer (Core)
-Tracking/IdleExtractor.cs      RhinoApp.Idle: dirty Ids → ObjectExtractor → ChangeBuffer (Core's DeltaFlusher pushes every 300 ms)
+Tracking/ChangeTracker.cs      RhinoDoc events → dirty Ids; RhinoApp.Idle → ObjectExtractor → ChangeBuffer (Core's
+                               DeltaFlusher pushes every 300 ms); keeps what was sent per object for removed keys
+Live/Connection.cs             the one tracked document: Connect / Disconnect / Resync / Status
+Logging/RhinoLog.cs            IConnectorLog: connector-rhino.log next to the config; warnings to the command line
+Resources/CostLive.ico         panel icon (embedded)
 Live/RhinoLiveHost.cs          ILiveHost for Core's LiveSession: Post = RhinoApp.InvokeOnUiThread; extract, select, heatmap
                                LiveSessionOptions: Host = ConnectorHosts.Rhino, HostVersion = "rhino-8.x"
 Live/HeatmapConduit.cs         DisplayConduit; never edits object colours (§8)
@@ -220,3 +223,30 @@ No engine math changes beyond `OST_Mass` handling. Revit projects are unaffected
 2. **One file or two:** a model brought from Revit is better priced by the Revit connector. Do we block a Rhino connection to a project that already has a Revit model, or allow both and sum them (site work in Rhino + building in Revit)? **Answered (M19 server, 2026-12-06): allow both.** Each model keeps its own `ModelKey` and `models.host`; the project's estimate is one estimate over all models' elements, as with several Revit models (spec 04 §3, API test `Rhino_and_revit_models_in_one_project_are_summed`). Avoiding double counts (the same building in both tools) stays the user's job; the stage default only applies when Rhino connects first.
 3. **Revit → Rhino path.** Confirm the layer names of a real Revit DWG export, and whether IFC import (via a plug-in) gives better categories than DWG.
 4. **Rhino.Inside.Revit** users run Rhino inside Revit on Windows; out of scope, they already have the Revit connector.
+
+## 12. Install, settings and the Mac test (M19, 2026-12-06)
+
+**Install (macOS).** `tools/package-rhino.sh` builds the plug-in and packs it with `yak build` (`tools/rhino/manifest.yml`) into `artifacts/rhino/costlive-<version>-rh8_22-any.yak`; `--install` unpacks it into `~/Library/Application Support/McNeel/Rhinoceros/packages/8.0/CostLive/<version>/`, as `yak install` would. Restart Rhino; the log line `CostLive 0.1.0 loaded in rhino-8.22` confirms the load.
+
+**Settings.** `~/Library/Application Support/CostLive/connector.json` (Windows: `%AppData%\CostLive\connector.json`, shared with the Revit connector): `serverUrl`, `dashboardUrl`, `projectId`, `deviceToken`, plus Rhino's `layerPreset` (`CostLive default` or `Revit DWG export (AIA)`), `layerPresetFile` (a firm's JSON table, §4.2) and `includeHiddenLayers`. Written with defaults on first use. Log: `connector-rhino.log` in the same folder.
+
+**Panel.** Registered with the `System.Drawing.Icon` overload of `Panels.RegisterPanel`. The assembly-resource overload registered nothing on Rhino 8 for Mac (no error, no panel), found in this test. The panel shows the connection status (refreshed every second), Connect/Disconnect and Resync, and the dashboard at `?embed=rhino` (spec 05 §3, same compact layout as Revit's pane). The dashboard's select, heatmap and connection wording follows `ConnectorStatus.host` (`Select 1 element in Rhino`, `Color the Rhino view by cost`).
+
+**Manual test on Rhino 8.22, macOS (Apple silicon), local Docker stack.** Scripted with `rhinocode` (Rhino's CLI; needs `DOTNET_ROLL_FORWARD=Major` because it targets .NET 7). Model: the R1 mass, a 100 × 60 × 39 ft box on a `Massing` layer, saved as `artifacts/rhino/r1-mass-test.3dm` (not committed).
+
+| Check | Result |
+|---|---|
+| Plug-in loads from the Yak package folder at startup | Pass |
+| Connect: snapshot of 7 elements (mass, 3 floors, facade, glazing, roof) | Pass: 162–227 ms extraction, `Hello` with `Host = Rhino`, `rhino-8.22` |
+| New project connected first from Rhino gets Concept stage | Pass: `Likely $2.80M – $4.55M · Concept` |
+| Estimate matches R1 | Pass: GFA 18,000 SF, $3,499,057, $194.39/SF, 100% priced |
+| Raise the mass to 52 ft | Pass: 4 floors, GFA 24,000, +$1,121,127, change "added 1 floor" |
+| Lower it back to 39 ft | Pass: `#floor-3` removed, total back to $3,499,057 exactly |
+| Edit to recomputed estimate | 283 ms (plug-in "Recorded" log line → server `computedAt`) |
+| Heatmap from the dashboard | Pass: the mass drawn in its bucket colour by the conduit; file not modified |
+| Select from the dashboard (roof line) | Pass: the derived `#roof` id selects its mass, a 53-bit id round-trip through the browser |
+| Close the document | Pass: disconnects |
+| Panel with the embedded dashboard | Pass after the registration fix above |
+
+Not yet done: a 3-mass scheme, the AIA preset on a real Revit DWG export (§11 Q3), Rhino 8 for Windows, and `CostLiveClassify` by hand.
+

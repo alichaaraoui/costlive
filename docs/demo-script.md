@@ -30,6 +30,20 @@ docker compose up -d --build                      # db + api + dashboard on http
 | 0:54 | Scroll to the cost timeline | "Every change is tracked, so you can see how the design moved the budget." |
 | 0:58 | End on the hero row | "CostLive: see what your building costs while you design it." |
 
+## Rhino demo (Mac, Rhino 8)
+
+Setup: `tools/package-rhino.sh --install`, restart Rhino, put the project id and a device token in `~/Library/Application Support/CostLive/connector.json` (spec 11 §12). Open `artifacts/rhino/r1-mass-test.3dm` or draw a box on a layer named `Massing`.
+
+| Time | Do | Say |
+|---|---|---|
+| 0:00 | A 100 × 60 × 39 ft box on the `Massing` layer, CostLive panel open | "Before there's a Revit model, there's a massing study. The client already asks what it costs." |
+| 0:05 | Panel → **Connect** | "One click: the box becomes three floors, a facade, glazing and a roof." |
+| 0:08 | Total appears: **$3.50M, $194/SF**, range **$2.80M – $4.55M · Concept** | "A concept-stage number with an honest range, because a box isn't a building yet." |
+| 0:15 | Gumball the top face up to 52 ft | "Add a floor and the estimate follows: 24,000 square feet, plus $1.1 million." |
+| 0:22 | Back to 39 ft | "Take it back and it's exact to the dollar." |
+| 0:28 | Dashboard → **Color model in Rhino** | "The expensive parts light up in the viewport. The file itself isn't touched." |
+| 0:35 | Breakdown → select the roof line | "Click any line and Rhino selects what it came from." |
+
 ## Revit demo (once the connector is verified on Windows)
 
 Same beats, real actions in Revit instead of script steps: open Snowdon Towers → Connect → total appears; change a wall type to curtain wall; copy a level up; delete it; click a driver to select in Revit; map an unpriced type in the docked pane.

@@ -190,6 +190,14 @@ describe('Unpriced', () => {
 })
 
 describe('Embedded Revit pane', () => {
+  it('uses the same compact layout inside the Rhino panel (?embed=rhino)', async () => {
+    renderApp(`${base}?embed=rhino`)
+    expect(await overviewReady()).toHaveTextContent('$9.96M')
+    expect(screen.getByRole('region', { name: 'Top cost drivers' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Project' })).not.toBeInTheDocument()
+    expect(document.documentElement.dataset.embed).toBe('rhino')
+  })
+
   it('shows total, budget, drivers and a working heatmap switch, without charts', async () => {
     const user = userEvent.setup()
     const { server } = renderApp(`${base}?embed=revit`)

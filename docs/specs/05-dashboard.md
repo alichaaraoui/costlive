@@ -1,6 +1,6 @@
 # Spec 05: Dashboard
 
-`web/`: React 19 + TypeScript (strict) + Vite. Runs in the browser and inside Revit's docked pane (`?embed=revit`). Read skill `dataviz` before building any chart. Milestone M13 rewrote this spec together with the UI; M13 v3 replaced the drawing-sheet look (git tag `ui-v2-drawing-sheet`) with the quiet system below.
+`web/`: React 19 + TypeScript (strict) + Vite. Runs in the browser, inside Revit's docked pane (`?embed=revit`) and inside the Rhino panel (`?embed=rhino`, M19; same compact layout). Read skill `dataviz` before building any chart. Milestone M13 rewrote this spec together with the UI; M13 v3 replaced the drawing-sheet look (git tag `ui-v2-drawing-sheet`) with the quiet system below.
 
 ## 1. Stack
 
@@ -118,7 +118,7 @@ web/src/
 | `/projects/:id/reports` | Reports |
 | `/projects/:id/review` | Review: contractor comments and rate proposals |
 | `/projects/:id/settings` | Settings (`?tab=team` \| `devices` \| `share`) |
-| any project route `?embed=revit` | Embedded Revit pane (§7) |
+| any project route `?embed=revit` or `?embed=rhino` | Embedded pane (§7); Rhino uses the same layout |
 
 `/` and every `/projects/*` route sit under the `RequireAuth` layout route (skipped in demo mode). `ProjectRoute` wraps every project screen in `ProjectProvider` (one live connection, project query, timeline, heatmap state, toasts) and renders either the `AppShell` or the embedded layout. All screens except Overview are lazy-loaded.
 

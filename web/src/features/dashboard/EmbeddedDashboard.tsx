@@ -1,3 +1,4 @@
+import { hostOf } from '../../lib/host'
 import { budgetView } from '../../lib/budget'
 import { formatCoverage, formatPerSf } from '../../lib/format'
 import { StatusPill } from '../../components/StatusPill'
@@ -71,7 +72,7 @@ export function EmbeddedDashboard() {
                   <HeatmapToggle />
                 </div>
                 <div className="mt-8">
-                  <TopDrivers estimate={e} onSelect={ctx.select} canSelect={live.canSelect} compact />
+                  <TopDrivers estimate={e} onSelect={ctx.select} canSelect={live.canSelect} host={hostOf(ctx.connector)} compact />
                 </div>
 
                 {live.feed.length > 0 && (

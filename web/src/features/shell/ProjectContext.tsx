@@ -152,11 +152,11 @@ export function ProjectProvider({ projectId, embed, children }: { projectId: str
           persistHeat(metric)
           notify({
             tone: 'info',
-            title: metric === 'cost' ? 'Revit view colored by cost' : 'Revit view colored by cost per SF',
+            title: `${hostOf(connector)} view colored by ${metric === 'cost' ? 'cost' : 'cost per SF'}`,
             body: 'Darker elements cost more. Clear colors to restore the view.',
             duration: 4000,
           })
-        } else notify({ tone: 'Over', title: 'Couldn’t color the model', body: 'Revit is not connected.', duration: 5000 })
+        } else notify({ tone: 'Over', title: 'Couldn’t color the model', body: `${hostOf(connector)} is not connected.`, duration: 5000 })
       })
     },
     clear: () => {

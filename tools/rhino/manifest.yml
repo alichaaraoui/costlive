@@ -1,0 +1,15 @@
+---
+name: CostLive
+version: 0.1.0
+authors:
+- Ali Chaaraoui
+description: >
+  Live construction cost for Rhino massing and early design. Connects the open model to a CostLive project
+  and streams every change; the estimate, cost range and breakdown update in the CostLive panel.
+  SAMPLE rates unless your firm loads its own library.
+url: https://github.com/alichaaraoui/costlive
+keywords:
+- cost
+- estimate
+- massing
+- architecture
