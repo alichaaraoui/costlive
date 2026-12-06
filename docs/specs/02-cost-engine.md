@@ -201,7 +201,7 @@ Worked examples E11–E22 for §10–16 are at the end of each section; all use 
 
 ## 9. Performance
 
-20,000 elements, 75 rules: full price + aggregate < 50 ms; re-price 50 changed elements and rebuild the estimate incrementally (§16) < 10 ms; 200,000 elements: a 100-element delta (remove old, add re-priced, build) < 50 ms (Release build, dev laptop). Precompute rule lists per category and kind, pre-sorted so the first match wins. All three targets are enforced by tests in `EngineBehaviourTests` (Release thresholds; Debug uses 5×/10× looser limits).
+20,000 elements, 75 rules: full price + aggregate < 50 ms; re-price 50 changed elements and rebuild the estimate incrementally (§16) < 10 ms; 200,000 elements: a 100-element delta (remove old, add re-priced, build) < 50 ms (Release build, dev laptop). Precompute rule lists per category and kind, pre-sorted so the first match wins. All three targets are enforced by tests in `EngineBehaviourTests` (Release thresholds; Debug uses 5×/10× looser limits; when `CI=true`, as on GitHub Actions, limits are 3× looser because shared runners measured 56–76 ms against the 50 ms target).
 
 ## 10. Assemblies and room finishes
 
