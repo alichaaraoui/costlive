@@ -71,6 +71,7 @@ export const Categories = {
   Toposolid: 'OST_Toposolid',
   Rooms: 'OST_Rooms',
   Areas: 'OST_Areas',
+  Mass: 'OST_Mass',
 } as const
 
 export type Category = (typeof Categories)[keyof typeof Categories]
@@ -84,7 +85,12 @@ export interface ConnectorHello {
   schemaVersion: number
   connectorVersion: string
   revitVersion: string
+  /** spec 01 §9; absent from older connectors, meaning 'Revit' */
+  host?: ConnectorHost
 }
+
+export const ConnectorHosts = { Revit: 'Revit', Rhino: 'Rhino' } as const
+export type ConnectorHost = (typeof ConnectorHosts)[keyof typeof ConnectorHosts]
 
 export interface HelloResult {
   accepted: boolean
@@ -122,6 +128,7 @@ export interface ConnectorStatus {
   modelTitle?: string | null
   revitVersion?: string | null
   lastSeenAt?: IsoDateTime | null
+  host?: ConnectorHost | null
 }
 
 // §6 Estimate

@@ -27,6 +27,7 @@ public static class DeltaDescriber
         [Categories.Toposolid] = ("toposolid", "toposolids"),
         [Categories.Rooms] = ("room", "rooms"),
         [Categories.Areas] = ("area", "areas"),
+        [Categories.Mass] = ("mass", "masses"),
     };
 
     private static readonly ChangeKind[] KindOrder = [ChangeKind.Modified, ChangeKind.Added, ChangeKind.Removed];

@@ -74,13 +74,16 @@ public static class Categories
     public const string Rooms = "OST_Rooms";
     /// <summary>Area plan areas; the "Gross Building" scheme defines GFA when present (spec 02 §11).</summary>
     public const string Areas = "OST_Areas";
+    /// <summary>A Rhino building mass (spec 11 §6): carries total floor area and volume; never priced, never unpriced,
+    /// not in coverage. Its derived floor, facade, glazing and roof elements are priced instead.</summary>
+    public const string Mass = "OST_Mass";
 
     public static readonly IReadOnlyList<string> Supported =
     [
         Walls, Floors, Roofs, Ceilings, Doors, Windows,
         StructuralColumns, StructuralFraming, StructuralFoundation, Stairs, Railings,
         CurtainWallPanels, CurtainWallMullions, Casework, PlumbingFixtures, SpecialtyEquipment,
-        GenericModel, Toposolid, Rooms, Areas,
+        GenericModel, Toposolid, Rooms, Areas, Mass,
     ];
 }
 
@@ -102,6 +105,11 @@ public static class ParamKeys
 
     // Areas
     public const string AreaScheme = "AreaScheme";
+
+    // Rhino masses (spec 11 §6)
+    public const string FloorToFloorFt = "FloorToFloorFt";
+    public const string GlazingRatio = "GlazingRatio";
+    public const string BuildingType = "BuildingType";
 
     /// <summary>Instance or type "Material" parameter for single-material families (panels, casework, toposolid).</summary>
     public const string Material = "Material";

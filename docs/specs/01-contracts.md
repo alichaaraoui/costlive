@@ -71,7 +71,8 @@ public sealed record ConnectorHello(
     string ModelTitle,          // document title
     int SchemaVersion,
     string ConnectorVersion,    // e.g. "0.1.0" or "fake-0.1.0"
-    string RevitVersion);       // e.g. "2025" or "fake"
+    string RevitVersion,        // e.g. "2025", "rhino-8.22" or "fake"
+    string Host = "Revit");     // "Revit" | "Rhino" (§9); older connectors omit it
 
 public sealed record HelloResult(bool Accepted, int ServerSchemaVersion, string? Message);
 
@@ -233,3 +234,18 @@ Additive: two records and two server → dashboard events, sent to group `projec
 `targetCode` is the UniFormat division code for `division` and the cost item code for `line`, null for `project`. Rates are `decimal` (numbers in JSON, spec 01 §1).
 
 Connector authentication (M11) is not part of the message shapes: the connector sends its device token as the SignalR access token (spec 04 §6, spec 06 §8). `Hello` is unchanged.
+
+## 9. Rhino host (M19, 2026-12-06, still schema v1)
+
+Additive, so connectors already in the field keep working (spec 11 §9).
+
+| Change | Shape | Default when missing |
+|---|---|---|
+| `ConnectorHello.Host` | `"Revit"` \| `"Rhino"` (`ConnectorHosts`) | `"Revit"` |
+| `ConnectorStatus.Host` | same, nullable | null (dashboard shows Revit) |
+| `ConnectorHello.RevitVersion` from Rhino | `"rhino-8.x"` | n/a |
+| Category `OST_Mass` | `AreaSf` = sum of derived floor areas, `VolumeCf` = solid volume, `Count = 1` | n/a |
+| Params on masses | `FloorToFloorFt`, `GlazingRatio`, `BuildingType` (invariant culture) | 13, 0.40, none |
+
+`OST_Mass` is like `OST_Areas`: never priced, never listed as unpriced, not in coverage. A mass is always sent together with its derived elements, keys `{id}#floor-{n}`, `{id}#facade`, `{id}#glazing`, `{id}#roof` (spec 11 §3, §6), which are ordinary `OST_Floors`, `OST_Walls`, `OST_CurtainWallPanels` and `OST_Roofs` elements.
+

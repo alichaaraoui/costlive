@@ -6,7 +6,15 @@ public sealed record ConnectorHello(
     string ModelTitle,
     int SchemaVersion,
     string ConnectorVersion,
-    string RevitVersion);
+    string RevitVersion,
+    string Host = ConnectorHosts.Revit);
+
+/// <summary>Design tool a connector runs in (spec 01 §9). Missing in older connectors: Revit.</summary>
+public static class ConnectorHosts
+{
+    public const string Revit = "Revit";
+    public const string Rhino = "Rhino";
+}
 
 public sealed record HelloResult(bool Accepted, int ServerSchemaVersion, string? Message);
 
@@ -32,7 +40,8 @@ public sealed record ConnectorStatus(
     bool Connected,
     string? ModelTitle,
     string? RevitVersion,
-    DateTimeOffset? LastSeenAt);
+    DateTimeOffset? LastSeenAt,
+    string? Host = null);
 
 /// <summary>SignalR hub method and event names. The names are part of the contract.</summary>
 public static class HubNames
