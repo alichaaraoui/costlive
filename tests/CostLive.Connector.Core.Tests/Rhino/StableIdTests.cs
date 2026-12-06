@@ -12,10 +12,10 @@ public sealed class StableIdTests
     }
 
     [Fact]
-    public void Id_is_the_first_8_bytes_of_sha256_big_endian_without_sign_bit()
+    public void Id_is_the_first_8_bytes_of_sha256_big_endian_kept_to_53_bits()
     {
-        // SHA-256("abc") starts ba 78 16 bf 8f 01 cf ea; the top bit of 0xba is cleared → 0x3a7816bf8f01cfea.
-        Assert.Equal(0x3a7816bf8f01cfeaL, StableId.From("abc"));
+        // SHA-256("abc") starts ba 78 16 bf 8f 01 cf ea; the low 53 bits are 0x1816bf8f01cfea.
+        Assert.Equal(0x1816bf8f01cfeaL, StableId.From("abc"));
     }
 
     [Fact]
@@ -25,7 +25,7 @@ public sealed class StableIdTests
         for (var i = 0; i < 10_000; i++)
         {
             var id = StableId.From(Guid.NewGuid().ToString("D"));
-            Assert.True(id > 0);
+            Assert.InRange(id, 1, StableId.MaxSafeInteger);
             ids.Add(id);
         }
         Assert.Equal(10_000, ids.Count);

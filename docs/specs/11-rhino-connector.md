@@ -71,7 +71,7 @@ The `LiveClient` / session logic that is not Revit-specific lives in `Core/Live`
 | Field | Source |
 |---|---|
 | `Key` | `RhinoObject.Id` as `"D"` string. Derived mass parts: `{id}#floor-{n}`, `{id}#facade`, `{id}#glazing`, `{id}#roof` |
-| `ElementId` | `StableId.From(key)`: first 8 bytes of SHA-256 of the UTF-8 key, read big-endian, sign bit cleared (0 becomes 1), so always a positive `long`. The plug-in keeps `ElementId → Guid` for selection and heatmap |
+| `ElementId` | `StableId.From(key)`: first 8 bytes of SHA-256 of the UTF-8 key, read big-endian, kept to the low 53 bits (0 becomes 1), so always a positive `long` that a JavaScript number in the dashboard holds exactly (select and heatmap send ids back). The fake driver's `RhinoIds` is the same function The plug-in keeps `ElementId → Guid` for selection and heatmap |
 | `ModelKey` | Document user string `costlive.modelKey`, a Guid written on first Connect (the doc becomes modified once; say so in the command line) |
 | `ModelTitle` | `RhinoDoc.Name`, or `"Untitled.3dm"` |
 

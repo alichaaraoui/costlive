@@ -8,7 +8,8 @@ namespace CostLive.FakeRevit;
 
 /// <summary>
 /// Element ids for Rhino objects (spec 11 §3): the first 8 bytes of SHA-256 of the key (UTF-8),
-/// read little-endian, sign bit cleared. A local copy so the fake driver does not depend on Connector.Core.
+/// read big-endian, kept to the low 53 bits (safe as a JavaScript number). Same as <c>StableId</c> in Connector.Core;
+/// a local copy so the fake driver does not depend on Connector.Core.
 /// </summary>
 public static class RhinoIds
 {
@@ -16,7 +17,8 @@ public static class RhinoIds
     {
         Span<byte> hash = stackalloc byte[32];
         SHA256.HashData(Encoding.UTF8.GetBytes(key), hash);
-        return BinaryPrimitives.ReadInt64LittleEndian(hash) & long.MaxValue;
+        var id = BinaryPrimitives.ReadInt64BigEndian(hash) & ((1L << 53) - 1);
+        return id == 0 ? 1 : id;
     }
 }
 

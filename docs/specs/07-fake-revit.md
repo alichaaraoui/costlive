@@ -129,7 +129,7 @@ Behaves like the Rhino plug-in (spec 11) so the Rhino flow can be shown and test
 
 **Hello:** `Host = "Rhino"` (`ConnectorHosts.Rhino`), `RevitVersion = "rhino-8.22"`, `ModelKey = "fake-rhino-massing"`, `ModelTitle = "Massing.3dm"`, `ConnectorVersion = "fake-0.1.0"`.
 
-**Identity:** keys are Rhino object ids (`"D"` Guids) and derived keys `{id}#floor-{n}`, `#facade`, `#glazing`, `#roof`; `ElementId` = first 8 bytes of SHA-256 of the UTF-8 key, read little-endian, sign bit cleared (spec 11 §3). The driver keeps a local copy (`RhinoIds`) so it does not depend on Connector.Core. No phases: `Phase = null`.
+**Identity:** keys are Rhino object ids (`"D"` Guids) and derived keys `{id}#floor-{n}`, `#facade`, `#glazing`, `#roof`; `ElementId` = first 8 bytes of SHA-256 of the UTF-8 key, read big-endian, kept to the low 53 bits (spec 11 §3). The driver keeps a local copy (`RhinoIds`) so it does not depend on Connector.Core. No phases: `Phase = null`.
 
 **Scheme (9 elements):** the R1 mass of spec 11 §6, 100 × 60 × 39 ft, mass id `8d3c5a41-2f6e-4b7a-9c10-5e2f7a3b9d01` on layer `Massing`:
 
