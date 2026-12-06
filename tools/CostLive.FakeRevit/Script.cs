@@ -9,11 +9,22 @@ public sealed record ScriptChange(
     IReadOnlyList<ElementDto> Upserts,
     IReadOnlyList<string> Removed);
 
+/// <summary>A scripted design session the driver plays one change at a time (Demo Building or the Rhino scheme).</summary>
+public interface IDriverScript
+{
+    ModelState State { get; }
+    bool Loop { get; }
+    bool IsFinished { get; }
+
+    /// <summary>The next change (already applied to <see cref="State"/>), or null when the script is finished.</summary>
+    ScriptChange? Next();
+}
+
 /// <summary>
 /// The scripted design session of spec 07 §4. Each <see cref="Next"/> mutates <see cref="State"/>
 /// and returns the change that was applied.
 /// </summary>
-public sealed class Script
+public sealed class Script : IDriverScript
 {
     public const int StepCount = 8;
     public const string ResetLabel = "reset";

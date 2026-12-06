@@ -10,9 +10,10 @@ applyStoredTheme()
 
 async function boot() {
   // Demo mode (?demo=1 or /demo): fixtures + simulated live feed, loaded only when asked for.
+  // `&host=rhino` tells the same model as a Rhino massing file.
   if (demoRequested()) {
     const { installDemo } = await import('./demo')
-    installDemo()
+    installDemo({ host: new URLSearchParams(window.location.search).get('host') === 'rhino' ? 'Rhino' : undefined })
   }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>

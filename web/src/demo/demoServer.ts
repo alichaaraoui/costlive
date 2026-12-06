@@ -197,6 +197,21 @@ export class DemoServer {
   }
 
   /** One scripted modeling move. */
+  /**
+   * `?demo=1&host=rhino`: the same estimate, told as the fake driver's Rhino massing file
+   * (spec 07 §7): host Rhino, `Massing.3dm`, and two objects on unclassified layers.
+   */
+  useRhinoHost() {
+    this.connector = { ...this.connector, host: 'Rhino', modelTitle: 'Massing.3dm', revitVersion: 'rhino-8.22' }
+    this.project = { ...this.project, connector: this.connector }
+    const layers: DemoModel['unpriced'] = [
+      { category: 'OST_GenericModel', familyName: 'Site', typeName: 'Paving', count: 1, elementIds: [109030], suggestions: [] },
+      { category: 'OST_GenericModel', familyName: 'Site::Planting', typeName: 'Lawn', count: 1, elementIds: [109031], suggestions: [] },
+    ]
+    this.model = { ...this.model, unpriced: [...layers, ...this.model.unpriced.filter((u) => u.category !== 'OST_GenericModel')] }
+    this.estimate = priceModel(this.model)
+  }
+
   tick(now = Date.now()) {
     const step = SCRIPT[this.step % SCRIPT.length]!
     this.step++

@@ -12,7 +12,7 @@ import { SpinnerIcon } from '../../components/Icons'
 import { EmptyState } from '../../components/EmptyState'
 import { EstimateGate } from '../dashboard/DashboardStates'
 import { useProjectContext } from '../shell/ProjectContext'
-import { unpricedSummary } from '../overview/HeroTotal'
+import { hostOf, isUnclassified, layerPath, unpricedSummary } from '../../lib/host'
 import { AssignCostItemDialog } from './AssignCostItemDialog'
 
 export const unpricedKey = (t: Pick<UnpricedTypeDto, 'category' | 'familyName' | 'typeName'>) =>
@@ -59,27 +59,40 @@ function TypeRow({
 }) {
   const ctx = useProjectContext()
   const suggestions = type.suggestions ?? []
+  const host = hostOf(ctx.connector)
+  // Rhino objects no layer rule matched: name the layer they sit on (type = leaf, family = parent path).
+  const layer = isUnclassified(host, type)
+  const things = layer ? (type.count === 1 ? 'object' : 'objects') : type.count === 1 ? 'element' : 'elements'
   return (
     <li
       aria-busy={pending}
       className={`grid gap-x-12 gap-y-4 border-b border-rule py-7 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] ${pending ? 'opacity-60' : ''}`}
     >
       <div className="min-w-0">
-        <p className="eyebrow">{categoryLabel(type.category)}</p>
-        <p className="mt-1 text-[15px] font-medium text-ink">{type.typeName}</p>
-        <p className="text-[12.5px] text-muted">{type.familyName}</p>
+        {layer ? (
+          <>
+            <p className="eyebrow">Unclassified layer</p>
+            <p className="mt-1 text-[15px] font-medium text-ink">{layerPath(type)}</p>
+          </>
+        ) : (
+          <>
+            <p className="eyebrow">{categoryLabel(type.category)}</p>
+            <p className="mt-1 text-[15px] font-medium text-ink">{type.typeName}</p>
+            <p className="text-[12.5px] text-muted">{type.familyName}</p>
+          </>
+        )}
         <div className="mt-3 flex items-center gap-3 text-[12.5px]">
           <span className="num text-ink-2">
-            {type.count} {type.count === 1 ? 'element' : 'elements'} not in the estimate
+            {type.count} {things} not in the estimate
           </span>
           <button
             type="button"
             disabled={!ctx.live.canSelect || type.elementIds.length === 0}
             onClick={() => ctx.select(type.elementIds, type.typeName)}
-            aria-label={`Select ${type.count} ${type.typeName} elements in Revit`}
+            aria-label={`Select ${type.count} ${type.typeName} ${things} in ${host}`}
             className="text-ink-2 underline decoration-rule-strong underline-offset-4 enabled:hover:text-ink enabled:hover:decoration-ink disabled:text-muted disabled:no-underline"
           >
-            Select in Revit
+            Select in {host}
           </button>
         </div>
       </div>
@@ -201,7 +214,7 @@ function UnpricedBody({ estimate, bare }: { estimate: EstimateDto; bare: boolean
             ) : (
               <>
                 <span className="text-ink">{formatCoverage(estimate.pricedCoverage)} of the model is priced.</span>{' '}
-                {unpricedSummary(estimate)} are left out of the total.
+                {unpricedSummary(estimate, hostOf(ctx.connector))} are left out of the total.
               </>
             )}
           </p>

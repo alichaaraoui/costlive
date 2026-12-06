@@ -10,10 +10,12 @@ export { DemoHub } from './demoHub'
 
 /**
  * Swap the REST transport and the hub for in-browser fakes. Returns the server driving them.
- * `autoTick: false` keeps the simulated feed still (tests call `server.tick()` themselves).
+ * `autoTick: false` keeps the simulated feed still (tests call `server.tick()` themselves);
+ * `host: 'Rhino'` plays the Rhino massing file instead of the Revit model.
  */
-export function installDemo(options: { autoTick?: boolean } = {}): DemoServer {
+export function installDemo(options: { autoTick?: boolean; host?: 'Rhino' } = {}): DemoServer {
   const server = new DemoServer()
+  if (options.host === 'Rhino') server.useRhinoHost()
   if (options.autoTick === false) server.start = () => {}
   setTransport(createDemoTransport(server))
   setHubConnectionFactory(() => new DemoHub(server))
