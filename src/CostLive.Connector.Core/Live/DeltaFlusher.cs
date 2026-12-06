@@ -1,24 +1,23 @@
-using CostLive.Connector.Revit.Live;
-using CostLive.Connector.Revit.Logging;
-
-namespace CostLive.Connector.Revit.Tracking;
+namespace CostLive.Connector.Core.Live;
 
 /// <summary>
-/// Background timer that pushes buffered changes every 300 ms (spec 06 §5).
-/// Runs on thread-pool threads and never touches the Revit API: the buffer already holds DTOs.
+/// Background timer that pushes buffered changes every 300 ms (spec 06 §5, spec 11 §7).
+/// Runs on thread-pool threads and never touches the host API: the buffer already holds DTOs.
 /// </summary>
 public sealed class DeltaFlusher : IDisposable
 {
     public static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(300);
 
     private readonly LiveClient _client;
+    private readonly IConnectorLog _log;
     private readonly Timer _timer;
     private int _busy;
     private volatile bool _disposed;
 
-    public DeltaFlusher(LiveClient client)
+    public DeltaFlusher(LiveClient client, IConnectorLog log)
     {
         _client = client;
+        _log = log;
         _timer = new Timer(_ => Tick(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
@@ -38,7 +37,7 @@ public sealed class DeltaFlusher : IDisposable
         }
         catch (Exception ex)
         {
-            FileLog.Error(ex, "Flush failed");
+            _log.Error(ex, "Flush failed");
         }
         finally
         {

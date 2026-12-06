@@ -2,7 +2,7 @@ using System.Diagnostics;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Events;
 using Autodesk.Revit.UI;
-using CostLive.Connector.Core;
+using CostLive.Connector.Core.Live;
 using CostLive.Connector.Revit.Config;
 using CostLive.Connector.Revit.Extraction;
 using CostLive.Connector.Revit.Logging;
@@ -13,51 +13,46 @@ using CostLive.Contracts;
 namespace CostLive.Connector.Revit.Live;
 
 /// <summary>
-/// One tracked document connected to the server: tracker + buffer + flusher + client (spec 06 §3).
-/// Created and stopped on Revit's thread. Callbacks from the client arrive on background threads
-/// and only reach the Revit API through <see cref="RevitDispatcher"/>.
+/// One tracked document connected to the server (spec 06 §3). The connection, buffer, sequence and flusher live in
+/// the shared <see cref="LiveSession"/> (Core); this class keeps only what needs Revit: the change tracker,
+/// extraction, selection, heatmap and dialogs, always on Revit's thread through <see cref="RevitDispatcher"/>.
+/// Created and stopped on Revit's thread.
 /// </summary>
-public sealed class ConnectorSession
+public sealed class ConnectorSession : ILiveHost
 {
-    /// <summary>Max ids honoured from one SelectElements call (the hub caps RequestSelect at 5,000).</summary>
-    private const int MaxSelect = 5_000;
-
     private readonly RevitDispatcher _dispatcher;
     private readonly Document _doc;
     private readonly IntPtr _mainWindow;
-    private readonly ChangeBuffer _buffer = new();
-    private readonly SequenceCounter _sequence = new();
     private readonly ChangeTracker _tracker;
-    private readonly LiveClient _client;
-    private readonly DeltaFlusher _flusher;
+    private readonly LiveSession _live;
     private readonly HeatmapPainter _heatmap;
-    private volatile bool _stopped;
+    private UIApplication? _app;
 
     private ConnectorSession(UIApplication app, Document doc, ConnectorConfig config, RevitDispatcher dispatcher)
     {
         _dispatcher = dispatcher;
         _doc = doc;
         _mainWindow = app.MainWindowHandle;
-        _tracker = new ChangeTracker(doc, _buffer);
         ModelTitle = doc.Title;
 
-        var hello = new ConnectorHello(
+        var options = new LiveSessionOptions(
+            config.HubUrl,
             config.ProjectId,
             doc.ProjectInformation.UniqueId,
             doc.Title,
-            SchemaVersion.Current,
             App.ConnectorVersion,
-            app.Application.VersionNumber);
+            ConnectorHosts.Revit,
+            app.Application.VersionNumber,
+            config.DeviceToken);
 
         _heatmap = new HeatmapPainter(doc);
-        _client = new LiveClient(config.HubUrl, hello, _buffer, _sequence, BuildAndSendSnapshot, Select, OnRejected,
-            ApplyHeatmap, ClearHeatmap, config.DeviceToken);
-        _flusher = new DeltaFlusher(_client);
+        _live = new LiveSession(options, this, FileConnectorLog.Instance);
+        _tracker = new ChangeTracker(doc, _live.Buffer);
     }
 
     public string ModelTitle { get; }
 
-    public bool IsStopped => _stopped;
+    public bool IsStopped => _live.IsStopped;
 
     /// <summary>True if <paramref name="doc"/> is the tracked document.</summary>
     public bool Tracks(Document? doc) => doc is not null && doc.Equals(_doc);
@@ -75,118 +70,78 @@ public sealed class ConnectorSession
         StatusBar.Set(session._mainWindow, $"CostLive: {elements.Count} elements extracted in {sw.Elapsed.TotalSeconds:0.0} s, connecting…");
 
         session._tracker.ResetCache(elements);
-        var ticket = session._client.MarkSnapshotPending();
-        session._flusher.Start();
-        _ = Task.Run(() => session._client.StartAsync(elements, ticket));
+        session._live.Start(elements);
         return session;
     }
 
     /// <summary>DocumentChanged for any document; ignored unless it's the tracked one. Revit thread.</summary>
     public void OnDocumentChanged(DocumentChangedEventArgs e)
     {
-        if (_stopped) return;
+        if (_live.IsStopped) return;
         _tracker.OnDocumentChanged(e);
     }
 
     /// <summary>Resync button / server request: a fresh snapshot replaces everything. Any thread.</summary>
-    public void RequestResync()
-    {
-        if (_stopped) return;
-        _client.RequestSnapshot();
-    }
+    public void RequestResync() => _live.RequestResync();
 
     /// <summary>Stops flushing and closes the connection without blocking Revit's thread.</summary>
-    public void Stop()
+    public void Stop() => _live.Stop();
+
+    // ILiveHost: Post may be called from any thread; the rest run inside a posted action on Revit's thread.
+
+    void ILiveHost.Post(Action action) => _dispatcher.Run(app =>
     {
-        if (_stopped) return;
-        _stopped = true;
-        _flusher.Dispose();
-        _buffer.Clear();
-        _ = Task.Run(async () =>
-        {
-            try { await _client.DisposeAsync().ConfigureAwait(false); }
-            catch (Exception ex) { FileLog.Error(ex, "Disposing the live client failed"); }
-        });
-        FileLog.Info($"Stopped tracking '{ModelTitle}'");
+        _app = app;
+        action();
+    });
+
+    IReadOnlyList<ElementDto>? ILiveHost.ExtractSnapshot()
+    {
+        if (!_doc.IsValidObject) return null;
+        var elements = ElementExtractor.ExtractAll(_doc);
+        _tracker.ResetCache(elements);
+        return elements;
     }
 
-    /// <summary>Called by the client on a background thread; extraction happens on Revit's thread.</summary>
-    private void BuildAndSendSnapshot(long ticket)
+    /// <summary>SelectElements from the dashboard (spec 06 §6).</summary>
+    void ILiveHost.Select(IReadOnlyList<long> elementIds)
     {
-        if (_stopped) return;
-        _dispatcher.Run(app =>
+        var uidoc = _app?.ActiveUIDocument;
+        if (uidoc is null || !uidoc.Document.Equals(_doc))
         {
-            if (_stopped || !_doc.IsValidObject) return;
+            FileLog.Info("SelectElements ignored: the tracked document isn't active");
+            return;
+        }
 
-            var sw = Stopwatch.StartNew();
-            var elements = ElementExtractor.ExtractAll(_doc);
-            // The snapshot supersedes everything buffered so far (deltas are paused while it's pending).
-            _buffer.Clear();
-            _tracker.ResetCache(elements);
-            FileLog.Info($"Resync: extracted {elements.Count} elements in {sw.ElapsedMilliseconds} ms");
+        var ids = elementIds
+            .Select(v => new ElementId(v))
+            .Where(id => _doc.GetElement(id) is not null)
+            .ToList();
+        if (ids.Count == 0)
+        {
+            FileLog.Info($"SelectElements: none of {elementIds.Count} ids exist any more");
+            return;
+        }
 
-            _ = Task.Run(() => _client.SendSnapshotAsync(elements, ticket));
-        });
+        uidoc.Selection.SetElementIds(ids);
+        uidoc.ShowElements(ids);
     }
 
-    /// <summary>SelectElements from the dashboard (spec 06 §6). Background thread → Revit thread.</summary>
-    private void Select(long[] requested)
+    /// <summary>ApplyHeatmap from the server (spec 06 §12).</summary>
+    void ILiveHost.ApplyHeatmap(HeatmapDto heatmap)
     {
-        if (_stopped || requested.Length == 0) return;
-        var wanted = requested.Distinct().Take(MaxSelect).ToArray();
-
-        _dispatcher.Run(app =>
-        {
-            if (_stopped) return;
-            var uidoc = app.ActiveUIDocument;
-            if (uidoc is null || !uidoc.Document.Equals(_doc))
-            {
-                FileLog.Info("SelectElements ignored: the tracked document isn't active");
-                return;
-            }
-
-            var ids = wanted
-                .Select(v => new ElementId(v))
-                .Where(id => _doc.GetElement(id) is not null)
-                .ToList();
-            if (ids.Count == 0)
-            {
-                FileLog.Info($"SelectElements: none of {wanted.Length} ids exist any more");
-                return;
-            }
-
-            uidoc.Selection.SetElementIds(ids);
-            uidoc.ShowElements(ids);
-        });
+        if (!_doc.IsValidObject || _app is null) return;
+        _heatmap.Apply(_app, heatmap);
     }
 
-    /// <summary>ApplyHeatmap from the server (spec 06 §12). Background thread → Revit thread (ExternalEvent).</summary>
-    private void ApplyHeatmap(HeatmapDto heatmap)
+    void ILiveHost.ClearHeatmap()
     {
-        if (_stopped) return;
-        _dispatcher.Run(app =>
-        {
-            if (_stopped || !_doc.IsValidObject) return;
-            _heatmap.Apply(app, heatmap);
-        });
+        if (_doc.IsValidObject) _heatmap.Clear();
     }
 
-    /// <summary>HeatmapCleared from the server. Background thread → Revit thread.</summary>
-    private void ClearHeatmap()
+    void ILiveHost.OnRejected(string message)
     {
-        if (_stopped) return;
-        _dispatcher.Run(_ =>
-        {
-            if (_doc.IsValidObject) _heatmap.Clear();
-        });
-    }
-
-    private void OnRejected(string message)
-    {
-        _dispatcher.Run(_ =>
-        {
-            TaskDialog.Show("CostLive", $"The server refused this connector:\n\n{message}");
-            App.Current?.EndSession(this);
-        });
+        TaskDialog.Show("CostLive", $"The server refused this connector:\n\n{message}");
+        App.Current?.EndSession(this);
     }
 }

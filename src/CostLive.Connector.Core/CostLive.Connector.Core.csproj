@@ -1,7 +1,13 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\CostLive.Contracts\CostLive.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Shared live session (Core/Live). Revit 2025/2026 and Rhino 8 both run plug-ins on .NET 8: match that runtime,
+         not the API server's SignalR version. -->
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" VersionOverride="8.0.33" />
   </ItemGroup>
 
   <PropertyGroup>

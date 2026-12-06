@@ -22,7 +22,7 @@ Revit 2024 (`net48`) and 2027 are backlog item 7. Check which .NET runtime Revit
 
 ## 2. Files
 
-Pure, Revit-free logic lives in **`src/CostLive.Connector.Core`** (`net8.0`, references Contracts only) so it can be unit-tested on macOS in `tests/CostLive.Connector.Core.Tests`:
+Pure, Revit-free logic lives in **`src/CostLive.Connector.Core`** (`net8.0`, references Contracts and the SignalR client) so it can be unit-tested on macOS in `tests/CostLive.Connector.Core.Tests`, and is shared with the Rhino connector (spec 11):
 
 ```
 CostLive.Connector.Core/
@@ -30,6 +30,11 @@ CostLive.Connector.Core/
   ChangeBuffer.cs           thread-safe coalescing buffer
   DeltaDescriber.cs         category counts → "Modified 3 walls, added 1 door"
   SequenceCounter.cs
+  Live/LiveClient.cs        SignalR connection, Hello, pushes, handlers, reconnect (moved from the add-in in M19)
+  Live/LiveSession.cs       buffer + sequence + client + flusher; host work goes through ILiveHost
+  Live/DeltaFlusher.cs      background: buffer → ModelDelta every 300 ms
+  Live/ILiveHost.cs         what a host provides: Post to its thread, extract, select, heatmap, rejected
+  Live/IConnectorLog.cs     log sink (the add-in routes it to FileLog)
 ```
 
 The add-in project (`CostLive.Connector.Revit`) references Core and holds only Revit-touching code:
@@ -41,14 +46,13 @@ Config/ConnectorConfig.cs           %AppData%\CostLive\connector.json
 Extraction/CategoryCatalog.cs       supported categories + exclusions
 Extraction/ElementExtractor.cs      Element → ElementDto (Revit-dependent)
 Tracking/ChangeTracker.cs           DocumentChanged → ChangeBuffer (Core)
-Tracking/DeltaFlusher.cs            background: buffer → ModelDelta every 300 ms
-Live/LiveClient.cs                  SignalR connection, Hello, pushes, handlers
 Live/RevitDispatcher.cs             ExternalEvent wrapper: run an action on Revit's thread
-Live/ConnectorSession.cs            one tracked document: tracker + buffer + flusher + client
+Live/ConnectorSession.cs            one tracked document: ILiveHost for Core's LiveSession + tracker, extraction, select, heatmap
 Live/HeatmapPainter.cs              view graphic overrides for ApplyHeatmap / HeatmapCleared (§12)
 UI/StatusBar.cs                     status bar text (Win32; the Revit API has no status bar call)
 UI/CostPane.xaml(.cs)               IDockablePaneProvider hosting WebView2
 Logging/FileLog.cs                  %AppData%\CostLive\logs\connector-yyyyMMdd.log
+Logging/FileConnectorLog.cs         IConnectorLog (Core) → FileLog
 CostLive.addin                      manifest
 ```
 

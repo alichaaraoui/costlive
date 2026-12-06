@@ -1,16 +1,14 @@
 using System.Diagnostics;
-using CostLive.Connector.Core;
-using CostLive.Connector.Revit.Logging;
 using CostLive.Contracts;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace CostLive.Connector.Revit.Live;
+namespace CostLive.Connector.Core.Live;
 
 /// <summary>
-/// SignalR connection to <c>/hubs/live</c> (spec 04 §3, spec 06 §3/§5). Runs entirely on background
-/// threads and never touches the Revit API: snapshots are requested through a callback that the
-/// session marshals onto Revit's thread, and server events are handed to callbacks the same way.
+/// SignalR connection to <c>/hubs/live</c> (spec 04 §3, spec 06 §3/§5, spec 11 §7), shared by the Revit and Rhino
+/// connectors. Runs entirely on background threads and never touches a host API: snapshots are requested through a
+/// callback that the session marshals onto the host's thread, and server events are handed to callbacks the same way.
 /// </summary>
 public sealed class LiveClient : IAsyncDisposable
 {
@@ -24,6 +22,7 @@ public sealed class LiveClient : IAsyncDisposable
     private readonly Action<long> _requestSnapshot;
     private readonly Action<long[]> _onSelect;
     private readonly Action<string> _onRejected;
+    private readonly IConnectorLog _log;
 
     // Serialises every hub push so sequences go out in order.
     private readonly SemaphoreSlim _sendLock = new(1, 1);
@@ -47,8 +46,10 @@ public sealed class LiveClient : IAsyncDisposable
         Action<string> onRejected,
         Action<HeatmapDto>? onHeatmap = null,
         Action? onHeatmapCleared = null,
-        string? accessToken = null)
+        string? accessToken = null,
+        IConnectorLog? log = null)
     {
+        _log = log ?? NullConnectorLog.Instance;
         _hello = hello;
         _buffer = buffer;
         _sequence = sequence;
@@ -68,35 +69,35 @@ public sealed class LiveClient : IAsyncDisposable
         _connection.On<long[]>(HubNames.SelectElements, ids =>
         {
             try { _onSelect(ids ?? []); }
-            catch (Exception ex) { FileLog.Error(ex, "SelectElements handler failed"); }
+            catch (Exception ex) { _log.Error(ex, "SelectElements handler failed"); }
         });
-        // Heatmap and budget events (spec 06 §12): handlers only hand off to the session, which marshals onto Revit's thread.
+        // Heatmap and budget events (spec 06 §12): handlers only hand off to the session, which marshals onto the host's thread.
         _connection.On<HeatmapDto>(HubNames.ApplyHeatmap, heatmap =>
         {
             try { onHeatmap?.Invoke(heatmap); }
-            catch (Exception ex) { FileLog.Error(ex, "ApplyHeatmap handler failed"); }
+            catch (Exception ex) { _log.Error(ex, "ApplyHeatmap handler failed"); }
         });
         _connection.On(HubNames.HeatmapCleared, () =>
         {
             try { onHeatmapCleared?.Invoke(); }
-            catch (Exception ex) { FileLog.Error(ex, "HeatmapCleared handler failed"); }
+            catch (Exception ex) { _log.Error(ex, "HeatmapCleared handler failed"); }
         });
         _connection.On<BudgetAlertDto>(HubNames.BudgetAlert, alert =>
-            FileLog.Info($"Budget alert: {alert.Status} at revision {alert.Revision}, total {alert.TotalCost:N2} vs budget {alert.Budget:N2}"));
+            _log.Info($"Budget alert: {alert.Status} at revision {alert.Revision}, total {alert.TotalCost:N2} vs budget {alert.Budget:N2}"));
         _connection.On(HubNames.ResyncRequested, () =>
         {
-            FileLog.Info("Server requested a resync");
+            _log.Info("Server requested a resync");
             RequestSnapshot();
         });
         _connection.Reconnecting += ex =>
         {
             _helloAccepted = false;
-            FileLog.Warn($"Connection lost, reconnecting: {ex?.Message}");
+            _log.Warn($"Connection lost, reconnecting: {ex?.Message}");
             return Task.CompletedTask;
         };
         _connection.Reconnected += id =>
         {
-            FileLog.Info($"Reconnected ({id}); sending a fresh snapshot");
+            _log.Info($"Reconnected ({id}); sending a fresh snapshot");
             RequestSnapshot();
             return Task.CompletedTask;
         };
@@ -104,7 +105,7 @@ public sealed class LiveClient : IAsyncDisposable
         {
             _helloAccepted = false;
             if (_stopping || _rejected) return Task.CompletedTask;
-            FileLog.Warn($"Connection closed: {ex?.Message}; connecting again");
+            _log.Warn($"Connection closed: {ex?.Message}; connecting again");
             _ = Task.Run(async () =>
             {
                 if (await ConnectLoopAsync()) RequestSnapshot();
@@ -112,6 +113,9 @@ public sealed class LiveClient : IAsyncDisposable
             return Task.CompletedTask;
         };
     }
+
+    /// <summary>The Hello this client sends before every snapshot.</summary>
+    public ConnectorHello Hello => _hello;
 
     public HubConnectionState State => _connection.State;
 
@@ -138,13 +142,13 @@ public sealed class LiveClient : IAsyncDisposable
         lock (_gate) return ++_latestSnapshotTicket;
     }
 
-    /// <summary>Marks a snapshot pending and asks the session to build it on Revit's thread.</summary>
+    /// <summary>Marks a snapshot pending and asks the session to build it on the host's thread.</summary>
     public void RequestSnapshot()
     {
         if (_stopping || _rejected) return;
         var ticket = MarkSnapshotPending();
         try { _requestSnapshot(ticket); }
-        catch (Exception ex) { FileLog.Error(ex, "Requesting a snapshot failed"); }
+        catch (Exception ex) { _log.Error(ex, "Requesting a snapshot failed"); }
     }
 
     /// <summary>Connects (retrying until stopped), then sends the initial snapshot. Background thread.</summary>
@@ -161,7 +165,7 @@ public sealed class LiveClient : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            FileLog.Error(ex, "Starting the live connection failed");
+            _log.Error(ex, "Starting the live connection failed");
         }
     }
 
@@ -177,13 +181,13 @@ public sealed class LiveClient : IAsyncDisposable
                 if (ticket < _latestSnapshotTicket)
                 {
                     // A newer snapshot is already on its way; this one is stale.
-                    FileLog.Info($"Skipping stale snapshot (ticket {ticket} < {_latestSnapshotTicket})");
+                    _log.Info($"Skipping stale snapshot (ticket {ticket} < {_latestSnapshotTicket})");
                     return;
                 }
             }
             if (_connection.State != HubConnectionState.Connected)
             {
-                FileLog.Warn("Snapshot not sent: not connected (a new one follows the reconnect)");
+                _log.Warn("Snapshot not sent: not connected (a new one follows the reconnect)");
                 return;
             }
 
@@ -193,7 +197,7 @@ public sealed class LiveClient : IAsyncDisposable
             {
                 _rejected = true;
                 var message = hello.Message ?? $"The server (schema {hello.ServerSchemaVersion}) rejected this connector (schema {_hello.SchemaVersion}).";
-                FileLog.Error($"Hello rejected: {message}");
+                _log.Error($"Hello rejected: {message}");
                 _onRejected(message);
                 return;
             }
@@ -202,14 +206,14 @@ public sealed class LiveClient : IAsyncDisposable
             var snapshot = new ModelSnapshot(_hello.ProjectId, _hello.ModelKey, _sequence.ResetForSnapshot(), elements);
             var ack = await _connection.InvokeAsync<PushAck>(HubNames.PushSnapshot, snapshot, _stop.Token).ConfigureAwait(false);
             lock (_gate) _sentSnapshotTicket = Math.Max(_sentSnapshotTicket, ticket);
-            FileLog.Info($"Snapshot sent: {elements.Count} elements, revision {ack.Revision}, {sw.ElapsedMilliseconds} ms");
+            _log.Info($"Snapshot sent: {elements.Count} elements, revision {ack.Revision}, {sw.ElapsedMilliseconds} ms");
         }
         catch (OperationCanceledException) when (_stopping)
         {
         }
         catch (Exception ex)
         {
-            FileLog.Error(ex, "Sending snapshot failed");
+            _log.Error(ex, "Sending snapshot failed");
             RetrySnapshotLater();
         }
         finally
@@ -218,7 +222,7 @@ public sealed class LiveClient : IAsyncDisposable
         }
     }
 
-    /// <summary>Called by <see cref="Tracking.DeltaFlusher"/> every tick. Background thread; never throws.</summary>
+    /// <summary>Called by <see cref="DeltaFlusher"/> every tick. Background thread; never throws.</summary>
     public async Task FlushAsync()
     {
         if (!IsReady || _buffer.IsEmpty) return;
@@ -237,7 +241,7 @@ public sealed class LiveClient : IAsyncDisposable
 
             if (tooBig)
             {
-                FileLog.Info($"More than {SnapshotThreshold} buffered changes; sending a snapshot instead");
+                _log.Info($"More than {SnapshotThreshold} buffered changes; sending a snapshot instead");
                 RequestSnapshot();
                 return;
             }
@@ -255,7 +259,7 @@ public sealed class LiveClient : IAsyncDisposable
             var ack = await _connection.InvokeAsync<PushAck>(HubNames.PushDelta, delta, _stop.Token).ConfigureAwait(false);
             if (ack.ResyncRequired)
             {
-                FileLog.Warn($"Server asked for a resync after delta {delta.Sequence}");
+                _log.Warn($"Server asked for a resync after delta {delta.Sequence}");
                 RequestSnapshot();
             }
         }
@@ -265,7 +269,7 @@ public sealed class LiveClient : IAsyncDisposable
         catch (Exception ex)
         {
             // The batch is lost; a snapshot (now or after the reconnect) supersedes it.
-            FileLog.Error(ex, "Sending delta failed");
+            _log.Error(ex, "Sending delta failed");
             RequestSnapshot();
         }
         finally
@@ -282,11 +286,11 @@ public sealed class LiveClient : IAsyncDisposable
         {
             _stop.Cancel();
             await _connection.StopAsync().ConfigureAwait(false);
-            FileLog.Info("Disconnected");
+            _log.Info("Disconnected");
         }
         catch (Exception ex)
         {
-            FileLog.Error(ex, "Stopping the connection failed");
+            _log.Error(ex, "Stopping the connection failed");
         }
     }
 
@@ -308,7 +312,7 @@ public sealed class LiveClient : IAsyncDisposable
                 if (_connection.State == HubConnectionState.Disconnected)
                 {
                     await _connection.StartAsync(_stop.Token).ConfigureAwait(false);
-                    FileLog.Info($"Connected to {_hello.ProjectId} as model '{_hello.ModelTitle}'");
+                    _log.Info($"Connected to {_hello.ProjectId} as model '{_hello.ModelTitle}'");
                 }
                 return _connection.State == HubConnectionState.Connected;
             }
@@ -321,13 +325,13 @@ public sealed class LiveClient : IAsyncDisposable
                 // Missing, unknown or revoked device token: retrying won't help until the config changes.
                 _rejected = true;
                 const string message = "CostLive refused this connector's device token. Create one in CostLive → Settings → Devices and paste it into connector.json (\"deviceToken\").";
-                FileLog.Error(message);
+                _log.Error(message);
                 _onRejected(message);
                 return false;
             }
             catch (Exception ex)
             {
-                FileLog.Warn($"Connect failed ({ex.Message}); retrying in {delay.TotalSeconds:0} s");
+                _log.Warn($"Connect failed ({ex.Message}); retrying in {delay.TotalSeconds:0} s");
             }
 
             try { await Task.Delay(delay, _stop.Token).ConfigureAwait(false); }
