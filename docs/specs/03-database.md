@@ -216,6 +216,7 @@ Unique `(cost_library_version_id, code)` (M10; was `(cost_library_id, code)`).
 | budget | numeric(14,2) null | |
 | gfa_override_sf | double precision null | |
 | design_stage | text not null default `SchematicDesign` | `Concept` \| `SchematicDesign` \| `DesignDevelopment` \| `ConstructionDocuments`; drives the estimate range (spec 02 §13) |
+| design_stage_set_by_user | boolean not null default false | M19: set by `PATCH designStage`. While false, the project's first model connecting from Rhino moves the stage to `Concept` (spec 04 §3, spec 11 §0) |
 | budget_near_percent | numeric(6,4) not null default 0.03 | budget "near" band, fraction (spec 02 §13) |
 | current_revision | bigint not null default 0 | |
 | created_at, updated_at | timestamptz not null | |
@@ -262,7 +263,8 @@ Type, layer and finish rules share this table (kind = spec 02 §1): one priority
 | project_id | uuid FK not null, cascade | |
 | model_key | text not null | `ProjectInformation.UniqueId` |
 | title | text not null | |
-| revit_version | text null | |
+| revit_version | text null | Rhino sends `rhino-8.x` |
+| host | text not null default `Revit` | M19: `Revit` \| `Rhino` (check `ck_models_host`), from `ConnectorHello.Host` (spec 01 §9); rows from before M19 are Revit |
 | connector_version | text null | |
 | last_sequence | bigint not null default 0 | |
 | last_seen_at | timestamptz null | |
@@ -377,7 +379,7 @@ Idempotent `DbSeeder.SeedAsync()`, keyed on fixed GUIDs so ids are stable across
 | Users (M11) | `demo@costlive.local` "Demo User", **owner** of Demo Firm (`…a001`); `architect@costlive.local` "Avery Architect", **architect** (`…a002`). Both sign in with dev sign-in |
 | Location factors (SAMPLE) | `US-NAT` 1.0000, `US-NC-CLT` 0.9200, `US-NY-NYC` 1.3200, `US-CA-SF` 1.2800, `US-TX-AUS` 0.9400 |
 | Cost library | `Sample Library 2026`, system (`organization_id` null), `is_sample = true`; version 1 (`…c101`, index date 2026-01-01, SAMPLE) with items = spec 02 appendix A |
-| Mapping rules | Firm-wide rules for Demo Firm = spec 02 appendix B (ids 1–75: type, layer and finish rules) |
+| Mapping rules | Firm-wide rules for Demo Firm = spec 02 appendix B (ids 1–79: type, layer and finish rules; 76–79 the M19 `Mass *` rules) |
 | Project | `Demo Building`, id `00000000-0000-0000-0000-00000000b001`, `mixed-use`, SAMPLE v1 pinned, no escalation, Charlotte factor, budget `10,500,000.00`, `SchematicDesign`, near band 0.03 (the fake building's base total is ≈ $9.90M, so it is Under and adding Level 5 goes Over; M3–M8 used 9,800,000.00 against ≈ $9.56M) |
 | Markups | spec 02 defaults |
 
@@ -393,6 +395,7 @@ Idempotent `DbSeeder.SeedAsync()`, keyed on fixed GUIDs so ids are stable across
 | `EstimateDepth` | M9 | `cost_items.carbon_factor`; `projects.design_stage`, `projects.budget_near_percent`; `mapping_rules.material_contains`, `layer_function`, `room_finish` + 2 check constraints; `elements.layers`, `elements.design_option_set` | Existing databases only (guarded by `WHERE EXISTS` on the sample library / Demo Firm): SAMPLE carbon factors on existing items, `D20.ALW` $14 → $9/GSF, 45 new SAMPLE items, rule 1 → `B2020.24`, 46 new firm rules (identity ids in appendix order), Demo Building budget 9.8M → 10.5M. A fresh database gets the same data from `DbSeeder`. Tested by `Estimate_depth_migration_upgrades_an_m8_database` |
 | `RatesAndReporting` | M10 | new tables `cost_library_versions`, `rate_imports`, `estimate_milestones`, `benchmarks`; `cost_items.cost_library_version_id` (unique `(version, code)` replaces `(library, code)`); `cost_libraries.based_on_library_id`; `projects.cost_library_version_id`, `escalation_midpoint`, `escalation_rate` | Every existing library becomes its own version 1 (SAMPLE gets the fixed `…c101`, index date 2026-01-01; others their `created_at` date); items and projects point at it. 11 SAMPLE benchmarks (`HasData`, so fresh databases get them too). Tested by `Rates_and_reporting_migration_upgrades_an_m9_database` |
 | `AccountsAndSharing` | M11 | new tables `organization_members`, `invites`, `device_tokens`, `share_links`, `project_comments`, `rate_proposals`, `project_rate_overrides`; `users.idp_subject` (unique); `users.organization_id` and `users.role` become nullable (deprecated). Then hand-written SQL (`…AccountsAndSharing.Rls.cs`): role `costlive_app` (NOLOGIN, created if missing, granted to the migrating user), table/sequence privileges + default privileges, function `app_current_org()`, RLS policies (§5) | Every existing user's `organization_id`/`role` becomes a membership (`member` → `architect`); Demo Firm gains the architect user (guarded by `WHERE EXISTS`). Tested by `Accounts_and_sharing_migration_upgrades_an_m10_database` |
+| `RhinoHost` | M19 | `models.host` (not null, default `Revit`, check `ck_models_host`); `projects.design_stage_set_by_user` (not null, default false) | Existing models become Revit; projects whose stage is not `SchematicDesign` get `design_stage_set_by_user = true` (only a user can have changed it). Demo Firm gains the 4 SAMPLE `Mass *` rules of spec 02 appendix B (76–79, identity ids, skipped if a firm rule with the same category and keyword exists; guarded by `WHERE EXISTS`). Tested by `Rhino_host_migration_upgrades_an_m11_database` |
 
 ## 5. Row-level security (M11)
 

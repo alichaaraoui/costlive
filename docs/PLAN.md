@@ -301,7 +301,7 @@ Spec: `docs/specs/11-rhino-connector.md`. Answer its §11 open questions first.
 
 - [ ] Contracts/Core loadable by Rhino 8 (runtime check, extra target if needed); shared LiveClient/session logic moved to Core
 - [ ] Core: classifier + layer presets (CostLive default, Revit DWG/AIA), `StableId`, `MassDecomposer` with tests R1–R3 (macOS)
-- [ ] Server: `ConnectorHello.Host`, `OST_Mass` category, Concept default stage for Rhino-first projects, sample `Mass *` rules
+- [x] Server: `ConnectorHello.Host`, `OST_Mass` category, Concept default stage for Rhino-first projects, sample `Mass *` rules
 - [ ] Plug-in: connect, snapshot, change tracking on Idle, select in model, heatmap conduit, Eto panel with dashboard
 - [ ] Dashboard: host badge, unclassified-objects list; fake driver `--host rhino`
 - [ ] Yak package; manual test on Rhino 8 for Mac, then Windows

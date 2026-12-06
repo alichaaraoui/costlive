@@ -1,4 +1,5 @@
 using CostLive.Api.Data;
+using CostLive.Api.Features;
 using CostLive.Api.Pricing;
 using CostLive.Contracts;
 using Microsoft.AspNetCore.SignalR;
@@ -26,21 +27,27 @@ public sealed class LiveHub(
                 $"Connector schema version {hello.SchemaVersion} is not supported (server accepts {SchemaVersion.MinSupported}–{SchemaVersion.Current}). Please update the CostLive connector.");
         }
 
+        if (NormalizeHost(hello.Host) is not { } host)
+            return new HelloResult(false, SchemaVersion.Current,
+                $"Unknown connector host \"{hello.Host}\" (server accepts {ConnectorHosts.Revit} or {ConnectorHosts.Rhino})");
+
         var state = await store.GetAsync(hello.ProjectId, Context.ConnectionAborted);
         if (state is null) return new HelloResult(false, SchemaVersion.Current, $"Project {hello.ProjectId} not found");
 
-        var modelId = await UpsertModelAsync(hello);
+        var (modelId, stageChanged) = await UpsertModelAsync(hello, host);
+        if (stageChanged)
+            await pipeline.ApplyPricingChangeAsync(hello.ProjectId, "Design stage set to Concept for a Rhino model", Context.ConnectionAborted);
 
         await state.Lock.WaitAsync(Context.ConnectionAborted);
         try { state.Sequences.TryAdd(modelId, 0); }
         finally { state.Lock.Release(); }
 
-        registry.Register(Context.ConnectionId, new ConnectorSession(hello.ProjectId, modelId, hello.ModelKey, hello.ModelTitle, hello.RevitVersion));
+        registry.Register(Context.ConnectionId, new ConnectorSession(hello.ProjectId, modelId, hello.ModelKey, hello.ModelTitle, hello.RevitVersion, host));
         await Groups.AddToGroupAsync(Context.ConnectionId, Live.Groups.Connector(hello.ProjectId));
         await BroadcastStatusAsync(hello.ProjectId);
 
-        log.LogInformation("Connector {Version} ({Revit}) connected to project {ProjectId}, model {Title}",
-            hello.ConnectorVersion, hello.RevitVersion, hello.ProjectId, hello.ModelTitle);
+        log.LogInformation("Connector {Version} ({Host} {Revit}) connected to project {ProjectId}, model {Title}",
+            hello.ConnectorVersion, host, hello.RevitVersion, hello.ProjectId, hello.ModelTitle);
         return new HelloResult(true, SchemaVersion.Current, null);
     }
 
@@ -123,20 +130,48 @@ public sealed class LiveHub(
     private Task BroadcastStatusAsync(Guid projectId) =>
         Clients.Group(Live.Groups.Project(projectId)).SendAsync(HubNames.ConnectorStatusChanged, registry.StatusFor(projectId));
 
-    private async Task<Guid> UpsertModelAsync(ConnectorHello hello)
+    /// <summary>Spec 01 §9: missing or empty means Revit (older connectors); known names match case-insensitively; else null.</summary>
+    internal static string? NormalizeHost(string? host) =>
+        string.IsNullOrWhiteSpace(host) ? ConnectorHosts.Revit
+        : string.Equals(host.Trim(), ConnectorHosts.Revit, StringComparison.OrdinalIgnoreCase) ? ConnectorHosts.Revit
+        : string.Equals(host.Trim(), ConnectorHosts.Rhino, StringComparison.OrdinalIgnoreCase) ? ConnectorHosts.Rhino
+        : null;
+
+    /// <summary>
+    /// Creates or refreshes the model row. Spec 04 §3: when this is the project's first model, it comes from Rhino and
+    /// no user has chosen a design stage, the project starts at Concept; returns <c>StageChanged</c> so the caller re-prices.
+    /// </summary>
+    private async Task<(Guid ModelId, bool StageChanged)> UpsertModelAsync(ConnectorHello hello, string host)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(Context.ConnectionAborted);
-        var model = await db.Models.SingleOrDefaultAsync(m => m.ProjectId == hello.ProjectId && m.ModelKey == hello.ModelKey, Context.ConnectionAborted);
+        var ct = Context.ConnectionAborted;
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var model = await db.Models.SingleOrDefaultAsync(m => m.ProjectId == hello.ProjectId && m.ModelKey == hello.ModelKey, ct);
+        var stageChanged = false;
         if (model is null)
         {
+            if (host == ConnectorHosts.Rhino && !await db.Models.AnyAsync(m => m.ProjectId == hello.ProjectId, ct))
+            {
+                var project = await db.Projects.SingleAsync(p => p.Id == hello.ProjectId, ct);
+                var concept = nameof(DesignStage.Concept);
+                if (!project.DesignStageSetByUser && project.DesignStage != concept)
+                {
+                    var before = new { project.DesignStage };
+                    project.DesignStage = concept;
+                    project.UpdatedAt = clock.GetUtcNow();
+                    Audit.Record(db, project.OrganizationId, project.UpdatedAt, "project", project.Id.ToString(), "update",
+                        before, new { project.DesignStage, Reason = "First model connected from Rhino" });
+                    stageChanged = true;
+                }
+            }
             model = new ModelEntity { Id = Guid.CreateVersion7(), ProjectId = hello.ProjectId, ModelKey = hello.ModelKey, Title = hello.ModelTitle };
             db.Models.Add(model);
         }
         model.Title = hello.ModelTitle;
         model.RevitVersion = hello.RevitVersion;
+        model.Host = host;
         model.ConnectorVersion = hello.ConnectorVersion;
         model.LastSeenAt = clock.GetUtcNow();
-        await db.SaveChangesAsync(Context.ConnectionAborted);
-        return model.Id;
+        await db.SaveChangesAsync(ct);
+        return (model.Id, stageChanged);
     }
 }

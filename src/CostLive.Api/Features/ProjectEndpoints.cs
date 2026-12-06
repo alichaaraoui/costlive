@@ -105,7 +105,7 @@ public static class ProjectEndpoints
             else if (req.GfaOverrideSf is not null) project.GfaOverrideSf = req.GfaOverrideSf;
             if (req.LocationFactorId is not null) project.LocationFactorId = req.LocationFactorId.Value;
             if (newVersion is not null) await LibraryVersions.PinAsync(db, project, newVersion, ct);
-            if (req.DesignStage is not null) project.DesignStage = req.DesignStage.Value.ToString();
+            if (req.DesignStage is not null) (project.DesignStage, project.DesignStageSetByUser) = (req.DesignStage.Value.ToString(), true);
             if (req.BudgetNearPercent is not null) project.BudgetNearPercent = req.BudgetNearPercent.Value;
             if (req.ClearEscalation == true) (project.EscalationMidpoint, project.EscalationRate) = (null, null);
             else

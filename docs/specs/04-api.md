@@ -75,7 +75,7 @@ Client → server methods:
 
 | Method | Caller | Args | Returns | Effect |
 |---|---|---|---|---|
-| `Hello` | connector | `ConnectorHello` | `HelloResult` | Version check; upsert `models` row; join group `connector:{projectId}`; remember `(connectionId → projectId, modelKey)`; broadcast `ConnectorStatus(connected)` |
+| `Hello` | connector | `ConnectorHello` | `HelloResult` | Version and host check; upsert `models` row (with `host`); M19 Concept default (below); join group `connector:{projectId}`; remember `(connectionId → projectId, modelKey, host)`; broadcast `ConnectorStatus(connected, host)` |
 | `PushSnapshot` | connector | `ModelSnapshot` | `PushAck` | Pipeline §4 |
 | `PushDelta` | connector | `ModelDelta` | `PushAck` | Pipeline §4 |
 | `WatchProject` | dashboard | `Guid projectId` | `EstimateDto` | Join group `project:{projectId}`; return current estimate; also send current `ConnectorStatus` |
@@ -92,6 +92,9 @@ Rules:
 - `PushSnapshot`/`PushDelta` from a connection that hasn't sent an accepted `Hello` → `HubException("Hello required")`.
 - `ProjectId`/`ModelKey` in a push must match the connection's `Hello`.
 - On disconnect of a connector connection: broadcast `ConnectorStatus(connected: false)`. Elements stay; the dashboard shows the last estimate as stale.
+- M19 host (spec 01 §9): `ConnectorHello.Host` missing, null or empty → `Revit`; `Revit`/`Rhino` match case-insensitively and are stored in canonical case on `models.host`; any other value → `Accepted = false` ("Unknown connector host …"), no model row. `ConnectorStatus.Host` is the host of the most recent accepted `Hello` on the project (null before any).
+- M19 Concept default (spec 11 §0): when the `Hello` creates the project's **first** model row, the host is `Rhino` and `projects.design_stage_set_by_user` is false, the project's `design_stage` becomes `Concept` (audit row `update` with reason) and the project is re-priced (`Pricing` change "Design stage set to Concept for a Rhino model") before the status broadcast. `PATCH designStage` sets the flag, so a stage a user picked (even `SchematicDesign`) is never replaced. Revit-first projects and later models change nothing.
+- Several models in one project (any mix of hosts, each with its own `ModelKey`) are priced together: one estimate over all their elements (spec 11 §11 Q2).
 - Max message size: 32 MB (snapshots of large models). Keep-alive 15 s, client timeout 60 s.
 
 ## 4. Live pipeline (`LivePipeline`)
@@ -382,3 +385,7 @@ M11 (`AccountsAndSharingApiTests`; every other test signs in as Demo Firm's owne
 41. Invites: link, preview, wrong account 403, dev sign-in for an invitee, accept → role in that organization only, second accept 409; the last owner can't be demoted; owner promotes and removes; other organizations' members → 404.
 42. A user without an organization creates one and becomes its owner.
 43. Migration `AccountsAndSharing` upgrades an M10 database: memberships (`member` → architect), the Demo Firm architect, RLS on tenant tables (not `elements`), privileges for `costlive_app`.
+44. M19 host: a `Hello` without `host` stores Revit and `ConnectorStatus.Host = Revit`; a Rhino `Hello` stores `Rhino` and the status (hub event, project detail, project list) carries it; `rhino` is accepted as Rhino; an unknown host is refused without a model row.
+45. M19 Concept default: a Rhino-first project becomes `Concept` (range −20% / +30%) and prices spec 11 R1 at GFA 18,000 with nothing unpriced; a stage picked later survives a reconnect; Revit-first projects and projects whose stage a user set stay as they are.
+46. M19: a Revit model and a Rhino model in one project are priced together (total = engine estimate over both, element counts and GFA summed).
+47. Migration `RhinoHost` upgrades an M11 database: `models.host = Revit`, `design_stage_set_by_user` true only for non-default stages, Demo Firm gains rules 76–79; the database refuses an unknown host.
