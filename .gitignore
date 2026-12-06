@@ -494,3 +494,6 @@ infra/node_modules/
 infra/cdk.out/
 infra/cdk.context.json
 infra/cdk-outputs.json
+
+# Data pipeline output (spec 10 §2); rebuild with tools/data/
+/data/

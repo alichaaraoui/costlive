@@ -1,0 +1,194 @@
+# Spec 11: Rhino connector
+
+`src/CostLive.Connector.Rhino`, a Rhino 8 plug-in for **Windows and macOS**. Same job as the Revit connector (spec 06): extract objects, stream changes, select and colour from the dashboard. No pricing in the plug-in.
+
+## 0. Why, and what it is not
+
+Rhino is where many projects start: massing, site studies, competition schemes. Nobody has a Revit model yet, but the client already asks "what does this cost?". The Rhino connector answers that with a **general overview**: cost per GSF, a UniFormat breakdown and a wide cost range, live while the massing changes.
+
+It does not try to match Revit detail. Rhino geometry has no types, no compound layers, no phases. Detail comes from what the designer adds (layer names, a few user-text keys); with nothing added, a mass still prices.
+
+| | Revit connector | Rhino connector |
+|---|---|---|
+| Typical stage | SD → CD | Concept → early SD |
+| Meaning of an object | Built in (category, type, layers) | Inferred (layer name, block name, user text) |
+| Default `PricingContext.Stage` | `SchematicDesign` | `Concept` (−20% / +30%) |
+| Unclassified geometry | n/a | Sent as `OST_GenericModel`, unpriced, widens the range |
+
+The server, engine, dashboard, rates, sharing and hosting are unchanged except for §9.
+
+## 1. Project
+
+```xml
+<TargetFrameworks>net48;net7.0</TargetFrameworks>   <!-- McNeel's Rhino 8 template; check §11 Q1 -->
+<RhinoVersion>8</RhinoVersion>
+```
+
+| Package | Notes |
+|---|---|
+| `RhinoCommon` 8.x | `ExcludeAssets="runtime"`: Rhino supplies it |
+| `Eto.Forms` (ships with Rhino) | Panel UI; `ExcludeAssets="runtime"` |
+| `Microsoft.AspNetCore.SignalR.Client` | Same major as the runtime target |
+| `CostLive.Contracts`, `CostLive.Connector.Core` | Project references; they need a target Rhino can load (§11 Q1) |
+
+No WPF and no WinForms, so one `.rhp` runs on both platforms. Package as a Yak package (Rhino's package manager) for install and updates.
+
+## 2. Files
+
+Rhino-free logic goes in **`CostLive.Connector.Core`** so it is unit-tested on macOS without Rhino:
+
+```
+CostLive.Connector.Core/ (additions)
+  Rhino/Classifier.cs          layer path, block name, user text → category, type, params (§4)
+  Rhino/LayerPresets.cs        built-in layer tables (§4.2)
+  Rhino/MassDecomposer.cs      floor areas, facade, roof, glazing → derived elements (§6)
+  Rhino/StableId.cs            Guid → long ElementId (§3)
+```
+
+The plug-in holds only RhinoCommon code:
+
+```
+CostLivePlugIn.cs              PlugIn: load, settings, event wiring
+Commands/CostLiveConnect.cs, CostLiveDisconnect.cs, CostLiveResync.cs, CostLivePanel.cs, CostLiveClassify.cs
+Extraction/ObjectExtractor.cs  RhinoObject → ElementDto(s) (geometry → numbers, then Core)
+Extraction/GeometryMeasure.cs  area, volume, oriented box, plane sections; unit scale to feet
+Tracking/ChangeTracker.cs      RhinoDoc events → ChangeBuffer (Core)
+Tracking/DeltaFlusher.cs       RhinoApp.Idle + 300 ms timer → ModelDelta
+Live/LiveClient.cs             shared shape with the Revit LiveClient
+Live/HeatmapConduit.cs         DisplayConduit; never edits object colours (§8)
+UI/CostPanel.cs                Eto panel hosting Eto.WebView (WebView2 on Windows, WKWebView on Mac)
+Config/ConnectorConfig.cs      %AppData%/CostLive or ~/Library/Application Support/CostLive
+```
+
+Move `LiveClient` / `ConnectorSession` logic that is not Revit-specific into Core first, so both connectors share it.
+
+## 3. Identity
+
+| Field | Source |
+|---|---|
+| `Key` | `RhinoObject.Id` as `"D"` string. Derived mass parts: `{id}#floor-{n}`, `{id}#facade`, `{id}#glazing`, `{id}#roof` |
+| `ElementId` | `StableId.From(key)`: first 8 bytes of SHA-256 of the key as a positive `long`. The plug-in keeps `ElementId → Guid` for selection and heatmap |
+| `ModelKey` | Document user string `costlive.modelKey`, a Guid written on first Connect (the doc becomes modified once; say so in the command line) |
+| `ModelTitle` | `RhinoDoc.Name`, or `"Untitled.3dm"` |
+
+`ConnectorHello.RevitVersion` carries `"rhino-8.x"`; `Host` is added in §9.
+
+## 4. Classification
+
+Each object gets a category, a type name and params, first match wins:
+
+1. Object user text `costlive.category` (+ optional `costlive.type`).
+2. Layer user text `costlive.category` on the object's layer or the nearest parent layer that has it.
+3. Layer path matched against the active **layer table** (§4.2), deepest layer first.
+4. Block definition name matched against the same table (doors, windows, furniture).
+5. Closed solid on a layer named like `Mass*` / `Massing*` → `OST_Mass` (§6).
+6. Otherwise `OST_GenericModel` with `TypeName` = layer leaf name.
+
+| Field | Value |
+|---|---|
+| `Category` | The `OST_*` names the engine already uses, plus `OST_Mass` (§9) |
+| `TypeName` | `costlive.type`, else block name, else layer leaf name (e.g. `Ext - Brick`) |
+| `FamilyName` | Parent layer path (e.g. `Building::Walls`), or `"Block"` / `"Rhino"` |
+| `Level` | User text `costlive.level`, else null (masses: `Level {n}` on derived floors) |
+| `Params.Material` | Render material name when assigned |
+| `Params.Function` | `Exterior` / `Interior` from layer or user text, same values as Revit |
+
+Because type names come from layer names, the dashboard's existing mapping UI and auto-mapping suggestions (spec 02 §15) work unchanged: a user maps `Ext - Brick` once and every object on that layer prices.
+
+### 4.1 What is sent
+
+Sent: Breps, extrusions, SubDs (as their Brep), closed meshes, block instances. Not sent: curves, points, annotations, lights, clipping planes, objects on layers with user text `costlive.ignore = true`. Objects on layers that are **off** are skipped by default (setting `includeHiddenLayers`); designers park old schemes on hidden layers.
+
+### 4.2 Layer tables
+
+| Preset | Example matches |
+|---|---|
+| `CostLive default` | `Walls`, `Wall*` → `OST_Walls`; `Floors`, `Slab*` → `OST_Floors`; `Roof*`; `Glazing`, `Curtain*` → `OST_CurtainWallPanels`; `Column*`; `Beam*`, `Framing`; `Stair*`; `Mass*` |
+| `Revit DWG export (AIA)` | `A-WALL*` → walls, `A-FLOR*` → floors, `A-ROOF*`, `A-DOOR*`, `A-GLAZ*` → windows, `A-CLNG*` → ceilings, `S-COLS*`, `S-BEAM*`, `S-FNDN*`, `A-FLOR-STRS*` → stairs |
+
+The AIA preset covers models brought over from Revit through DWG export (Revit's default export layer table). Check the exact names against a real export before release (§11 Q3). Firms can add their own table as JSON in config.
+
+`CostLiveClassify` command: select objects, pick a category and type, writes object user text. This is the "fix the unclassified ones" tool.
+
+## 5. Quantities
+
+Units: multiply by `RhinoMath.UnitScale(doc.ModelUnitSystem, UnitSystem.Feet)` (squared / cubed as needed) before anything else.
+
+| Category | Area (SF) | Volume (CF) | Length (LF) | Count |
+|---|---|---|---|---|
+| Walls, floors, roofs, ceilings, curtain panels | Closed solid: `volume / t`, where `t` = smallest side of the minimum oriented box. Open surface: single-sided area | Solid volume, else 0 | 0 | 1 |
+| Columns, framing, foundations | Surface area | Volume | Longest side of the oriented box | 1 |
+| Doors, windows (blocks) | 0 | 0 | 0 | 1; `WidthIn` / `HeightIn` from the block's box |
+| Stairs, railings, generic | Surface area | Volume | Longest side | 1 |
+
+Area and volume use `AreaMassProperties` / `VolumeMassProperties`; never compute them on the UI thread for more than 200 objects at once (batch in the snapshot, §7).
+
+## 6. Masses
+
+A closed solid classified `OST_Mass` is a building volume. It is sent as **one `OST_Mass` element plus derived elements**, so the existing engine prices it elementally with no new pricing code:
+
+| Parameter (mass user text) | Default |
+|---|---|
+| `costlive.floorToFloorFt` | `13` |
+| `costlive.glazingRatio` | `0.40` |
+| `costlive.buildingType` | none (only used for benchmarks) |
+
+`MassDecomposer` produces:
+
+| Derived element | Category / Params | Quantity |
+|---|---|---|
+| `#floor-{n}`, one per level | `OST_Floors`, `TypeName = "Mass slab"` | Area of the plane section at `zmin + n × floorToFloor`, n = 0 … floor(height / f2f) − 1 |
+| `#facade` | `OST_Walls`, `Function = Exterior`, `TypeName = "Mass facade"` | Vertical-face area × (1 − glazingRatio) |
+| `#glazing` | `OST_CurtainWallPanels`, `TypeName = "Mass glazing"` | Vertical-face area × glazingRatio |
+| `#roof` | `OST_Roofs`, `TypeName = "Mass roof"` | Up-facing face area (normal z > 0.7) |
+
+A face counts as vertical when |normal z| < 0.3, measured per Brep face on a render mesh. The `OST_Mass` element itself carries `AreaSf` = Σ floor areas and `VolumeCf`, and is never priced (like `OST_Areas`). The derived floors feed GFA through the normal rule (spec 02 §11 step 3). Services, interiors and sitework come from the existing `GSF` allowances.
+
+Sample rules for the four `Mass *` types are added to Appendix B of spec 02 (keyword rules at priority 100). The user can replace them with real assemblies in the dashboard like any other type.
+
+**Worked example (test R1):** 100 × 60 × 39 ft box, f2f 13 → 3 floors × 6,000 = **18,000 SF GFA**; vertical faces 2 × (100 + 60) × 39 = 12,480 SF → facade **7,488**, glazing **4,992**; roof **6,000**.
+
+**R2:** an L-shaped extrusion 30 ft high, f2f 13 → floors at 0 and 13 only (26 < 30 < 39), 2 floors.
+
+**R3:** a mass and a slab object on a `Floors` layer overlapping it: both count. Warn in the panel when a non-mass floor sits inside a mass ("possible double count").
+
+## 7. Lifecycle and change tracking
+
+- **Connect:** active document; pick the project in the panel (same flow as Revit); full snapshot, then `Hello` + `PushSnapshot`.
+- **Events:** `RhinoDoc.AddRhinoObject`, `DeleteRhinoObject`, `UndeleteRhinoObject`, `ReplaceRhinoObject`, `ModifyObjectAttributes` (layer or user text changed → reclassify), `LayerTableEvent` (rename, user text, on/off → reclassify every object on that layer and its children), `InstanceDefinitionTableEvent` (block edited → re-extract its instances), `UserStringChanged` on the doc.
+- A transform fires delete + add of the same Id; the `ChangeBuffer` coalesces it into one upsert (last change wins), so moving a mass is one delta.
+- Event handlers only record Ids. Extraction happens on `RhinoApp.Idle`, never inside the event (RhinoCommon rule), and only for dirty Ids.
+- A mass edit upserts its derived keys; derived keys that disappear (fewer floors) go in `Removed`.
+- **Close / new document / Disconnect:** stop flusher, close the hub connection. One tracked document at a time.
+- Server-initiated calls (select, heatmap) run on the UI thread through `RhinoApp.InvokeOnUiThread`.
+
+## 8. Select and heatmap
+
+- **Select in model:** `ElementId` → Guid (derived keys select their mass), `doc.Objects.Select`, zoom to selection.
+- **Heatmap:** a `DisplayConduit` draws each object shaded in its heat colour. Object colours and the file are never changed, so the heatmap needs no cleanup and never dirties the document (better than Revit's view overrides).
+
+## 9. Server and contract changes (schema v1, additive)
+
+| Change | Where |
+|---|---|
+| `ConnectorHello.Host` (`"Revit"` default, `"Rhino"`) | spec 01 §4; stored on the model row |
+| `OST_Mass` category: never priced, never unpriced, not in coverage | spec 01 §7.2, spec 02 §2 |
+| New projects connected first from Rhino default to `Stage = Concept` | API project creation |
+| Sample `Mass *` rules | spec 02 Appendix B |
+| Dashboard: host badge on the model; "N objects unclassified" link listing their layer names | spec 05 |
+| Fake driver: `--host rhino` scenario with a mass (R1) that grows a floor | spec 07 |
+
+No engine math changes beyond `OST_Mass` handling. Revit projects are unaffected (`Host` defaults to Revit).
+
+## 10. Tests and done
+
+- **Core (macOS, xUnit):** classifier order and presets; `StableId`; `MassDecomposer` on R1–R3 using plain polygons and face lists (no Rhino types); unit conversion.
+- **Plug-in:** manual test script in `docs/demo-script.md`: open a massing file on the Mac, connect, change the height of a mass and see the estimate update; repeat on Windows once Windows is available.
+- **Done when:** on Rhino 8 for Mac a 3-mass scheme prices end to end, edits show in the dashboard in under 1 s, the Concept range shows, and a Revit DWG export opened in Rhino classifies at least 80% of its solids with the AIA preset.
+
+## 11. Open questions (answer before coding)
+
+1. **Runtime.** Which .NET runtime does Rhino 8 load plug-ins on today (`SetDotNetRuntime`)? Contracts and Core target `net8.0`; if Rhino runs .NET 7 they must add a `net7.0` (or `netstandard2.0`) target.
+2. **One file or two:** a model brought from Revit is better priced by the Revit connector. Do we block a Rhino connection to a project that already has a Revit model, or allow both and sum them (site work in Rhino + building in Revit)? Proposed: allow both models in one project, each with its own `ModelKey`, totals summed, as today with multiple models.
+3. **Revit → Rhino path.** Confirm the layer names of a real Revit DWG export, and whether IFC import (via a plug-in) gives better categories than DWG.
+4. **Rhino.Inside.Revit** users run Rhino inside Revit on Windows; out of scope, they already have the Revit connector.

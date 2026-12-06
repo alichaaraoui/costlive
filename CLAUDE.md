@@ -23,6 +23,9 @@ Local toolchain note (Ali's Mac): the installed .NET 10 SDK and ASP.NET Core 10 
 | Revit add-in | `docs/specs/06-connector.md` + skill `revit-api-patterns` |
 | Test driver without Revit | `docs/specs/07-fake-revit.md` |
 | Docker, ports, environments | `docs/specs/08-deploy.md` |
+| Who owns data, training use, privacy | `docs/specs/09-data-governance.md` |
+| Outside data sources, `tools/data/` fetchers | `docs/specs/10-data-sources.md` |
+| Rhino plug-in | `docs/specs/11-rhino-connector.md` |
 | Why a choice was made | `docs/architecture.md` |
 | What users need | `docs/use-cases.md` |
 

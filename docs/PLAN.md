@@ -198,6 +198,118 @@ Specs: 05 (rewritten), skill `dataviz`
 
 ---
 
+# Version 3: from pilot product to market (planned 2026-11-20)
+
+**Position:** the live cost layer between design and the contractor. The nearest competitor, Nezo (NZ/AU), is carbon and compliance first: its cost plan is not released yet, plans are 1 user / 5 projects, and it lists no API or estimating-software integration. CostLive wins on cost depth, not breadth, starting in the US (UniFormat + MasterFormat).
+
+**Scorecard.** Every v3 milestone moves one of these, measured in `eval/`:
+
+| Axis | Target |
+|---|---|
+| Speed | Revit edit → new number in < 1 s, recorded side by side |
+| Accuracy | published error against real bids; cost range narrows from SD to CD |
+| Contractor loop | GC reviews the live model, accepted changes flow back, estimate exports to Ediphi / DESTINI / Sage / CostX |
+| Firm scale | unlimited projects, roles, SSO, API, firm-owned rates |
+| Decisions | engine-priced alternatives with exact cost + carbon delta |
+
+**Not competing on:** thermal, NABERS / Green Star / BASIX, PDF/DWG takeoff, ArchiCAD / Tekla / Civil 3D. Rhino only after Revit is proven in the field.
+
+**v3 rules**
+
+1. Spec 09 (data governance) is written before any data, ML or RAG code.
+2. The engine owns every number. Models and LLMs pick, rank and explain; they never produce a figure. A code check rejects any output figure that doesn't come from an engine run or a cited record.
+3. A firm's data trains only that firm's models. Pooled benchmarks are opt-in aggregates only (≥ 5 firms and ≥ 10 projects per figure).
+4. Model training runs in Colab, never on Ali's Mac.
+5. No Spark until data volume demands it; Bronze/Silver/Gold layers live in Postgres until then.
+
+Order: L → M14 → M15 → M16 → M17 → M18.
+
+## L: Beta launch (before any v3 feature)
+
+- [ ] Ali: run the spec 06 §11 checklist in Revit 2025/2026 on Windows; fix what breaks
+- [ ] Ali: AWS + WorkOS accounts, first deploy (`docs/deploy-aws.md`)
+- [ ] Record the demo video (M7 leftover): Revit edit → number moves, timer on screen
+- [ ] Landing page + beta waitlist
+- [ ] Product analytics: model connected, time to first estimate, weekly active models, return visits (no model content, no rates)
+- [ ] Terms of service + privacy policy, drafted from spec 09
+- [ ] Autodesk App Store listing (free beta)
+- [ ] Ali: NC LLC + Stripe before the first paying firm; per-firm price
+
+Done when: a firm outside the team signs up, connects a real Revit model and sees an estimate without help.
+
+## M14: Data governance
+
+Specs: 09, 03, 04
+
+- [x] Write spec 09: data classes (model quantities, firm rates, contractor proposals, bid data, documents), owner, who can see, retention, training use, deletion
+- [ ] Row-level security on every new store (embeddings, pipeline tables, model artifacts), keyed on organization
+- [ ] Training-consent flags per firm and per GC share link, default off
+- [ ] Settings → Data: what is stored and shared, opt-ins, export, delete
+- [ ] CI leak tests: cross-firm reads on every new store; benchmark minimum-group test
+
+Done when: tests prove no cross-firm read on any store, and deleting a firm removes its data, embeddings and models.
+
+## M15: Integration and real data
+
+Specs: 02, 03, 04, 09, 10
+
+- [x] Bronze fetchers for free public sources: BLS PPI (10 series) and NC SCO contract awards (`tools/data/`, spec 10)
+- [ ] Ali: EC3 account + integration notice, 1build access request (spec 10 §5)
+- [ ] Ali: choose the cost data source (licensed data via API at runtime, cost-data API, or firm rates only); nothing licensed lands in the repo (hard rule 8)
+- [ ] UniFormat ↔ MasterFormat crosswalk; every estimate viewable both ways
+- [ ] Import past estimates and bid results (Excel/CSV exports from Sage, WinEst, Procore) into a firm's history
+- [ ] Export estimates in formats Ediphi, DESTINI, Sage and CostX import
+- [ ] Bronze/Silver/Gold tables: raw import → normalized units, location and escalation → per-project and per-type features
+- [ ] Carbon: A1–A3 factors from EC3 replace SAMPLE carbon where available
+
+Done when: one real firm's past estimates import and normalize, and an estimate exports into one contractor tool and reads back to the cent.
+
+## M16: ML layer + eval
+
+Specs: 02, 09 · Colab notebooks
+
+- [ ] `eval/`: labeled type-name → code set, held-out projects, `results.csv`, `summary.md`
+- [ ] Type name → UniFormat + MasterFormat classifier (embeddings + nearest neighbour); replaces rule-based suggestions only where it beats them on eval
+- [ ] Estimate-vs-bid calibration per division → cost range from data instead of stage defaults
+- [ ] Outlier flag: element rate far outside the firm's history
+- [ ] Early $/SF predictor, only once enough real projects exist; must beat the benchmark-average baseline
+
+Done when: every model beats its baseline on eval and the numbers are published in `eval/summary.md`.
+
+## M17: Decisions
+
+- [ ] Alternatives for the top cost drivers: candidate swaps from the library, each priced by the engine with exact cost + carbon delta
+- [ ] "What moves the number" panel in the dashboard and the Revit dock
+- [ ] Budget alert proposes the cheapest set of swaps that gets back under target
+
+Done when: a test asserts every suggested figure traces to an engine run.
+
+## M18: RAG over firm history
+
+- [ ] Index the firm's past estimates, specs, sub quotes and GC comments (pgvector, row-level security)
+- [ ] Filter by firm, project and role before ranking
+- [ ] Answers cite records; a code check rejects any number not from the engine or a cited record
+- [ ] Imported documents are data only (prompt-injection test with a planted sub quote)
+- [ ] LLM via AWS Bedrock in our own account; self-hosted option for firms that require it
+- [ ] Eval: grounding, hit rate, latency, refusals, injection
+
+Done when: eval shows grounded answers and zero cross-firm leaks.
+
+## M19: Rhino connector (early design)
+
+Spec: `docs/specs/11-rhino-connector.md`. Answer its §11 open questions first.
+
+- [ ] Contracts/Core loadable by Rhino 8 (runtime check, extra target if needed); shared LiveClient/session logic moved to Core
+- [ ] Core: classifier + layer presets (CostLive default, Revit DWG/AIA), `StableId`, `MassDecomposer` with tests R1–R3 (macOS)
+- [ ] Server: `ConnectorHello.Host`, `OST_Mass` category, Concept default stage for Rhino-first projects, sample `Mass *` rules
+- [ ] Plug-in: connect, snapshot, change tracking on Idle, select in model, heatmap conduit, Eto panel with dashboard
+- [ ] Dashboard: host badge, unclassified-objects list; fake driver `--host rhino`
+- [ ] Yak package; manual test on Rhino 8 for Mac, then Windows
+
+Done when: spec 11 §10 passes on the Mac.
+
+---
+
 ## Backlog (after the prototype, ordered by expected value)
 
 1. Auth (WorkOS or Auth0) + Postgres row-level security + connector device tokens
@@ -212,3 +324,5 @@ Specs: 05 (rewritten), skill `dataviz`
 10. Embodied carbon alongside cost
 11. Python data service: auto-mapping suggestions, benchmarks
 12. CI/CD (GitHub Actions), hosted staging, Autodesk App Store listing
+13. Spark pipeline, once multi-firm data volume outgrows Postgres
+14. Rhino connector for early design (now M19, spec 11)
