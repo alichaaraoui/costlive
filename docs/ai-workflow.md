@@ -1,6 +1,6 @@
 # AI-assisted workflow
 
-How CostLive was built with AI, with evidence. Every prompt is in the [prompt log](ai-workflow/prompt-log.md) (exported from the Claude Code session logs, verbatim, with timestamps) and rendered as screenshots in [`/screenshots/prompts`](../screenshots/prompts). Section numbers like "S01" below refer to sessions in that log.
+How CostLive was built with AI, with evidence. The prompts are in the [prompt log](ai-workflow/prompt-log.md) (exported from the Claude Code session logs, verbatim, with timestamps) and rendered as screenshots in [`/screenshots/prompts`](../screenshots/prompts). Section numbers like "S01" below refer to sessions in that log.
 
 ## 1. Tools and models, and why each
 
@@ -54,7 +54,7 @@ I asked for RAG, an ML layer and Spark ideas from another course project, then r
 - **Parallel implementation against a contract.** Three, then five agents building separate milestones merged cleanly because the message contract (spec 01) and the "done when" criteria were fixed first.
 - **Exact, testable money math.** The engine passes every hand-worked example in spec 02 to the cent, and stays within its performance targets (20,000 elements priced in under 50 ms on the laptop).
 - **Security depth when asked.** Tenancy got three layers (route helper, hub filter, Postgres RLS), each with a test.
-- **Honest about limits.** It labeled the connector "code complete, not yet run inside Revit" everywhere instead of claiming it worked, and labeled sample rates SAMPLE.
+- **Honest about limits.** It labeled the connector "code complete, not yet run inside Revit" everywhere instead of claiming it worked, until it ran in Revit 2027 at the end of the project, and labeled sample rates SAMPLE.
 - **Research with sources.** The Haiku agents read Nezo's own site and the public data sources' pages, so the competitor analysis and spec 10 come from those pages, not from the model's memory.
 
 ## 5. Where AI failed, misled or needed correcting
@@ -93,7 +93,7 @@ I asked for RAG, an ML layer and Spark ideas from another course project, then r
 
 Prompts: "COST LIVE IS DUE TODAY", then the course's final-project brief, pasted in full while the agent was already looking for the project (both are in the prompt log, session 07). What the AI did, and what I checked:
 
-1. Exported every prompt from the six CostLive sessions out of Claude Code's own session logs into [prompt-log.md](ai-workflow/prompt-log.md) and rendered them as screenshots, rather than reconstructing them from memory.
+1. Exported the prompts from the CostLive sessions out of Claude Code's own session logs into [prompt-log.md](ai-workflow/prompt-log.md) and rendered them as screenshots, rather than reconstructing them from memory.
 2. Ran the full stack in Docker and the fake Revit model against it, then captured the app screenshots with Playwright.
 3. Ran every local test suite (288 passing). Checked CI and found it red on `main`; fixed the cause (§5) rather than hiding it.
 4. Wrote the missing documents: [requirements.md](requirements.md), [security.md](security.md), [testing.md](testing.md), this file, and the README in the rubric's structure.

@@ -10,22 +10,27 @@ Final project, AI-Assisted Software Engineering · Ali Chaaraoui · December 202
 
 ## 1. Project overview
 
-**CostLive** connects to Autodesk Revit and shows the live construction cost of the building model, updated within a second of every change. Today architects get cost feedback weeks after they design, from a cost consultant or a contractor; by then the decisions are drawn and expensive to undo. CostLive moves that feedback into the design itself.
+**CostLive** connects to Autodesk Revit and Rhino and shows the live construction cost of the building model, updated within a second of every change. Today architects get cost feedback weeks after they design, from a cost consultant or a contractor; by then the decisions are drawn and expensive to undo. CostLive moves that feedback into the design itself, and helps with the decisions along the way: steel or mass timber, which option, are we still on budget.
+
+**Using it:** the [user guide](docs/user-guide.md) walks through a whole project: start it, connect Rhino or Revit, design with the cost in view, compare structural systems, price everything, report and share.
 
 **Main features**
 
 | Feature | Screen |
 |---|---|
+| New project in one screen: name, type, stage, location, budget, then a device token and the Rhino or Revit connect steps | New project |
 | Live total, $/SF, likely range for the design stage, and the delta since the last change | Overview |
 | Breakdown by UniFormat division, every line traced to quantity × unit rate | Breakdown |
 | Budget check with an alert the moment an edit crosses the line | Overview |
 | Design options priced side by side (for example brick vs. metal panel) | Options |
+| The same building priced as steel frame, mass timber, concrete flat plate and light wood frame, with carbon, footings and notes on depth, fire and schedule | Structure |
 | Change history with the cost delta of every edit | Changes |
 | Unpriced types listed and mapped once; rate library with Excel import and versions | Library |
 | One-click PDF and Excel report that matches the dashboard to the cent | Reports |
 | Contractor share link: comment and propose rates without an account | Review |
 | Accounts, roles, firms isolated from each other; device tokens for the Revit add-in | Settings |
-| Revit 2025/2026 add-in with a docked panel, plus a fake Revit model for testing on any OS | `src/CostLive.Connector.Revit`, `tools/CostLive.FakeRevit` |
+| Revit 2025/2026/2027 add-in with a docked panel, run live on Snowdon Towers in Revit 2027 ([spec 06 §11.1](docs/specs/06-connector.md)), plus a fake Revit model for testing on any OS | `src/CostLive.Connector.Revit`, `tools/CostLive.FakeRevit` |
+| Rhino 8 plug-in (Mac and Windows): a box on a `Massing` layer becomes floors, facade, glazing and roof at the Concept stage; a layered model is priced element by element (sample 4-storey steel office and wood frame farmhouse, [screenshots](docs/screenshots/)) | `src/CostLive.Connector.Rhino`, [spec 11](docs/specs/11-rhino-connector.md) |
 
 Full use cases (UC1–UC9), personas and user stories: [docs/use-cases.md](docs/use-cases.md) · [docs/requirements.md](docs/requirements.md).
 
@@ -45,29 +50,33 @@ dotnet run --project tools/CostLive.FakeRevit -- --server http://localhost:8080 
 
 You should see about **$9.9M (~$225/SF)**, then a scripted change every 4 seconds (facade swap, extra floor, deleted windows…). `http://localhost:8080/?demo=1` runs the dashboard on fixtures without the API. Stop with `docker compose stop`; reset data with `docker compose down -v`.
 
+To use your own model, choose **New project** and follow the [user guide](docs/user-guide.md).
+
 | Task | Command |
 |---|---|
 | .NET tests | `dotnet test CostLive.sln` |
 | API tests in Docker | `tools/test-in-docker.sh tests/CostLive.Api.Tests/CostLive.Api.Tests.csproj` |
 | Web tests | `cd web && npm install && npm test` |
 | Dashboard with hot reload | `cd web && npm run dev` → http://localhost:5174 |
-| Revit add-in (Windows) | `tools/install-connector.ps1 -RevitVersion 2025`, see [spec 06 §11](docs/specs/06-connector.md) |
+| Revit add-in (Windows) | `tools/install-connector.ps1 -RevitVersion 2025` (or `2026`, `2027`; `-BuildOutput` installs a build made on the Mac), see [user guide §4.2](docs/user-guide.md#42-revit-2025-2026-or-2027-windows) |
+| Rhino 8 plug-in (macOS) | `tools/package-rhino.sh --install`, restart Rhino, run `CostLiveConnect` or open the CostLive panel; see [spec 11 §12](docs/specs/11-rhino-connector.md) |
 
 ---
 
 ## 2. Architecture summary
 
 ```
-Revit ─ Connector (C#, net8.0-windows) ──SignalR /hubs/live──► API (ASP.NET Core, net10.0)
-          change tracker, offline buffer,                       ├─ CostLive.Engine (pure C#, shared)
-          WebView2 docked panel                                 ├─ ProjectStateStore (in-memory, per project)
-                                                                └─ PostgreSQL 17 (EF Core, row-level security)
+Revit ─ Connector (C#, net8/net10-windows) ─┐
+Rhino ─ Plug-in (C#, Rhino 8, Mac/Windows) ──┼─SignalR /hubs/live─► API (ASP.NET Core, net10.0)
+          change tracker, offline buffer,    │                      ├─ CostLive.Engine (pure C#, shared)
+          docked panel with the dashboard    │                      ├─ ProjectStateStore (in-memory, per project)
+                                             │                      └─ PostgreSQL 17 (EF Core, row-level security)
 Browser ─ Web dashboard (React + TS + Vite) ──REST /api + SignalR──┘
 ```
 
-1. The **Revit connector** watches the model and sends only what changed: quantities, type names and a few parameters. **Geometry never leaves the model.**
+1. The **Revit connector** or **Rhino plug-in** watches the model and sends only what changed: quantities, type names and a few parameters. **Geometry never leaves the model.**
 2. The **API** re-prices only those elements with the **cost engine**, keeps the live estimate in memory, writes it through to Postgres, and pushes the new total to every open dashboard over SignalR.
-3. The **dashboard** runs in the browser and, unchanged, inside Revit's docked panel.
+3. The **dashboard** runs in the browser and, unchanged, inside the docked panel in Revit or Rhino.
 
 **Technologies:** C# / .NET 8 and 10 · ASP.NET Core + SignalR · PostgreSQL 17 + EF Core · React + TypeScript + Vite + Tailwind · Docker · AWS CDK (ECS Fargate, RDS) · xUnit + Testcontainers · Vitest · GitHub Actions.
 
@@ -116,13 +125,12 @@ How the work was split, and why: [docs/ai-workflow.md §1](docs/ai-workflow.md#1
 
 ## 4. AI engineering analysis
 
-Full analysis with evidence: [docs/ai-workflow.md](docs/ai-workflow.md). Every prompt: [docs/ai-workflow/prompt-log.md](docs/ai-workflow/prompt-log.md) and [`/screenshots/prompts`](screenshots/prompts).
 
 **What AI did particularly well**
 - Turned a few sentences of intent into a use case study, an architecture with rejected alternatives and 11 specs detailed enough for **parallel agents to build without talking to each other**.
 - Built the money math exactly: the engine passes every hand-worked example in spec 02 to the cent and prices 20,000 elements in under 50 ms.
 - Went deep on security when asked: three layers of tenant isolation, each with a test.
-- Stayed honest about limits: "code complete, not yet run inside Revit" and "SAMPLE" rates are labeled everywhere.
+- Stayed honest about limits: the connector was labeled "code complete, not yet run inside Revit" until it actually ran, and "SAMPLE" rates are labeled everywhere.
 
 **Where AI struggled or failed**
 - **Chose a stack before the requirements:** first a TypeScript/Node API, then C#/.NET, without tracing either to requirements. Asked why, it admitted: "I picked tools before laying out what the product requires, then switched halfway."
@@ -134,7 +142,7 @@ Full analysis with evidence: [docs/ai-workflow.md](docs/ai-workflow.md). Every p
 **Tradeoffs and challenges**
 - **Speed vs. control:** five parallel agents built five milestones in one evening, but each merge needed review, and their work can't be seen until it's merged. Parallelism only worked because the contract and "done" criteria were written first.
 - **Context vs. tokens:** a short CLAUDE.md that is always loaded, with long specs loaded only when a task needs them.
-- **No Windows machine:** the fake Revit driver let the whole pipeline be built and tested on a Mac, but the add-in itself has still never run in Revit. That is the top remaining risk.
+- **No Windows machine:** the fake Revit driver let the whole pipeline be built and tested on a Mac, but the add-in itself only ran in Revit at the very end, in a Parallels VM with Revit 2027. It worked with no code changes, but only the real run showed the slow first snapshot (54 s under ARM emulation) and the missing ribbon icons.
 - **Model cost vs. quality:** Opus for decisions and code, Haiku for reading web pages.
 
 **Prompting strategies**
@@ -161,7 +169,7 @@ Full analysis with evidence: [docs/ai-workflow.md](docs/ai-workflow.md). Every p
 - It's easy to accept "done" too early: the red CI went unnoticed for a month because each local run was green.
 - Volume: 45+ commits and about 2,800 lines of specs are a lot to review honestly. I relied on tests and on the hard rules to stay in control.
 - One vendor: every model I used is a Claude model (Opus, Sonnet, Haiku). I chose them per task and used a different one for review, but a model from another vendor would be a more independent check. Next time I'd add one for review.
-- Code I didn't type is code I understand less. The Revit connector compiles and is unit-tested, but it has never run in Revit, and I would have to debug it there myself.
+- Code I didn't type is code I understand less. The Revit connector compiled and passed its unit tests for weeks before it ever ran in Revit. When it finally did, it worked, but the problems it showed (a slow first snapshot, missing icons) are ones I now have to debug myself.
 
 **What I learned about engineering software with AI.**
 1. **The spec is the product.** The quality of the code followed the quality of the plan, the specs and CLAUDE.md, not the quality of any single prompt.
@@ -188,13 +196,14 @@ Full analysis with evidence: [docs/ai-workflow.md](docs/ai-workflow.md). Every p
 
 | File | Contents |
 |---|---|
+| [docs/user-guide.md](docs/user-guide.md) | How to use CostLive: start a project, connect Rhino or Revit, design live, compare structural systems, price, report, share, troubleshoot |
 | [docs/architecture.md](docs/architecture.md) | System architecture, requirements → decisions with rejected alternatives, scaling, risks |
 | [docs/security.md](docs/security.md) | Threat model, authentication, tenant isolation, the tests that prove it, known gaps |
 | [docs/requirements.md](docs/requirements.md) | Scope, constraints, assumptions, functional and non-functional requirements, user stories |
 | [docs/use-cases.md](docs/use-cases.md) | Problem, personas, workflows, UC1–UC9 with acceptance criteria, success measures |
 | [docs/testing.md](docs/testing.md) | Test strategy, suites and counts, results, bugs found, what isn't covered |
 | [docs/ai-workflow.md](docs/ai-workflow.md) | Tools and models, SDLC map, iterations, AI successes and failures, prompting strategies |
-| [docs/ai-workflow/prompt-log.md](docs/ai-workflow/prompt-log.md) | Every prompt, verbatim with timestamps, and the first lines of each AI reply |
+| [docs/ai-workflow/prompt-log.md](docs/ai-workflow/prompt-log.md) | The prompts, verbatim with timestamps, phase and technique tags, notes, the AI's reply and full sub-agent briefs |
 | [docs/demo-script.md](docs/demo-script.md) | The 60-second demo |
 | [docs/deploy-aws.md](docs/deploy-aws.md) | AWS deployment runbook |
 
@@ -208,11 +217,12 @@ Full analysis with evidence: [docs/ai-workflow.md](docs/ai-workflow.md). Every p
 |---|---|
 | Cost engine, API, live updates, database | Working, tested |
 | Accounts, roles, tenancy (RLS), device tokens, contractor share links | Working, tested with dev sign-in; OIDC not yet run against a real identity provider |
-| Dashboard | Working, verified in the browser |
+| Dashboard | Working, verified in the browser, including New project and Structure |
 | Fake Revit model | Working |
-| Revit connector | Code complete, compiling and unit-tested; **not yet run inside Revit** (no Windows machine) |
+| Revit connector | Run live in Revit 2027.4 in a Parallels VM (2026-12-06): Snowdon Towers priced ($23.89M, 5,589 elements), budget alert, delete and undo back to the exact total. First snapshot is slow (54 s under ARM emulation); the rest of the spec 06 checklist isn't run yet |
+| Rhino connector | Run live in Rhino 8.22 on the Mac (2026-12-06): connect, edit-to-estimate in 283 ms, select and heatmap from the dashboard; not yet run on Windows |
 | Docker packaging, AWS infrastructure as code | Working locally; not yet deployed |
 
 - **Sample cost data.** Rates are illustrative and labeled SAMPLE; firms bring their own rates (Excel import).
-- **Revit 2025/2026 only.** Linked models are not included.
+- **Revit 2025, 2026 and 2027 only.** Linked models are not included.
 - **One API instance** holds live state; the Redis backplane for scaling out exists but hasn't run in production.
