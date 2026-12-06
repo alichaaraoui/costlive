@@ -226,7 +226,7 @@ Order: L → M14 → M15 → M16 → M17 → M18.
 
 ## L: Beta launch (before any v3 feature)
 
-- [ ] Ali: run the spec 06 §11 checklist in Revit 2025/2026 on Windows; fix what breaks
+- [ ] Ali: run the spec 06 §11 checklist in Revit on Windows; fix what breaks (first run done in Revit 2027 in Parallels, 2026-12-06, spec 06 §11.1: loads, prices, live delta, undo; slow first snapshot and missing ribbon icons to fix)
 - [ ] Ali: AWS + WorkOS accounts, first deploy (`docs/deploy-aws.md`)
 - [ ] Record the demo video (M7 leftover): Revit edit → number moves, timer on screen
 - [ ] Landing page + beta waitlist

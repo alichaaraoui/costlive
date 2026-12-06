@@ -6,15 +6,16 @@ The test pyramid follows the architecture: the parts that hold the money math an
 
 | Layer | What it proves | Tool | Count | Runs where |
 |---|---|---|---|---|
-| Cost engine (`CostLive.Engine.Tests`) | Every worked example in [spec 02](specs/02-cost-engine.md) prices to the cent; markups, escalation, assemblies, rooms, options; performance targets | xUnit | 62 | Mac, CI |
-| Connector core (`CostLive.Connector.Core.Tests`) | Quantity rules per Revit category, the change buffer, sequence numbers, change descriptions, the update check | xUnit | 116 | Mac, CI |
-| Fake Revit driver (`CostLive.FakeRevit.Tests`) | The scripted test building and its changes behave like the real connector | xUnit | 35 | Mac, CI |
-| API (`CostLive.Api.Tests`) | REST + SignalR end to end against real Postgres: live pipeline, persistence, migrations, tenancy, roles, RLS, share links, rate import, exports, scale-out lease | xUnit + Testcontainers | 93 | Docker (`tools/test-in-docker.sh`), CI |
-| Dashboard (`web/`) | Money formatting, the live-estimate hook, the app shell, cost-item mapping dialog, accounts and sharing screens | Vitest + Testing Library | 75 | Mac, CI |
+| Cost engine (`CostLive.Engine.Tests`) | Every worked example in [spec 02](specs/02-cost-engine.md) prices to the cent; markups, escalation, assemblies, rooms, options, wood frame rules, structural system comparison; performance targets | xUnit | 97 | Mac, CI |
+| Connector core (`CostLive.Connector.Core.Tests`) | Quantity rules per Revit category, the change buffer, sequence numbers, change descriptions, the update check | xUnit | 196 | Mac, CI |
+| Fake Revit driver (`CostLive.FakeRevit.Tests`) | The scripted test building and its changes behave like the real connector | xUnit | 41 | Mac, CI |
+| API (`CostLive.Api.Tests`) | REST + SignalR end to end against real Postgres: live pipeline, persistence, migrations, tenancy, roles, RLS, share links, rate import, exports, scale-out lease, Rhino host, structural systems | xUnit + Testcontainers | 65 | Docker (`tools/test-in-docker.sh`), CI |
+| Dashboard (`web/`) | Money formatting, the live-estimate hook, the app shell, cost-item mapping dialog, accounts and sharing screens, structural systems, new project | Vitest + Testing Library | 87 | Mac, CI |
 | Infrastructure (`infra/`) | The AWS CDK stack synthesizes and its assertions pass, offline | CDK assertions | | CI |
 | Containers | API and web images build; nginx config passes `nginx -t` | Docker | | CI |
 | Manual: live loop | A model edit moves the number in the browser | Fake driver + browser | | Mac |
-| Manual: Revit | The add-in loads, prices and updates inside Revit 2025/2026 | [spec 06 §11](specs/06-connector.md) checklist | | Windows, **not yet run** |
+| Manual: Revit | The add-in loads, prices and updates inside Revit | [spec 06 §11](specs/06-connector.md) checklist | | Revit 2027 in Parallels: first run 2026-12-06 ([§11.1](specs/06-connector.md)); rest of the checklist not run |
+| Manual: Rhino | Connect, live edits, select and heatmap in Rhino 8 | [spec 11 §10](specs/11-rhino-connector.md) | | Rhino 8.22 on the Mac, 2026-12-06 |
 
 All automated suites run on every push in GitHub Actions ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)).
 
@@ -28,10 +29,11 @@ All automated suites run on every push in GitHub Actions ([`.github/workflows/ci
 ## Results (2026-12-06, MacBook, before submission)
 
 ```
-CostLive.Engine.Tests          Passed!  Failed 0, Passed  62
-CostLive.Connector.Core.Tests  Passed!  Failed 0, Passed 116
-CostLive.FakeRevit.Tests       Passed!  Failed 0, Passed  35
-web (vitest)                   Test Files 6 passed, Tests 75 passed
+CostLive.Engine.Tests          Passed!  Failed 0, Passed  97
+CostLive.Connector.Core.Tests  Passed!  Failed 0, Passed 196
+CostLive.FakeRevit.Tests       Passed!  Failed 0, Passed  41
+CostLive.Api.Tests (Docker)    Passed!  Failed 0, Passed  65
+web (vitest)                   Test Files 8 passed, Tests 87 passed
 ```
 
 API tests run in Docker (`tools/test-in-docker.sh tests/CostLive.Api.Tests/CostLive.Api.Tests.csproj`) and in CI. **CI on `main` is green** (GitHub Actions run 47691125809: dotnet build + all tests including the API against Postgres, container images, CDK infrastructure, web), after the two fixes in the table below.
@@ -64,6 +66,7 @@ The dashboard updated with each step; screenshots are in [`/screenshots/app`](..
 
 ## Not covered yet
 
-- The Revit add-in has never run inside Revit (no Windows machine during the project). The spec 06 §11 checklist is the first item in the beta launch milestone.
+- The Revit add-in has run once, in Revit 2027 in a Windows-on-ARM VM ([spec 06 §11.1](specs/06-connector.md)). The rest of the spec 06 §11 checklist (wall moves, type changes, selection, heatmap, reconnect) and a run on native x64 Windows are still to do.
+- The Rhino plug-in on Windows.
 - OIDC against a real identity provider.
 - Load testing beyond the engine's performance tests (one API instance).

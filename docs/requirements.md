@@ -4,7 +4,7 @@ Personas, the current workflow and use cases UC1–UC9 come from [use-cases.md](
 
 ## Scope
 
-**In scope (built):** live cost of a Revit model (total, $/SF, breakdown by UniFormat division, top cost drivers, unpriced elements), budget check, design-option comparison, a change history, a rate library with Excel import and versions, PDF/Excel reports, accounts with roles, contractor share links, the Revit 2025/2026 connector, a fake Revit model for testing without Windows, and Docker packaging with an AWS deployment as code.
+**In scope (built):** live cost of a Revit or Rhino model (total, $/SF, breakdown by UniFormat division, top cost drivers, unpriced elements), a New project flow that issues the connector token, budget check, design-option comparison, a structural system comparison (steel, mass timber, concrete, light wood frame, with carbon), a change history, a rate library with Excel import and versions, PDF/Excel reports, accounts with roles, contractor share links, the Revit 2025/2026/2027 connector, the Rhino 8 plug-in, a fake Revit model for testing without Windows, and Docker packaging with an AWS deployment as code.
 
 **Out of scope (for now):** thermal or energy analysis, PDF/DWG takeoff, ArchiCAD/Tekla, licensed cost data in the repo (RSMeans and similar), ML/RAG features (planned in v3, see [PLAN.md](PLAN.md) M14–M18).
 

@@ -27,7 +27,7 @@
 
 | Layer | Choice | Rejected | Why |
 |---|---|---|---|
-| Revit connector | C#, `net8.0-windows` (Revit 2025/2026) | pyRevit | Revit requires .NET for an installable commercial add-in; pyRevit suits scripts |
+| Revit connector | C#, `net8.0-windows` (Revit 2025/2026), `net10.0-windows` (Revit 2027) | pyRevit | Revit requires .NET for an installable commercial add-in; pyRevit suits scripts |
 | Cost engine | Pure C# library, `net8.0` | One engine per side | Shared by API and connector; identical results |
 | API | ASP.NET Core, `net10.0` (LTS) | Node, FastAPI, Go | Reuses engine and contracts; fast; strong with enterprise IT |
 | Live transport | SignalR over WebSockets | Raw WebSockets, gRPC streaming | Official clients for .NET 8 and the browser; reconnect built in; groups per project |
@@ -103,7 +103,7 @@ Everything is opt-in: without `Redis:ConnectionString`, one instance owns every 
 |---|---|
 | SignalR client's dependencies conflict with other Revit add-ins | M5 starts with a load spike on Windows; fallback is a minimal `ClientWebSocket` client speaking the SignalR JSON protocol |
 | Messy models (wrong types, missing parameters) | Unpriced list, rules by keyword and parameter, coverage % on the dashboard |
-| No Windows machine during development | Fake Revit driver covers everything except the connector itself |
+| No Windows machine during development | Fake Revit driver covers everything except the connector itself; the connector was then run in Revit 2027 in a Parallels VM (spec 06 §11.1) |
 | Sample rates mistaken for real ones | SAMPLE label on library, dashboard and exports (PDF watermark, red notice on every sheet) |
 | Rates change under a running project | Library versions are immutable and pinned per project; upgrading is explicit and shows in the change feed |
 | A query forgets its organization filter | `ForProject` / `RequireMember` on every endpoint (startup refuses an unguarded project route), the hub filter, and Postgres RLS under the app's non-owner role |
