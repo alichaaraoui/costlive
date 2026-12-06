@@ -1,12 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <!-- Revit 2025/2026 run on .NET 8, Revit 2027 on .NET 10. -->
+    <TargetFramework Condition="'$(RevitVersion)' != '2027'">net8.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(RevitVersion)' == '2027'">net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RevitVersion Condition="'$(RevitVersion)' == ''">2025</RevitVersion>
     <RevitApiPackageVersion Condition="'$(RevitVersion)' == '2025'">2025.4.60</RevitApiPackageVersion>
     <RevitApiPackageVersion Condition="'$(RevitVersion)' == '2026'">2026.4.10</RevitApiPackageVersion>
+    <RevitApiPackageVersion Condition="'$(RevitVersion)' == '2027'">2027.4.0</RevitApiPackageVersion>
+    <SignalRClientVersion Condition="'$(RevitVersion)' != '2027'">8.0.33</SignalRClientVersion>
+    <SignalRClientVersion Condition="'$(RevitVersion)' == '2027'">10.0.15</SignalRClientVersion>
     <RootNamespace>CostLive.Connector.Revit</RootNamespace>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
@@ -15,8 +20,8 @@
     <!-- Revit supplies the real API DLLs at runtime. Compile against the API of the Revit version being built. -->
     <PackageReference Include="Nice3point.Revit.Api.RevitAPI" ExcludeAssets="runtime" PrivateAssets="all" VersionOverride="$(RevitApiPackageVersion)" />
     <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" ExcludeAssets="runtime" PrivateAssets="all" VersionOverride="$(RevitApiPackageVersion)" />
-    <!-- Revit 2025/2026 run on .NET 8: match its runtime, not the API server's SignalR version. -->
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" VersionOverride="8.0.33" />
+    <!-- Match Revit's runtime (.NET 8 or 10), not the API server's SignalR version. -->
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" VersionOverride="$(SignalRClientVersion)" />
     <PackageReference Include="Microsoft.Web.WebView2" />
   </ItemGroup>
 

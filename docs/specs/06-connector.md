@@ -1,6 +1,6 @@
 # Spec 06: Revit connector
 
-`src/CostLive.Connector.Revit`, a Revit 2025/2026 add-in. Thin: it extracts element data, streams changes and handles selection. No pricing in the prototype (local engine is backlog item 6). Read skill `revit-api-patterns` before writing any Revit code.
+`src/CostLive.Connector.Revit`, a Revit 2025/2026/2027 add-in (2025/2026 build `net8.0-windows`, 2027 builds `net10.0-windows` with `-p:RevitVersion=2027`; Revit 2027 runs on .NET 10). Thin: it extracts element data, streams changes and handles selection. No pricing in the prototype (local engine is backlog item 6). Read skill `revit-api-patterns` before writing any Revit code.
 
 ## 1. Project
 
@@ -175,7 +175,7 @@ Record the outcome in this spec.
 
 `CostLive.addin`: `<AddIn Type="Application">`, `Name` CostLive, `Assembly` absolute path to `CostLive.Connector.Revit.dll`, fixed `AddInId` `0b7c6a52-3f1e-4d8a-9e2f-6a4b1c8d7e30`, `FullClassName` `CostLive.Connector.Revit.App`, `VendorId` `COSTLIVE`.
 
-`tools/install-connector.ps1 -RevitVersion 2025`: build Release, copy the output to `%AppData%\CostLive\Connector\2025\`, write the `.addin` to `%AppData%\Autodesk\Revit\Addins\2025\` with that path.
+`tools/install-connector.ps1 -RevitVersion 2025|2026|2027`: build Release, copy the output to `%AppData%\CostLive\Connector\<version>\`, write the `.addin` to `%AppData%\Autodesk\Revit\Addins\<version>\` with that path. `-BuildOutput <dir>` skips the build and installs one made elsewhere: a Windows VM without the .NET SDK installs the Mac's build over the Parallels share, e.g. `dotnet build src/CostLive.Connector.Revit -c Release -p:RevitVersion=2027 -o artifacts/revit2027` on the Mac, then `install-connector.ps1 -RevitVersion 2027 -BuildOutput \\Mac\Home\…\artifacts\revit2027` in the VM.
 
 ## 11. Manual test checklist (Windows, Snowdon Towers sample)
 
@@ -191,6 +191,22 @@ Record the outcome in this spec.
 - [ ] M9: a compound wall shows assembly lines; editing a layer material in the type re-prices every instance
 - [ ] M9: rooms with finishes add C30 lines; a gross area scheme sets GFA
 - [ ] M9: heatmap colors the active view; clear removes every override; Undo reverts a heatmap
+
+### 11.1 First live run: Revit 2027.4 in Parallels (2026-12-06)
+
+Windows 11 on ARM in Parallels on an Apple Silicon Mac, Revit 2027.4 (x64, emulated), Snowdon Towers Sample Architectural (copy in `C:\Users\Public\CostLiveTest`). API and dashboard in Docker on the Mac at `10.211.55.2`; project *Revit Live Office* made with the dashboard's New project flow, budget $9M, its own device token.
+
+| Item | Result |
+|---|---|
+| Add-in loads in Revit 2027 (net10.0 build, no code changes) | Pass: `CostLive 0.1.0 starting in Revit 2027` |
+| Ribbon tab and docked pane with the embedded dashboard | Pass. The ribbon buttons show text only: their icons don't render in 2027 (follow-up) |
+| Connect: first estimate < 30 s | **Fail here**: extraction 53.9 s for 5,589 elements, snapshot sent in 3.1 s. Emulated x64 on ARM; Revit shows Not Responding while extracting (the extraction is synchronous by design, §3). Needs a native x64 machine to judge, and a progress note or batched extraction |
+| Estimate | $23,891,704 · $412.20/SF · 91.0% priced · Schematic range $20.31M–$30.81M |
+| Budget alert | Pass: *Over budget by $14.89M* in the pane at revision 1 |
+| Delete then undo | Pass with one door: `Modified 1 wall, removed 1 door` −$2,355.18, then `added 1 door` +$2,355.18, total back to the exact value. DocumentChanged handled in 74 ms; committed on the server about 1.2 s after the edit |
+| Other checklist items | Not run yet |
+
+Screenshot: `docs/screenshots/revit2027-live.jpg`.
 
 ## 12. Heatmap (M9)
 

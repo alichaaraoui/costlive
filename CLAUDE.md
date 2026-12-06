@@ -48,7 +48,7 @@ src/CostLive.Contracts        DTOs + SchemaVersion, shared by connector, API, fa
 src/CostLive.Engine           Pure pricing engine, no I/O (net8.0)
 src/CostLive.Api              ASP.NET Core API, SignalR hub, EF Core, seed (net10.0)
 src/CostLive.Connector.Core   Revit-free connector logic: quantity rules, change buffer (net8.0)
-src/CostLive.Connector.Revit  Revit 2025/2026 add-in (net8.0-windows, compiles on macOS)
+src/CostLive.Connector.Revit  Revit 2025/2026/2027 add-in (net8.0-windows; 2027: net10.0-windows; compiles on macOS)
 tools/CostLive.FakeRevit      Console app that behaves like the connector (net10.0)
 tests/CostLive.Engine.Tests   xUnit, worked examples from spec 02
 tests/CostLive.Api.Tests      xUnit + Testcontainers Postgres
