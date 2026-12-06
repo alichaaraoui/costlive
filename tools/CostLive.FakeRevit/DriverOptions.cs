@@ -1,4 +1,5 @@
 using System.Globalization;
+using CostLive.Contracts;
 
 namespace CostLive.FakeRevit;
 
@@ -12,7 +13,8 @@ public sealed record DriverOptions(
     bool DropSeq,
     bool Once,
     string? Token = null,
-    string DevEmail = DriverOptions.DefaultDevEmail)
+    string DevEmail = DriverOptions.DefaultDevEmail,
+    string Host = ConnectorHosts.Revit)
 {
     /// <summary>M11: dev sign-in user when no --token is given (the seeded Demo Firm architect).</summary>
     public const string DefaultDevEmail = "architect@costlive.local";
@@ -35,6 +37,7 @@ public sealed record DriverOptions(
           --token <token>     access token: a device token (cld_…) from Settings → Devices, or a JWT;
                               default: dev sign-in (Development API only)
           --as <email>        dev sign-in user, default architect@costlive.local
+          --host <revit|rhino>  default revit; rhino streams the Massing.3dm scheme (a mass that grows a floor)
           --help              show this text
         """;
 
@@ -88,6 +91,11 @@ public sealed record DriverOptions(
                     var email = Value();
                     if (string.IsNullOrWhiteSpace(email) || !email.Contains('@')) { error = "--as needs an email address"; return null; }
                     o = o with { DevEmail = email };
+                    break;
+                case "--host":
+                    var host = Value()?.ToLowerInvariant();
+                    if (host is not ("revit" or "rhino")) { error = "--host needs revit or rhino"; return null; }
+                    o = o with { Host = host == "rhino" ? ConnectorHosts.Rhino : ConnectorHosts.Revit };
                     break;
                 case "--loop": o = o with { Loop = true }; break;
                 case "--drop-seq": o = o with { DropSeq = true }; break;

@@ -30,7 +30,9 @@ public sealed class Driver : IAsyncDisposable
     {
         _options = options;
         _out = output ?? Console.Out;
-        _session = new DriverSession(options.ProjectId, Script.ForDemoBuilding(options.Loop), options.DropSeq);
+        _session = options.Host == ConnectorHosts.Rhino
+            ? new DriverSession(options.ProjectId, new RhinoScript(options.Loop), options.DropSeq, identity: ConnectorIdentity.Rhino)
+            : new DriverSession(options.ProjectId, Script.ForDemoBuilding(options.Loop), options.DropSeq);
         var auth = new DriverAuth(options);
 
         _connection = new HubConnectionBuilder()

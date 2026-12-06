@@ -7,6 +7,7 @@ import { SpinnerIcon } from '../../components/Icons'
 import type { HeatmapBucketDto } from '../../types/contracts'
 import { formatCount, formatMoneyCompact, formatPerSf } from '../../lib/format'
 import { useProjectContext } from './ProjectContext'
+import { hostOf } from '../../lib/host'
 
 const metricLabel: Record<HeatmapMetric, string> = { cost: 'Total cost', costPerSf: 'Cost per SF' }
 
@@ -106,17 +107,17 @@ function HeatmapPanel({ close }: { close?: () => void }) {
 
 /**
  * Overview text action beside the total (contracts §7.5: RequestHeatmap / ClearHeatmap):
- * `Color model in Revit`, or `Model colored by total cost` while it is on.
+ * `Color model in Revit` (`in Rhino` for a Rhino model), or `Model colored by total cost` while it is on.
  */
 export function HeatmapLink() {
-  const { heatmap } = useProjectContext()
+  const { heatmap, connector } = useProjectContext()
   const on = heatmap.metric != null
   return (
     <Popover
       label="Color model by cost"
       align="start"
       triggerClassName="text-[13px] text-ink-2 underline decoration-rule-strong underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
-      trigger={on ? `Model colored by ${metricLabel[heatmap.metric!].toLowerCase()}` : 'Color model in Revit'}
+      trigger={on ? `Model colored by ${metricLabel[heatmap.metric!].toLowerCase()}` : `Color model in ${hostOf(connector)}`}
     >
       {(close) => <HeatmapPanel close={close} />}
     </Popover>

@@ -16,6 +16,7 @@ dotnet run --project tools/CostLive.FakeRevit -- [options]
   --token <token>     access token: a device token (cld_…) from Settings → Devices, or a JWT
                       default: dev sign-in (POST /api/dev/sign-in) as --as; Development API only
   --as <email>        dev sign-in user, default architect@costlive.local (Demo Firm architect)
+  --host <revit|rhino>  default revit; rhino plays the Rhino massing scheme (§7) instead of the Demo Building
 ```
 
 M11: the token is the SignalR access token (spec 04 §6). Without `--token` the driver signs in through the API's dev sign-in and fetches a fresh token after 6 hours (`DriverAuth`), so `--loop` runs keep reconnecting. Against an OIDC API, pass a device token.
@@ -121,3 +122,37 @@ History: M3 pinned $9,558,684.20 / $217.24/SF (613 elements). M9 raised it: asse
 ## 6. Burst mode
 
 `--burst 500`: 500 deltas, each modifying 1–20 random existing walls' `AreaSf` by ±10% (layers follow the new area), sequence-correct, sent as fast as acks return. Prints acks/s and p50/p95 round-trip ms at the end. Used to check spec 04 performance targets.
+
+## 7. Rhino scenario (`--host rhino`, M19)
+
+Behaves like the Rhino plug-in (spec 11) so the Rhino flow can be shown and tested without Rhino. Everything else (auth, reconnect, resync, `--loop`, `--drop-seq` at step 3, `--once`, heatmap and select printing) is unchanged.
+
+**Hello:** `Host = "Rhino"` (`ConnectorHosts.Rhino`), `RevitVersion = "rhino-8.22"`, `ModelKey = "fake-rhino-massing"`, `ModelTitle = "Massing.3dm"`, `ConnectorVersion = "fake-0.1.0"`.
+
+**Identity:** keys are Rhino object ids (`"D"` Guids) and derived keys `{id}#floor-{n}`, `#facade`, `#glazing`, `#roof`; `ElementId` = first 8 bytes of SHA-256 of the UTF-8 key, read little-endian, sign bit cleared (spec 11 §3). The driver keeps a local copy (`RhinoIds`) so it does not depend on Connector.Core. No phases: `Phase = null`.
+
+**Scheme (9 elements):** the R1 mass of spec 11 §6, 100 × 60 × 39 ft, mass id `8d3c5a41-2f6e-4b7a-9c10-5e2f7a3b9d01` on layer `Massing`:
+
+| Key | Category | Family / Type | Level | Quantity | Params |
+|---|---|---|---|---|---|
+| `{id}` | OST_Mass | `Rhino` / `Massing` | | AreaSf 18,000 (Σ floors), VolumeCf 234,000 | FloorToFloorFt=13, GlazingRatio=0.4 |
+| `{id}#floor-0..2` | OST_Floors | `Massing` / `Mass slab` | Level 1–3 | AreaSf 6,000 each | |
+| `{id}#facade` | OST_Walls | `Massing` / `Mass facade` | | AreaSf 7,488 (12,480 × 0.6) | Function=Exterior |
+| `{id}#glazing` | OST_CurtainWallPanels | `Massing` / `Mass glazing` | | AreaSf 4,992 (12,480 × 0.4) | |
+| `{id}#roof` | OST_Roofs | `Massing` / `Mass roof` | | AreaSf 6,000 | |
+| `1f7b2c90-…-0c9d2e4a7b11` | OST_GenericModel | `Site` / `Paving` | | AreaSf 4,200 | unclassified (layer `Site::Paving`) |
+| `5a0e9d3b-…-2d1c8f9a3e22` | OST_GenericModel | `Site::Planting` / `Lawn` | | AreaSf 2,600 | unclassified (layer `Site::Planting::Lawn`) |
+
+Unclassified objects carry `TypeName` = layer leaf and `FamilyName` = parent layer path (spec 11 §4 step 6); no sample rule prices them, so the dashboard lists them as unclassified (spec 05 §4).
+
+**Script** (`RhinoScript`). A mass edit upserts the mass and all its derived elements; derived keys that disappear go in `Removed`:
+
+| Step | Description | Change |
+|---|---|---|
+| 1 | `Raised the mass to 4 floors (52 ft)` | 8 upserts: mass AreaSf 24,000, VolumeCf 312,000; new `#floor-3` (Level 4); vertical faces 320 × 52 = 16,640 → facade 9,984, glazing 6,656 |
+| 2 | `Changed glazing ratio to 50%` | 8 upserts: GlazingRatio=0.5; facade 8,320, glazing 8,320 |
+| 3 | `Lowered the mass to 3 floors (39 ft)` | 7 upserts, `Removed = [{id}#floor-3]`; back to 18,000 SF / 234,000 CF; facade 6,240, glazing 6,240 |
+
+Without `--loop` the driver then stays connected. With `--loop`, a `Reset to base model` delta restores the mass, facade and glazing (GlazingRatio 0.4) and the script starts again at step 1. `RhinoSchemeTests` pins the element counts, the R1 numbers, the grow-a-floor delta and the removal.
+
+Until the server knows `OST_Mass` (M19 server work), an API without it lists the mass as unpriced; that is expected.

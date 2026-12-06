@@ -1,6 +1,7 @@
 import { EstimateGate } from '../dashboard/DashboardStates'
 import { useProjectContext } from '../shell/ProjectContext'
 import { HeroTotal } from './HeroTotal'
+import { hostOf } from '../../lib/host'
 import { BudgetGauge } from './BudgetGauge'
 import { DivisionChart } from './DivisionChart'
 
@@ -18,7 +19,7 @@ export function OverviewPage() {
       {(estimate) => (
         <div className="flex max-w-[1000px] flex-col pt-4 sm:pt-6">
           <div className="grid grid-cols-1 gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)] lg:items-end">
-            <HeroTotal estimate={estimate} now={ctx.now} mappingHref={`${base}/library?tab=mapping`} />
+            <HeroTotal estimate={estimate} now={ctx.now} mappingHref={`${base}/library?tab=mapping`} host={hostOf(ctx.connector)} />
             <BudgetGauge estimate={estimate} settingsHref={`${base}/settings`} />
           </div>
           <div className="mt-16 border-t border-rule pt-10">

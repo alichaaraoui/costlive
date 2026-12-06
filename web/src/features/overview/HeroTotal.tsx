@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import type { CostRangeDto, EstimateDto } from '../../types/contracts'
+import { ConnectorHosts, type ConnectorHost, type CostRangeDto, type EstimateDto } from '../../types/contracts'
 import { formatCoverage, formatMoney, formatMoneyCompact, formatPerSf, formatRelativeTime, formatStage } from '../../lib/format'
 import { useTweenedNumber } from '../../lib/motion'
 import { Delta } from '../../components/ui'
 import { HeatmapLink } from '../shell/HeatmapControl'
+import { unpricedSummary } from '../../lib/host'
 
 /** True for a moment after a newer revision arrives (drives the quiet highlight). */
 export function useJustChanged(revision: number, ms = 2200): boolean {
@@ -70,18 +71,26 @@ export function LastChange({ estimate, now, compact = false }: { estimate: Estim
   )
 }
 
-export function unpricedSummary(estimate: EstimateDto): string {
-  const types = estimate.unpriced.length
-  const elements = estimate.unpriced.reduce((s, u) => s + u.count, 0)
-  return `${types} ${types === 1 ? 'type' : 'types'} unpriced (${elements} ${elements === 1 ? 'element' : 'elements'})`
-}
+/** Re-exported for older imports; the wording lives in `lib/host` (Rhino says "objects unclassified"). */
+export { unpricedSummary }
 
 /**
  * One number first: the total, very large and light, the likely range beneath it, then the
  * last change and one small line of context ($/SF, priced share, the coverage link only when
- * something is unpriced) with the "Color model in Revit" action.
+ * something is unpriced; `2 objects unclassified` on a Rhino model) with the "Color model in Revit"
+ * (or "in Rhino") action.
  */
-export function HeroTotal({ estimate, now, mappingHref }: { estimate: EstimateDto; now: number; mappingHref: string }) {
+export function HeroTotal({
+  estimate,
+  now,
+  mappingHref,
+  host = ConnectorHosts.Revit,
+}: {
+  estimate: EstimateDto
+  now: number
+  mappingHref: string
+  host?: ConnectorHost
+}) {
   const unpriced = estimate.unpriced.length
   return (
     <section aria-label="Estimated total" className="min-w-0">
@@ -104,7 +113,7 @@ export function HeroTotal({ estimate, now, mappingHref }: { estimate: EstimateDt
             <>
               {' · '}
               <Link to={mappingHref} className="text-ink-2 underline decoration-rule-strong underline-offset-4 hover:text-ink hover:decoration-ink">
-                {unpricedSummary(estimate)}
+                {unpricedSummary(estimate, host)}
               </Link>
             </>
           )}

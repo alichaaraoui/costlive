@@ -6,6 +6,7 @@ import { useLiveEstimate, type HeatmapMetric, type UseLiveEstimate } from '../..
 import { useNow } from '../../lib/useNow'
 import { isDemoActive } from '../../lib/demoFlag'
 import { budgetView } from '../../lib/budget'
+import { hostOf } from '../../lib/host'
 import { formatCount, formatMoney, formatMoneyCompact } from '../../lib/format'
 import type { ProjectDetail, TimelinePoint } from '../../types/api'
 import type { BudgetStatus, ConnectorStatus, EstimateDto, HeatmapBucketDto } from '../../types/contracts'
@@ -30,7 +31,7 @@ export interface ProjectContextValue {
   estimate: EstimateDto | null
   connector: ConnectorStatus | null
   now: number
-  /** Select in Revit, with a confirmation toast. */
+  /** Select in Revit (or Rhino), with a confirmation toast. */
   select: (ids: readonly number[], what?: string) => void
   heatmap: {
     metric: HeatmapMetric | null
@@ -120,12 +121,12 @@ export function ProjectProvider({ projectId, embed, children }: { projectId: str
       selectInRevit(ids)
       notify({
         tone: 'info',
-        title: `Selecting ${formatCount(ids.length)} ${ids.length === 1 ? 'element' : 'elements'} in Revit`,
+        title: `Selecting ${formatCount(ids.length)} ${ids.length === 1 ? 'element' : 'elements'} in ${hostOf(connector)}`,
         body: what,
         duration: 3000,
       })
     },
-    [canSelect, selectInRevit, notify],
+    [canSelect, selectInRevit, notify, connector],
   )
 
   const persistHeat = (m: HeatmapMetric | null) => {
