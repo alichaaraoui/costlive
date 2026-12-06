@@ -12,7 +12,7 @@ public class EngineBehaviourTests
     {
         SampleLibrary.CreateContext().Validate();
         Assert.Equal(78, SampleLibrary.Items.Count);
-        Assert.Equal(75, SampleLibrary.Rules.Count);
+        Assert.Equal(79, SampleLibrary.Rules.Count);
         Assert.Equal(SampleLibrary.Rules.Count, SampleLibrary.Rules.Select(r => r.Id).Distinct().Count());
     }
 

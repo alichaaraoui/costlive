@@ -12,6 +12,11 @@ public enum ElementRole
     Room,
     /// <summary>An <c>OST_Areas</c> element: never priced; gross-scheme areas define GFA.</summary>
     Area,
+    /// <summary>
+    /// An <c>OST_Mass</c> element (Rhino, spec 11 §6): never priced, never unpriced, not in coverage and not in GFA.
+    /// Its derived floors, facade, glazing and roof are ordinary elements and carry the cost and the GFA.
+    /// </summary>
+    Mass,
 }
 
 /// <summary>
@@ -40,7 +45,7 @@ public sealed record PricedElement(
     IReadOnlyList<PricedLine> Lines,
     IReadOnlyList<MissingFinish>? MissingFinishes = null)
 {
-    /// <summary>Rooms and areas are never "unpriced"; elements are priced when at least one line applies.</summary>
+    /// <summary>Rooms, areas and masses are never "unpriced"; elements are priced when at least one line applies.</summary>
     public bool IsPriced => Role != ElementRole.Element || Lines.Count > 0;
 
     public string? Source => Lines.Count == 0 ? null : Lines[0].Source;
@@ -87,6 +92,7 @@ public sealed class ElementPricer
     {
         Categories.Rooms => ElementRole.Room,
         Categories.Areas => ElementRole.Area,
+        Categories.Mass => ElementRole.Mass,
         _ => ElementRole.Element,
     };
 
@@ -99,7 +105,7 @@ public sealed class ElementPricer
 
         switch (role)
         {
-            case ElementRole.Area:
+            case ElementRole.Area or ElementRole.Mass:
                 return new PricedElement(element, role, included, []);
             case ElementRole.Room:
                 return PriceRoom(element, included);

@@ -187,6 +187,13 @@ public static class SampleLibrary
         Finish(73, RoomFinish.Base, "Rubber", "C3020.50"),
         Finish(74, RoomFinish.Base, "Tile", "C3020.60"),
         Finish(75, RoomFinish.Ceiling, "Paint", "C3030.30"),
+
+        // M19 keyword rules for the elements a Rhino mass is decomposed into (spec 11 §6). Whole-system items, since a
+        // mass has no layers, mullions or curtain wall host: the glazing carries the complete curtain wall rate.
+        new(76, Categories.Floors, "B1010.10", QuantitySource.Area, 100, TypeNameContains: "Mass slab"),
+        new(77, Categories.Walls, "B2010.90", QuantitySource.Area, 100, TypeNameContains: "Mass facade"),
+        new(78, Categories.CurtainWallPanels, "B2020.20", QuantitySource.Area, 100, TypeNameContains: "Mass glazing"),
+        new(79, Categories.Roofs, "B3010.10", QuantitySource.Area, 100, TypeNameContains: "Mass roof"),
     ];
 
     public static IReadOnlyList<Markup> Markups { get; } =
