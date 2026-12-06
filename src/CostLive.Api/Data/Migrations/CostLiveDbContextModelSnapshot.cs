@@ -17,7 +17,7 @@ namespace CostLive.Api.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -1029,6 +1029,13 @@ namespace CostLive.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("connector_version");
 
+                    b.Property<string>("Host")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Revit")
+                        .HasColumnName("host");
+
                     b.Property<DateTimeOffset?>("LastSeenAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_seen_at");
@@ -1064,7 +1071,10 @@ namespace CostLive.Api.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_models_project_id_model_key");
 
-                    b.ToTable("models", (string)null);
+                    b.ToTable("models", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_models_host", "host IN ('Revit', 'Rhino')");
+                        });
                 });
 
             modelBuilder.Entity("CostLive.Api.Data.Organization", b =>
@@ -1176,6 +1186,10 @@ namespace CostLive.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasDefaultValue("SchematicDesign")
                         .HasColumnName("design_stage");
+
+                    b.Property<bool>("DesignStageSetByUser")
+                        .HasColumnType("boolean")
+                        .HasColumnName("design_stage_set_by_user");
 
                     b.Property<DateOnly?>("EscalationMidpoint")
                         .HasColumnType("date")

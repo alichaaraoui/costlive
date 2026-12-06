@@ -232,13 +232,13 @@ public sealed class EstimateDepthApiTests(ApiFactory factory)
         Assert.Equal((20m, 5m, "SAMPLE"), (items["B2010.31"].Rate, items["B2010.31"].CarbonFactor!.Value, items["B2010.31"].Notes));
 
         var rules = await db.MappingRules.AsNoTracking().OrderBy(r => r.Id).ToListAsync();
-        Assert.Equal(2 + 46, rules.Count);
+        Assert.Equal(2 + 46 + 4, rules.Count);   // + the M19 Mass rules from migration RhinoHost (ids continue at 76)
         Assert.Equal("B2020.24", rules[0].CostItemCode);
         var added = rules.Skip(2).ToList();
-        Assert.Equal(Enumerable.Range(30, 46).Select(i => (long)i), added.Select(r => r.Id));
+        Assert.Equal(Enumerable.Range(30, 46 + 4).Select(i => (long)i), added.Select(r => r.Id));
         var sample = SampleLibrary.Rules.Where(r => r.Id >= 30).ToList();
-        Assert.Equal(sample.Select(r => (r.Category, r.CostItemCode, r.MaterialContains, r.RoomFinish?.ToString())),
-            added.Select(r => (r.Category, r.CostItemCode, r.MaterialContains, r.RoomFinish)));
+        Assert.Equal(sample.Select(r => (r.Category, r.CostItemCode, r.MaterialContains, r.RoomFinish?.ToString(), r.TypeNameContains)),
+            added.Select(r => (r.Category, r.CostItemCode, r.MaterialContains, r.RoomFinish, r.TypeNameContains)));
 
         var project = await db.Projects.AsNoTracking().SingleAsync();
         Assert.Equal((10_500_000m, "SchematicDesign", 0.03m), (project.Budget!.Value, project.DesignStage, project.BudgetNearPercent));

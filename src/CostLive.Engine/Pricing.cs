@@ -207,8 +207,8 @@ public sealed record PricingContext(
             return;
         }
 
-        if (rule.Category is Categories.Rooms or Categories.Areas)
-            errors.Add($"Rule {rule.Id}: {rule.Category} elements are priced only by finish rules (rooms) or not at all (areas)");
+        if (rule.Category is Categories.Rooms or Categories.Areas or Categories.Mass)
+            errors.Add($"Rule {rule.Id}: {rule.Category} elements are priced only by finish rules (rooms) or not at all (areas, masses)");
 
         if (rule.IsLayerRule)
         {

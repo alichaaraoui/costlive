@@ -217,6 +217,6 @@ No engine math changes beyond `OST_Mass` handling. Revit projects are unaffected
 ## 11. Open questions (answer before coding)
 
 1. **Runtime.** Answered (M19): Rhino 8.22 loads plug-ins on .NET 8, so Contracts and Core stay `net8.0` with no extra target.
-2. **One file or two:** a model brought from Revit is better priced by the Revit connector. Do we block a Rhino connection to a project that already has a Revit model, or allow both and sum them (site work in Rhino + building in Revit)? Proposed: allow both models in one project, each with its own `ModelKey`, totals summed, as today with multiple models.
+2. **One file or two:** a model brought from Revit is better priced by the Revit connector. Do we block a Rhino connection to a project that already has a Revit model, or allow both and sum them (site work in Rhino + building in Revit)? **Answered (M19 server, 2026-12-06): allow both.** Each model keeps its own `ModelKey` and `models.host`; the project's estimate is one estimate over all models' elements, as with several Revit models (spec 04 §3, API test `Rhino_and_revit_models_in_one_project_are_summed`). Avoiding double counts (the same building in both tools) stays the user's job; the stage default only applies when Rhino connects first.
 3. **Revit → Rhino path.** Confirm the layer names of a real Revit DWG export, and whether IFC import (via a plug-in) gives better categories than DWG.
 4. **Rhino.Inside.Revit** users run Rhino inside Revit on Windows; out of scope, they already have the Revit connector.

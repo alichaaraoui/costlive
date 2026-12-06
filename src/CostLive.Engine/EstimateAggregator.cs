@@ -129,7 +129,7 @@ public sealed class EstimateAccumulator(ElementPricer pricer)
     private void Apply(PricedElement p, int sign)
     {
         var e = p.Element;
-        if (e.DesignOption is not null && p.Role != ElementRole.Area) ApplyOption(p, sign);
+        if (e.DesignOption is not null && p.Role is not (ElementRole.Area or ElementRole.Mass)) ApplyOption(p, sign);
         if (!p.IsIncluded) return;
 
         switch (p.Role)
@@ -142,6 +142,9 @@ public sealed class EstimateAccumulator(ElementPricer pricer)
                     _grossAreaCount += sign;
                 }
                 return;
+
+            case ElementRole.Mass:
+                return;   // spec 02 §2: the derived elements carry cost and GFA
 
             case ElementRole.Room:
                 ApplyLines(p, sign);

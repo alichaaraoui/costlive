@@ -72,7 +72,7 @@ Element conditions (type, family, param) apply to every kind; specificity counts
 - layer rules: category not in `OST_Walls`, `OST_Floors`, `OST_Roofs`, `OST_Ceilings`; quantity other than `Area`/`Volume`; unknown `LayerFunction`;
 - `LayerFunction` without `MaterialContains`;
 - finish rules: category not `OST_Rooms`, a `LayerFunction`, or a quantity other than `Area` (floor, wall, ceiling) / `Length` (base);
-- type or layer rules on `OST_Rooms` or `OST_Areas` (rooms are priced only by finish rules, areas never).
+- type or layer rules on `OST_Rooms`, `OST_Areas` or `OST_Mass` (rooms are priced only by finish rules, areas and masses never).
 
 ## 2. Which elements are included
 
@@ -82,7 +82,11 @@ An element is **included** in the main estimate unless:
 
 Excluded elements don't count toward coverage, GFA or totals. Demolished elements are not priced at all; secondary-option elements are priced so the option comparison (§14) can use them, but they never reach the main estimate.
 
-Each element has a **role** by category: `OST_Rooms` → room (§10.2), `OST_Areas` → area (§11), everything else → building element. Rooms and areas are never "unpriced" and don't count in `ElementCount` or `PricedCoverage`.
+Each element has a **role** by category: `OST_Rooms` → room (§10.2), `OST_Areas` → area (§11), `OST_Mass` → mass (M19), everything else → building element. Rooms, areas and masses are never "unpriced" and don't count in `ElementCount` or `PricedCoverage`.
+
+A **mass** (Rhino, spec 11 §6) contributes nothing: no lines, no GFA (its `AreaSf` is informational), no design-option element, no heatmap colour. The connector sends it together with derived elements (`Mass slab` floors, `Mass facade` walls, `Mass glazing` curtain panels, `Mass roof` roofs), which are ordinary building elements priced by the appendix B `Mass *` rules; the derived floors define GFA through §11 step 3.
+
+**E24: Mass (spec 11 R1).** Mass `AreaSf` 18,000 + 3 `Mass slab` floors × 6,000, `Mass facade` 7,488 (`Function = Exterior`), `Mass glazing` 4,992, `Mass roof` 6,000; sample library, location 1.00, no markups: GFA **18,000**, `ElementCount = 6`, coverage 1.0, nothing unpriced. B1010.10 `18,000 × 1.03 × 22.00 = 407,880.00`; B2010.90 `7,488 × 1.05 × 35.00 = 275,184.00`; B2020.20 `4,992 × 1.02 × 95.00 = 483,724.80`; B3010.10 `6,000 × 1.05 × 16.00 = 100,800.00`; allowances `74.00 × 18,000 = 1,332,000.00` → direct **2,599,588.80**. The mass alone: GFA 0, no lines, nothing unpriced. Tests: `RhinoMassTests`.
 
 ## 3. Rule matching
 
@@ -201,7 +205,7 @@ Worked examples E11–E22 for §10–16 are at the end of each section; all use 
 
 ## 9. Performance
 
-20,000 elements, 75 rules: full price + aggregate < 50 ms; re-price 50 changed elements and rebuild the estimate incrementally (§16) < 10 ms; 200,000 elements: a 100-element delta (remove old, add re-priced, build) < 50 ms (Release build, dev laptop). Precompute rule lists per category and kind, pre-sorted so the first match wins. All three targets are enforced by tests in `EngineBehaviourTests` (Release thresholds; Debug uses 5×/10× looser limits; when `CI=true`, as on GitHub Actions, limits are 3× looser because shared runners measured 56–76 ms against the 50 ms target).
+20,000 elements, 79 rules: full price + aggregate < 50 ms; re-price 50 changed elements and rebuild the estimate incrementally (§16) < 10 ms; 200,000 elements: a 100-element delta (remove old, add re-priced, build) < 50 ms (Release build, dev laptop). Precompute rule lists per category and kind, pre-sorted so the first match wins. All three targets are enforced by tests in `EngineBehaviourTests` (Release thresholds; Debug uses 5×/10× looser limits; when `CI=true`, as on GitHub Actions, limits are 3× looser because shared runners measured 56–76 ms against the 50 ms target).
 
 ## 10. Assemblies and room finishes
 
@@ -248,7 +252,7 @@ floor C3020.10 `1000 × 1.05 × 6.50 = 6,825.00`; wall C3010.10 `130 × 9.5 = 1,
 2. else, when at least one included `OST_Areas` element has `Params.AreaScheme` containing `Gross` (case-insensitive): Σ `AreaSf` of those areas;
 3. else Σ `AreaSf` of included `OST_Floors` elements.
 
-Other area schemes (rentable, usable) are ignored. Areas are never priced and never unpriced.
+Other area schemes (rentable, usable) are ignored. Areas are never priced and never unpriced. `OST_Mass` elements never count toward GFA (their derived floors do, step 3).
 
 **E15: GFA.** Floors 2 × 11,000; areas `Gross Building` 10,500 + 10,600 and `Rentable` 9,000 → GFA **21,100** (floors alone: 22,000; override 25,000 → 25,000). `ElementCount = 2`.
 
@@ -272,7 +276,7 @@ Sample carbon factors are labelled **SAMPLE**: illustrative orders of magnitude,
 
 ## 13. Cost range by design stage, budget status
 
-AACE-style accuracy bands by `PricingContext.Stage` (project `design_stage`, default `SchematicDesign`):
+AACE-style accuracy bands by `PricingContext.Stage` (project `design_stage`, default `SchematicDesign`; `Concept` when the first model connects from Rhino, spec 04 §3):
 
 | Stage | Low | High |
 |---|---|---|
@@ -542,7 +546,11 @@ Plumbing: `D20.ALW` was $14.00/GSF until M9; it now covers piping and equipment 
 | 73 | OST_Rooms | Base finish contains `Rubber` | C3020.50 | Length | 100 |
 | 74 | OST_Rooms | Base finish contains `Tile` | C3020.60 | Length | 100 |
 | 75 | OST_Rooms | Ceiling finish contains `Paint` | C3030.30 | Area | 100 |
+| 76 | OST_Floors | type contains `Mass slab` | B1010.10 | Area | 100 |
+| 77 | OST_Walls | type contains `Mass facade` | B2010.90 | Area | 100 |
+| 78 | OST_CurtainWallPanels | type contains `Mass glazing` | B2020.20 | Area | 100 |
+| 79 | OST_Roofs | type contains `Mass roof` | B3010.10 | Area | 100 |
 
-Rule 2 needs both conditions, so a `MappingRule` needs `TypeNameContains = "CMU"` plus `ParamKey/Value = Function/Interior`. It beats rule 4 on specificity for interior CMU walls. Rule order matters for ties: `Brick` (3) comes before `CMU` (4) so "Brick on CMU" is priced as brick veneer on backup, and `Metal Panel` (5) before `Stud` (7) so "Metal Panel on Stud" is priced as metal panel. Walls have **no** category fallback on purpose, so walls with neither a keyword, a `Function` nor fully matched layers show as unpriced. Rules 1–29 are type rules (unchanged since M1 except rule 1's code), 30–52 layer rules, 53–65 type rules for the M9 categories, 66–75 room finish rules. Generic models have no sample rule (they show as unpriced with suggestions).
+Rule 2 needs both conditions, so a `MappingRule` needs `TypeNameContains = "CMU"` plus `ParamKey/Value = Function/Interior`. It beats rule 4 on specificity for interior CMU walls. Rule order matters for ties: `Brick` (3) comes before `CMU` (4) so "Brick on CMU" is priced as brick veneer on backup, and `Metal Panel` (5) before `Stud` (7) so "Metal Panel on Stud" is priced as metal panel. Walls have **no** category fallback on purpose, so walls with neither a keyword, a `Function` nor fully matched layers show as unpriced. Rules 1–29 are type rules (unchanged since M1 except rule 1's code), 30–52 layer rules, 53–65 type rules for the M9 categories, 66–75 room finish rules, 76–79 the M19 keyword rules for the elements a Rhino mass is decomposed into (spec 11 §6). The `Mass *` rules reuse whole-system SAMPLE items because a mass has no layers, mullions or curtain wall host: elevated slab $22.00/SF (also used for the ground floor at this level of detail), generic exterior wall $35.00/SF, complete curtain wall `B2020.20` $95.00/SF (not the panel-only `B2020.21`, since nothing else prices mullions or perimeter), membrane roof $16.00/SF. Users replace them with their own assemblies like any other rule. Generic models have no sample rule (they show as unpriced with suggestions).
 
 Default markups: General Conditions 8%, Contractor OH&P 10%, Design Contingency 10%, Escalation 3% (in that order).

@@ -262,6 +262,11 @@ public sealed class Project
     public double? GfaOverrideSf { get; set; }
     /// <summary><see cref="CostLive.Contracts.DesignStage"/> name; drives the estimate range (spec 02 §13).</summary>
     public string DesignStage { get; set; } = nameof(CostLive.Contracts.DesignStage.SchematicDesign);
+    /// <summary>
+    /// M19: true once a user has chosen <see cref="DesignStage"/> (PATCH). While false, a project whose first model
+    /// connects from Rhino starts at Concept (spec 11 §0, spec 04 §3).
+    /// </summary>
+    public bool DesignStageSetByUser { get; set; }
     /// <summary>Budget "near" band as a fraction, 0.03 = within 3% under budget (spec 02 §13).</summary>
     public decimal BudgetNearPercent { get; set; } = Engine.PricingContext.DefaultBudgetNearPercent;
     public long CurrentRevision { get; set; }
@@ -310,6 +315,8 @@ public sealed class ModelEntity
     public required string ModelKey { get; set; }
     public required string Title { get; set; }
     public string? RevitVersion { get; set; }
+    /// <summary>M19: design tool of the connector, a <see cref="CostLive.Contracts.ConnectorHosts"/> name (spec 01 §9).</summary>
+    public string Host { get; set; } = CostLive.Contracts.ConnectorHosts.Revit;
     public string? ConnectorVersion { get; set; }
     public long LastSequence { get; set; }
     public DateTimeOffset? LastSeenAt { get; set; }

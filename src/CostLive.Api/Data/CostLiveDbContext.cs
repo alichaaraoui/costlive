@@ -194,10 +194,11 @@ public sealed class CostLiveDbContext(DbContextOptions<CostLiveDbContext> option
 
         b.Entity<ModelEntity>(e =>
         {
-            e.ToTable("models");
+            e.ToTable("models", t => t.HasCheckConstraint("ck_models_host", "host IN ('Revit', 'Rhino')"));
             e.HasIndex(x => new { x.ProjectId, x.ModelKey }).IsUnique();
             e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
             e.Property(x => x.LastSequence).HasDefaultValue(0L);
+            e.Property(x => x.Host).HasDefaultValue(CostLive.Contracts.ConnectorHosts.Revit);
         });
 
         b.Entity<ElementEntity>(e =>

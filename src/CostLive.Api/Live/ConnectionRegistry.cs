@@ -8,7 +8,8 @@ public sealed record ConnectorSession(
     Guid ModelId,
     string ModelKey,
     string ModelTitle,
-    string RevitVersion);
+    string RevitVersion,
+    string Host = ConnectorHosts.Revit);
 
 /// <summary>Tracks which hub connections are connectors (after an accepted Hello) and the per-project connector status.</summary>
 public sealed class ConnectionRegistry(TimeProvider clock)
@@ -19,7 +20,7 @@ public sealed class ConnectionRegistry(TimeProvider clock)
     public void Register(string connectionId, ConnectorSession session)
     {
         _connectors[connectionId] = session;
-        _lastStatus[session.ProjectId] = new ConnectorStatus(session.ProjectId, true, session.ModelTitle, session.RevitVersion, clock.GetUtcNow());
+        _lastStatus[session.ProjectId] = new ConnectorStatus(session.ProjectId, true, session.ModelTitle, session.RevitVersion, clock.GetUtcNow(), session.Host);
     }
 
     /// <summary>Connector connections on this instance (metric <c>costlive.connectors.connected</c>).</summary>
