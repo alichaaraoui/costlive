@@ -21,7 +21,7 @@ export function StatusChip({ status, label, size = 'md' }: { status: BudgetStatu
 }
 
 const sourceStyle: Record<LineSource, { label: string; title: string }> = {
-  Type: { label: 'Type', title: 'Priced by a rule on the Revit type' },
+  Type: { label: 'Type', title: 'Priced by a rule on the element type' },
   Assembly: { label: 'Assembly', title: 'Priced layer by layer from the compound structure' },
   Room: { label: 'Room', title: 'Priced from room finish parameters' },
   Allowance: { label: 'Allowance', title: 'Per-GSF allowance; not modeled' },

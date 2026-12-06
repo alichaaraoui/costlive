@@ -250,3 +250,16 @@ No engine math changes beyond `OST_Mass` handling. Revit projects are unaffected
 
 Not yet done: a 3-mass scheme, the AIA preset on a real Revit DWG export (§11 Q3), Rhino 8 for Windows, and `CostLiveClassify` by hand.
 
+
+### 12.1 Sample building models (M19, 2026-12-06)
+
+A mass is only the Concept-stage path. Two scripted sample models show element-by-element pricing from a layered Rhino model (scripts in `tools/rhino/`, run in an open document with `rhinocode script` or the ScriptEditor; the `.3dm` files are not committed). Renders and dashboards: `docs/screenshots/`.
+
+| Model | What is modelled | Result (sample library, Schematic Design, location 1.00) |
+|---|---|---|
+| `sample_office.py`: 4-storey office, 120 × 72 ft, 13 ft floor to floor, steel frame on a 24 ft grid | 602 elements: pad and strip footings, slab on grade, 3 composite decks, 96 steel columns and 152 steel beams (`Structure::Steel::…`), brick end walls and podium with punched windows, 144 curtain wall modules, concrete core, partitions, 75 windows, 22 doors, stairs, rails, ceilings, TPO roof on deck, parapets, plant room | GFA 33,930 SF, **$7.65M**, $225/SF, 100% priced, snapshot of 602 elements sent in 0.4 s |
+| `sample_farmhouse.py`: modern farmhouse, about 6,700 SF, light wood frame (original design) | 157 elements: stem walls and footings, slabs on grade, I-joist level 2 floor, 2x6 board-and-batten exterior walls with gable ends, wood stud partitions, glulam beams and timber posts, standing seam metal roof planes on wood rafters, shingle garage roof, stone chimney, 44 clad-wood and picture windows, entry, sliding, garage and interior doors, stair and guard | GFA 6,680 SF, **$1.91M**, $286/SF, 100% priced, every line at a wood frame rate (spec 02 rules 80–92) |
+
+Lessons that went into the scripts and the library: the family is the parent layer path, so put the material in the path (`Structure::Steel::Column`, `Wall::Wood Stud::…`) for the family rules to fire; a roof deck on a `Floor` layer is counted as floor area (model it on the roof layer); the type name `Slab on Grade` picks the slab-on-grade rate; one element per roof plane, because a V-shaped solid has no single thickness to divide its volume by.
+
+Known limit: `connector.json` holds one project and one device token, so switching between two documents means changing the config (or reconnecting from a second device token). A per-document project id (document user text) is the follow-up.
