@@ -340,3 +340,38 @@ export interface RateProposalDto {
   decidedBy?: string | null
   decisionNote?: string | null
 }
+
+/** Spec 02 §18: the live model priced as other structural systems (`GET /api/projects/{id}/systems`). */
+export interface SystemComparisonDto {
+  supportedAreaSf: number
+  levels: number
+  modelledSystem: string | null
+  modelledTotal: number
+  modelledCostPerSf: number | null
+  modelledStructureCost: number
+  modelledCarbonKgCo2e: number | null
+  /** Cheapest first. */
+  systems: SystemOptionDto[]
+  isSampleData: boolean
+  message?: string | null
+  /** Model structure cost ÷ the matching system's sample cost; every system rate is scaled by it (1 = no match). */
+  calibrationFactor?: number
+}
+
+export interface SystemOptionDto {
+  /** SteelComposite | MassTimber | ConcreteFlatPlate | LightWoodFrame */
+  code: string
+  name: string
+  isModelled: boolean
+  /** Structure cost per SF of supported area: sample rate × location factor × calibration. */
+  ratePerSf: number
+  structureCost: number
+  foundationDelta: number
+  totalCost: number
+  costPerSf: number | null
+  deltaVsModel: number
+  carbonKgCo2e: number | null
+  carbonDeltaKgCo2e: number | null
+  notes: string[]
+  caution?: string | null
+}

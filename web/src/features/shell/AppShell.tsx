@@ -33,6 +33,7 @@ function useNav(): { main: NavItem[]; settings: NavItem } {
     { to: base, label: 'Overview', end: true },
     { to: `${base}/breakdown`, label: 'Breakdown' },
     { to: `${base}/options`, label: 'Options' },
+    { to: `${base}/systems`, label: 'Structure' },
     { to: `${base}/changes`, label: 'Changes' },
     { to: `${base}/library`, label: 'Library', count: unpriced || undefined },
     { to: `${base}/reports`, label: 'Reports' },
@@ -103,6 +104,9 @@ function ProjectSwitcher() {
           <div className="mt-1 border-t border-rule pt-1">
             <Link to="/" onClick={close} className="block rounded-[6px] px-2.5 py-2 text-[13px] text-muted hover:bg-sheet-2 hover:text-ink">
               All projects
+            </Link>
+            <Link to="/projects/new" onClick={close} className="block rounded-[6px] px-2.5 py-2 text-[13px] text-muted hover:bg-sheet-2 hover:text-ink">
+              New project
             </Link>
           </div>
         </div>

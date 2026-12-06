@@ -108,10 +108,12 @@ web/src/
 | `/invite/:token` | Invite preview + accept (§4a) |
 | `/share/:token` | Contractor's shared view, no account (§4b) |
 | `/` | Project list (name, total, $/SF, connector status). One project → redirect to it |
+| `/projects/new` | New project (M19): name, building type, design stage, location, cost library, budget, modelling tool. Creates the project (`POST /api/projects`, then `PATCH` the stage), a device token for it (`POST /api/org/devices`, architects and owners) and shows the token once as a ready `connector.json` with the connect steps for Rhino or Revit |
 | `/demo` | Turns demo mode on and opens the Demo Building (§8) |
 | `/projects/:id` | Overview |
 | `/projects/:id/breakdown` | Breakdown (`?open=B20` opens and scrolls to a division; `?view=drivers` shows top drivers) |
 | `/projects/:id/options` | Design options |
+| `/projects/:id/systems` | Structural systems (nav label *Structure*) |
 | `/projects/:id/changes` | Changes |
 | `/projects/:id/library` | Library (`?tab=mapping` for unpriced types; default Rates) |
 | `/projects/:id/rates`, `/unpriced` | Redirect to Library `?tab=rates` / `?tab=mapping` |
@@ -141,6 +143,10 @@ Header segmented control: **By division** · **Top drivers** (`?view=drivers`). 
 ### Options
 
 One section per `optionSets` entry: a one-line answer (`Metal panel instead of brick veneer: −$184k`), options side by side as columns without boxes (name with a grey *Primary* / *Lowest* word, total, delta vs primary with %, element count) and a table *Where the difference comes from*: division rows × alternative options, each cell a thin grey diverging bar around a hairline zero (left = cheaper, right = dearer) plus the signed delta; last row *Total with markups*. No option sets → empty state explaining design options; `optionSets` missing (v1 API) → "isn't on this server yet".
+
+### Structure (`/systems`, M19)
+
+`GET /api/projects/{id}/systems`, refetched when the estimate revision changes. A row of four figures (as modelled total and $/SF, structure in the model and the system it reads as, floor the frame carries and levels, embodied carbon), a one-line answer (`Light wood frame instead of steel frame: −$1.03M, −234 tCO₂e`), then the systems cheapest first as columns without boxes: name with grey *Closest to the model* / *Lowest cost* / *Lowest carbon* words, total, $/SF, delta vs as modelled, structure ($/SF × area), foundation change, carbon and its delta, a *Check:* caution when the storey count exceeds the system's typical limit, and the notes. Under them *Cost and carbon side by side* (two thin bars per system). A closing paragraph says what is replaced, that rates are anchored to the model, and that they are SAMPLE. No frame → empty state with the server's message. The project list has a **New project** button and the project switcher a *New project* link.
 
 ### Changes
 

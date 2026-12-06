@@ -75,4 +75,7 @@ public sealed class ProjectState(Guid projectId, Guid organizationId, ElementPri
 
     /// <summary>Spec 02 §16.2: element costs of the current model in 5 buckets.</summary>
     public HeatmapDto Heatmap(string metric) => HeatmapBuilder.Build(ProjectId, metric, _priced.Values);
+
+    /// <summary>Spec 02 §18: the current model priced as other structural systems.</summary>
+    public SystemComparisonDto Systems() => StructuralSystems.Compare(_priced.Values, Pricer);
 }

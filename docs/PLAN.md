@@ -305,6 +305,8 @@ Spec: `docs/specs/11-rhino-connector.md`. Answer its §11 open questions first.
 - [x] Plug-in: connect, snapshot, change tracking on Idle, select in model, heatmap conduit, Eto panel with dashboard
 - [x] Dashboard: host badge, unclassified-objects list; fake driver `--host rhino`
 - [x] Yak package (`tools/package-rhino.sh`); manual test on Rhino 8.22 for Mac (2026-12-06, spec 11 §12)
+- [x] Sample models: layered office and wood frame farmhouse (`tools/rhino/`), wood frame items and rules 80–92
+- [x] Design assist: New project flow with device token and connect steps; structural system comparison (spec 02 §18, `/systems`)
 - [ ] Manual test on Rhino 8 for Windows; 3-mass scheme; AIA preset on a real Revit DWG export (spec 11 §10, §11 Q3)
 
 Done when: spec 11 §10 passes on the Mac.

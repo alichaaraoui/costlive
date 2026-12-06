@@ -129,3 +129,32 @@ describe('v2 fixtures and view logic', () => {
     })
   })
 })
+
+describe('structural systems', () => {
+  it('prices the demo building four ways, cheapest first, and names the trade-off', async () => {
+    const { demoSystems } = await import('../demo/demoSystems')
+    const { systemsHeadline } = await import('../features/systems/SystemsPage')
+    const c = demoSystems(demoEstimate)
+    expect(c.systems.map((s) => s.code).sort()).toEqual(['ConcreteFlatPlate', 'LightWoodFrame', 'MassTimber', 'SteelComposite'])
+    expect(c.systems.map((s) => s.totalCost)).toEqual([...c.systems.map((s) => s.totalCost)].sort((a, b) => a - b))
+    expect(c.systems.filter((s) => s.isModelled)).toHaveLength(1)
+    expect(systemsHeadline(c)).toMatch(/ instead of /)
+    expect(systemsHeadline({ ...c, modelledSystem: null })).toBeNull()
+  })
+})
+
+describe('new project', () => {
+  it('reads a budget and writes the connector config', async () => {
+    const { parseBudget, connectorConfig } = await import('../features/projects/NewProjectPage')
+    expect(parseBudget('')).toBeNull()
+    expect(parseBudget('$8,500,000')).toBe(8_500_000)
+    expect(parseBudget('-5')).toBe('invalid')
+    expect(parseBudget('abc')).toBe('invalid')
+    expect(JSON.parse(connectorConfig('http://localhost:8080', 'p-1', 'cld_x'))).toEqual({
+      serverUrl: 'http://localhost:8080',
+      dashboardUrl: 'http://localhost:8080',
+      projectId: 'p-1',
+      deviceToken: 'cld_x',
+    })
+  })
+})

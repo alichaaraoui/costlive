@@ -1,5 +1,6 @@
 import { Link, Navigate, useSearchParams } from 'react-router'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Plus } from 'lucide-react'
+import { buttonClass } from '../../components/Button'
 import { useProjects } from '../../api/queries'
 import { formatMoney, formatMoneyCompact, formatPerSf, formatRelativeTime } from '../../lib/format'
 import { useNow } from '../../lib/useNow'
@@ -30,8 +31,15 @@ export function ProjectList() {
         </div>
       </header>
       <main className="mx-auto max-w-[1040px] px-4 py-10 sm:px-6">
-        <h1 className="display text-[24px] font-normal text-ink">Projects</h1>
-        <p className="mt-1.5 text-[14px] text-muted">Live estimates from your Revit and Rhino models.</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="display text-[24px] font-normal text-ink">Projects</h1>
+            <p className="mt-1.5 text-[14px] text-muted">Live estimates from your Revit and Rhino models.</p>
+          </div>
+          <Link to="/projects/new" className={buttonClass('primary')}>
+            <Plus size={14} aria-hidden="true" /> New project
+          </Link>
+        </div>
 
         <div className="mt-7 overflow-hidden border-t border-rule">
           {projects.isError ? (
@@ -47,7 +55,10 @@ export function ProjectList() {
             </ul>
           ) : !projects.data || projects.data.length === 0 ? (
             <EmptyState title="No projects yet">
-              Create a project through the API, then connect a model from Revit. Or{' '}
+              <Link to="/projects/new" className="text-ink underline decoration-rule-strong underline-offset-4 hover:decoration-ink">
+                Create a project
+              </Link>
+              , then connect a model from Rhino or Revit. Or{' '}
               <a href="/demo?demo=1" className="text-ink underline decoration-rule-strong underline-offset-4 hover:decoration-ink">
                 open the demo
               </a>
@@ -59,7 +70,7 @@ export function ProjectList() {
                 <span>Project</span>
                 <span className="text-right">Estimate</span>
                 <span className="text-right">Per SF</span>
-                <span>Revit</span>
+                <span>Model</span>
                 <span />
               </div>
               <ul>

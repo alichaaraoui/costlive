@@ -1,4 +1,5 @@
 import { ApiError, type Method, type Transport } from '../api/client'
+import { demoSystems } from './demoSystems'
 import type {
   CreateComment,
   CreateDeviceToken,
@@ -58,6 +59,7 @@ export function createDemoTransport(server: DemoServer): Transport {
     if (seg[0] === 'projects' && seg.length === 1 && method === 'GET') return server.summaries()
     if (seg[0] === 'location-factors') return demoLocationFactors
     if (seg[0] === 'cost-libraries') {
+      if (seg.length === 1) return [server.project.costLibrary]
       if (seg[2] === 'items') return server.costItems(params.get('search') ?? '')
       if (seg[2] === 'versions') return server.libraryVersions(seg[1])
       if (seg[2] === 'import-template') return demoTemplate(server.costItems(''))
@@ -80,6 +82,7 @@ export function createDemoTransport(server: DemoServer): Transport {
       if (!sub && method === 'GET') return server.project
       if (!sub && method === 'PATCH') return server.updateProject(body as UpdateProject)
       if (sub === 'estimate') return server.estimate
+      if (sub === 'systems') return demoSystems(server.estimate)
       if (sub === 'timeline') return server.timeline
       if (sub === 'markups') return method === 'PUT' ? server.saveMarkups(body as MarkupDto[]) : server.markups
       if (sub === 'mapping-rules' && method === 'POST') return server.createMappingRule(body as CreateMappingRule)

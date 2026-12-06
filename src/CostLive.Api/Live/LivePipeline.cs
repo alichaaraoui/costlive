@@ -116,6 +116,16 @@ public sealed class LivePipeline(
         finally { state.Lock.Release(); }
     }
 
+    /// <summary>Spec 04 §3: the current model priced as other structural systems (spec 02 §18).</summary>
+    public async Task<SystemComparisonDto?> SystemsAsync(Guid projectId, CancellationToken ct)
+    {
+        var state = await store.GetAsync(projectId, ct);
+        if (state is null) return null;
+        await state.Lock.WaitAsync(ct);
+        try { return state.Systems(); }
+        finally { state.Lock.Release(); }
+    }
+
     /// <summary>EstimateUpdated (coalesced), plus BudgetAlert right away when the budget status changed (spec 04 §4 step 6).</summary>
     private void Broadcast(EstimateDto? previous, EstimateDto estimate)
     {

@@ -382,6 +382,28 @@ percent = round((1 + r)ⁿ × (1 + r × d / 365) − 1, 4)     // decimal only: 
 
 **E23: Escalation.** Index date 2026-01-01, midpoint 2028-07-01 (912 days = 2 years + 182 days), rate 4%: `1.04² × (1 + 0.04 × 182/365) − 1 = 0.1032`. E3's markups with this escalation: Escalation `0.1032 × 130,680.00 = 13,486.18` → **total 144,166.18**. Midpoint 2027-01-01 at 5% → exactly 0.05. A midpoint on or before the index date → 0. Without a midpoint or without an index date → E3's 134,600.40.
 
+## 18. Structural system comparison (M19)
+
+`StructuralSystems.Compare(priced, pricer)` answers "steel, mass timber, concrete or wood frame, and what does each cost?" for the current model. Pure, like the rest of the engine. Only included elements count (secondary design options are left out).
+
+1. **Structure in the model**: every line whose item's Uniformat starts with `B10` (superstructure: columns, beams, elevated floors, roof structure). Its cost and carbon are summed.
+2. **Supported area**: the area of every `OST_Floors` or `OST_Roofs` element with at least one B10 line. Slab on grade (A1030) is not supported area. No supported area → no systems and a message.
+3. **Levels**: distinct `Level` of floor elements, used only for cautions (light wood frame above 5, mass timber above 18).
+4. **Modelled system**: joist floors (`joist`, `stud`, `lumber` in the item description) make it light wood frame; otherwise the costliest kind among column and beam lines (`CLT`/`mass timber` → mass timber, `glulam`/`timber`/`wood` → mass timber, `steel` → steel, else concrete), then among floor lines.
+5. **Each system** (SAMPLE rates below, per SF of supported area, location factor applied):
+   `structure = supported area × rate × location factor × calibration`; `foundation delta = (A1010 + A1020 lines) × (factor − 1)`; `direct = model direct − model structure + structure + foundation delta`; the total re-applies the project's markups (§6 step 5). Carbon: model carbon − model structure carbon + area × carbon rate × carbon calibration + foundation carbon × (factor − 1).
+6. **Calibration**: `model structure cost ÷ (area × matching system rate × location factor)`, the same for carbon. So the matching system is exactly the model (delta 0) and the others move by their relative rate. No matching system → calibration 1 and the sample rates stand. Reported as `CalibrationFactor`.
+7. Systems are returned cheapest first.
+
+| Code | System | Rate $/SF | kgCO2e/SF | Footings | Typical limit |
+|---|---|---|---|---|---|
+| `SteelComposite` | Steel frame, composite deck (fireproofing included) | 40.00 | 18 | × 1.00 | none |
+| `MassTimber` | Mass timber, CLT on glulam (encapsulation included) | 46.00 | 10 | × 0.85 | 18 levels |
+| `ConcreteFlatPlate` | Concrete flat plate | 36.00 | 28 | × 1.15 | none |
+| `LightWoodFrame` | Light wood frame (Type V) | 18.00 | 5 | × 0.80 | 5 levels |
+
+SAMPLE, illustrative system rates for early decisions, not from any licensed source. Each system carries plain notes (floor depth, spans, fire protection, schedule) shown on the dashboard.
+
 ## Appendix A: Sample library (SAMPLE, illustrative rates and carbon factors, not from any licensed source)
 
 | Code | UniFormat | Description | Unit | Rate | Waste | kgCO2e/unit |

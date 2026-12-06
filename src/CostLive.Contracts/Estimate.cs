@@ -104,3 +104,46 @@ public sealed record EstimateDto(
         new(projectId, 0, at, isSampleData, 0m, [], 0m, 0, null, budget, budget is null ? null : -budget,
             1.0, 0, [], [], [], [], null);
 }
+
+/// <summary>
+/// Spec 02 §18: the current model priced with other structural systems (REST only, <c>GET /api/projects/{id}/systems</c>).
+/// Each system replaces the superstructure lines (Uniformat B10) with a per-SF system rate over the supported area
+/// and scales the foundation lines (A1010, A1020); everything else in the estimate stays as modelled.
+/// </summary>
+/// <param name="SupportedAreaSf">Area of elevated floors and structural roofs the frame carries (elements with a B10 line).</param>
+/// <param name="Levels">Distinct floor levels in the model.</param>
+/// <param name="ModelledSystem">Code of the system the model's own B10 lines look like, or null when there is no frame.</param>
+/// <param name="Message">Why there are no systems to compare, when <see cref="Systems"/> is empty.</param>
+/// <param name="CalibrationFactor">Model structure cost ÷ the matching system's sample cost; every system rate is
+/// scaled by it so the matching system equals the model (1 when nothing matched).</param>
+public sealed record SystemComparisonDto(
+    double SupportedAreaSf,
+    int Levels,
+    string? ModelledSystem,
+    decimal ModelledTotal,
+    decimal? ModelledCostPerSf,
+    decimal ModelledStructureCost,
+    decimal? ModelledCarbonKgCo2e,
+    IReadOnlyList<SystemOptionDto> Systems,
+    bool IsSampleData,
+    string? Message = null,
+    decimal CalibrationFactor = 1m);
+
+/// <param name="Code">SteelComposite, MassTimber, ConcreteFlatPlate or LightWoodFrame.</param>
+/// <param name="RatePerSf">Structure cost per SF of supported area: sample rate × location factor × calibration.</param>
+/// <param name="FoundationDelta">Change to the foundation lines (lighter or heavier building).</param>
+/// <param name="Caution">Why the system may not suit this building (for example the storey count), or null.</param>
+public sealed record SystemOptionDto(
+    string Code,
+    string Name,
+    bool IsModelled,
+    decimal RatePerSf,
+    decimal StructureCost,
+    decimal FoundationDelta,
+    decimal TotalCost,
+    decimal? CostPerSf,
+    decimal DeltaVsModel,
+    decimal? CarbonKgCo2e,
+    decimal? CarbonDeltaKgCo2e,
+    IReadOnlyList<string> Notes,
+    string? Caution = null);

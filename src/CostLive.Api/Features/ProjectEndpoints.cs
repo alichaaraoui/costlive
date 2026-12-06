@@ -129,6 +129,12 @@ public static class ProjectEndpoints
             return estimate is null ? Results.NotFound() : Results.Ok(estimate);
         }).ForProject(ProjectAccess.Shared);
 
+        g.MapGet("/{id:guid}/systems", async (Guid id, LivePipeline pipeline, CancellationToken ct) =>
+        {
+            var systems = await pipeline.SystemsAsync(id, ct);
+            return systems is null ? Results.NotFound() : Results.Ok(systems);
+        }).ForProject(ProjectAccess.Read);
+
         g.MapGet("/{id:guid}/timeline", async (Guid id, int? limit, CostLiveDbContext db, CancellationToken ct) =>
         {
             if (!await db.Projects.AnyAsync(p => p.Id == id, ct)) return Results.NotFound();

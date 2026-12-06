@@ -34,6 +34,7 @@ Base `/api`. Errors are RFC 7807 ProblemDetails; validation errors are 400 with 
 | POST | `/api/projects` | `CreateProject { name, buildingType?, locationFactorId, costLibraryId, budget? }` | 201 `ProjectDetail` |
 | PATCH | `/api/projects/{id}` | `UpdateProject { name?, budget?, clearBudget?, gfaOverrideSf?, clearGfaOverride?, locationFactorId?, costLibraryId?, designStage?, budgetNearPercent?, escalationMidpoint?, escalationRate?, clearEscalation? }` | `ProjectDetail`; triggers re-price. `costLibraryId` pins that library's latest version (§7) |
 | GET | `/api/projects/{id}/estimate` | | `EstimateDto` (current) |
+| GET | `/api/projects/{id}/systems` | | `SystemComparisonDto`: the live model priced as four structural systems (spec 02 §18); members viewer+ |
 | GET | `/api/projects/{id}/timeline` | `?limit=200` (max 1000) | `TimelinePoint[]` newest last |
 | GET | `/api/projects/{id}/markups` | | `MarkupDto[]` |
 | PUT | `/api/projects/{id}/markups` | `MarkupDto[]` (replaces all) | `MarkupDto[]`; triggers re-price |

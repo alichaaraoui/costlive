@@ -42,6 +42,7 @@ export const routes: RouteObject[] = [
     element: <RequireAuth />,
     children: [
       { path: '/', element: <ProjectList /> },
+      { path: '/projects/new', element: page(() => import('./features/projects/NewProjectPage'), 'NewProjectPage') },
       {
         path: '/projects/:id',
         element: <ProjectRoute />,
@@ -49,6 +50,7 @@ export const routes: RouteObject[] = [
           { index: true, element: <OverviewPage /> },
           { path: 'breakdown', element: page(() => import('./features/breakdown/BreakdownPage'), 'BreakdownPage') },
           { path: 'options', element: page(() => import('./features/options/OptionsPage'), 'OptionsPage') },
+          { path: 'systems', element: page(() => import('./features/systems/SystemsPage'), 'SystemsPage') },
           { path: 'changes', element: page(() => import('./features/changes/ChangesPage'), 'ChangesPage') },
           { path: 'library', element: page(() => import('./features/library/LibraryPage'), 'LibraryPage') },
           // v2 routes: Rates and Unpriced are tabs of Library now.

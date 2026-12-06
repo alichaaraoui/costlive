@@ -249,3 +249,5 @@ Additive, so connectors already in the field keep working (spec 11 §9).
 
 `OST_Mass` is like `OST_Areas`: never priced, never listed as unpriced, not in coverage. A mass is always sent together with its derived elements, keys `{id}#floor-{n}`, `{id}#facade`, `{id}#glazing`, `{id}#roof` (spec 11 §3, §6), which are ordinary `OST_Floors`, `OST_Walls`, `OST_CurtainWallPanels` and `OST_Roofs` elements.
 
+**Structural systems (M19, REST only, still schema v1).** `SystemComparisonDto` (`SupportedAreaSf`, `Levels`, `ModelledSystem`, `ModelledTotal`, `ModelledCostPerSf`, `ModelledStructureCost`, `ModelledCarbonKgCo2e`, `Systems`, `IsSampleData`, `Message?`, `CalibrationFactor` = 1) and `SystemOptionDto` (`Code`, `Name`, `IsModelled`, `RatePerSf`, `StructureCost`, `FoundationDelta`, `TotalCost`, `CostPerSf`, `DeltaVsModel`, `CarbonKgCo2e`, `CarbonDeltaKgCo2e`, `Notes`, `Caution?`). New records only, so nothing existing changes. Spec 02 §18.
+
