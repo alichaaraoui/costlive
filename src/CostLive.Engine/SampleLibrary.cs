@@ -91,6 +91,21 @@ public static class SampleLibrary
         new("E2010.90", "E2010", "Casework, generic", CostUnit.EA, 1200.00m),
         new("G1010.10", "G1010", "Site grading, fine grade", CostUnit.SF, 1.25m, 0m, 0.3m),
         new("G2040.10", "G2040", "Site furnishings, bicycle rack", CostUnit.EA, 1800.00m, 0m, 120m),
+
+        // M19 residential wood frame (spec 02 appendix A): whole-assembly rates for a light wood frame house modelled in Rhino.
+        new("B1010.20", "B1010", "Floor framing, wood I-joists with 3/4 in subfloor", CostUnit.SF, 14.50m, 0.08m, 2.4m),
+        new("B1010.45", "B1010", "Wood column, glulam or heavy timber post", CostUnit.LF, 68.00m, 0.05m, 2.0m),
+        new("B1010.55", "B1010", "Wood beam, glulam", CostUnit.LF, 92.00m, 0.05m, 3.5m),
+        new("B2010.80", "B2010", "Exterior wall, 2x6 wood studs, sheathing, batt insulation, board-and-batten siding", CostUnit.SF, 36.00m, 0.08m, 4.5m),
+        new("B2010.85", "B2010", "Exterior wall, natural stone veneer on backup", CostUnit.SF, 68.00m, 0.08m, 18m),
+        new("B2020.40", "B2020", "Window, aluminum-clad wood, residential", CostUnit.EA, 1950.00m, 0m, 110m),
+        new("B2020.45", "B2020", "Window, picture, aluminum-clad wood, large", CostUnit.EA, 4200.00m, 0m, 240m),
+        new("B2030.20", "B2030", "Exterior door, wood entry", CostUnit.EA, 6500.00m, 0m, 180m),
+        new("B2030.30", "B2030", "Garage door, insulated sectional", CostUnit.EA, 4800.00m, 0m, 320m),
+        new("B2030.40", "B2030", "Exterior door, sliding glass, multi-panel", CostUnit.EA, 9500.00m, 0m, 410m),
+        new("B3010.25", "B3010", "Roof, standing seam metal on wood rafters and sheathing", CostUnit.SF, 34.00m, 0.08m, 11m),
+        new("B3010.30", "B3010", "Roof, architectural asphalt shingles on wood trusses", CostUnit.SF, 17.00m, 0.08m, 7m),
+        new("C1010.30", "C1010", "Partition, gypsum on 2x4 wood studs", CostUnit.SF, 9.50m, 0.08m, 1.5m),
     ];
 
     private static MappingRule Layer(long id, string category, string material, string code, QuantitySource q = QuantitySource.Area,
@@ -194,6 +209,22 @@ public static class SampleLibrary
         new(77, Categories.Walls, "B2010.90", QuantitySource.Area, 100, TypeNameContains: "Mass facade"),
         new(78, Categories.CurtainWallPanels, "B2020.20", QuantitySource.Area, 100, TypeNameContains: "Mass glazing"),
         new(79, Categories.Roofs, "B3010.10", QuantitySource.Area, 100, TypeNameContains: "Mass roof"),
+
+        // M19 residential wood frame (spec 02 appendix B). In Rhino the family is the parent layer path, so
+        // "Wall::Wood Stud::Exterior Board and Batten" is family "Wall::Wood Stud". Two conditions outrank rule 7 ("Stud").
+        new(80, Categories.Walls, "B2010.85", QuantitySource.Area, 100, TypeNameContains: "Stone"),
+        new(81, Categories.Walls, "B2010.80", QuantitySource.Area, 100, FamilyNameContains: "Wood", ParamKey: ParamKeys.Function, ParamValue: "Exterior"),
+        new(82, Categories.Walls, "C1010.30", QuantitySource.Area, 100, FamilyNameContains: "Wood", ParamKey: ParamKeys.Function, ParamValue: "Interior"),
+        new(83, Categories.Floors, "B1010.20", QuantitySource.Area, 100, FamilyNameContains: "Wood"),
+        new(84, Categories.StructuralColumns, "B1010.45", QuantitySource.Length, 100, FamilyNameContains: "Wood"),
+        new(85, Categories.StructuralFraming, "B1010.55", QuantitySource.Length, 100, FamilyNameContains: "Wood"),
+        new(86, Categories.Roofs, "B3010.25", QuantitySource.Area, 100, TypeNameContains: "Metal", FamilyNameContains: "Wood"),
+        new(87, Categories.Roofs, "B3010.30", QuantitySource.Area, 100, TypeNameContains: "Shingle"),
+        new(88, Categories.Windows, "B2020.45", QuantitySource.Count, 100, TypeNameContains: "Picture"),
+        new(89, Categories.Windows, "B2020.40", QuantitySource.Count, 100, TypeNameContains: "Clad"),
+        new(90, Categories.Doors, "B2030.20", QuantitySource.Count, 100, TypeNameContains: "Entry"),
+        new(91, Categories.Doors, "B2030.30", QuantitySource.Count, 100, TypeNameContains: "Garage"),
+        new(92, Categories.Doors, "B2030.40", QuantitySource.Count, 100, TypeNameContains: "Sliding"),
     ];
 
     public static IReadOnlyList<Markup> Markups { get; } =

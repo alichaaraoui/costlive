@@ -393,9 +393,12 @@ percent = round((1 + r)ⁿ × (1 + r × d / 365) − 1, 4)     // decimal only: 
 | B1010.10 | B1010 | Elevated concrete slab | SF | 22.00 | 0.03 | 7 |
 | B1010.11 | B1010 | Elevated slab concrete, formed and reinforced | CY | 875.00 | 0.03 | 300 |
 | B1010.12 | B1010 | Composite floor deck, steel | SF | 5.25 | 0.03 | 3.6 |
+| B1010.20 | B1010 | Floor framing, wood I-joists with 3/4 in subfloor | SF | 14.50 | 0.08 | 2.4 |
 | B1010.30 | B1010 | Concrete column | CY | 1150.00 | 0.03 | 320 |
 | B1010.40 | B1010 | Steel column, wide flange | LF | 185.00 | 0.02 | 30 |
+| B1010.45 | B1010 | Wood column, glulam or heavy timber post | LF | 68.00 | 0.05 | 2 |
 | B1010.50 | B1010 | Steel beam, wide flange | LF | 165.00 | 0.02 | 28 |
+| B1010.55 | B1010 | Wood beam, glulam | LF | 92.00 | 0.05 | 3.5 |
 | B1010.60 | B1010 | Concrete beam | CY | 1050.00 | 0.03 | 300 |
 | B1020.10 | B1020 | Roof deck, steel | SF | 4.50 | 0.03 | 3.2 |
 | B2010.10 | B2010 | Exterior wall, cast-in-place concrete | SF | 45.00 | 0.03 | 18 |
@@ -411,6 +414,8 @@ percent = round((1 + r)ⁿ × (1 + r × d / 365) − 1, 4)     // decimal only: 
 | B2010.71 | B2010 | Metal stud framing, exterior wall, 6 in | SF | 6.50 | 0.05 | 1.6 |
 | B2010.72 | B2010 | Gypsum board, exterior wall inside face | SF | 3.25 | 0.08 | 0.9 |
 | B2010.73 | B2010 | Mineral wool batt insulation, exterior wall | SF | 1.90 | 0.05 | 0.7 |
+| B2010.80 | B2010 | Exterior wall, 2x6 wood studs, sheathing, batt insulation, board-and-batten siding | SF | 36.00 | 0.08 | 4.5 |
+| B2010.85 | B2010 | Exterior wall, natural stone veneer on backup | SF | 68.00 | 0.08 | 18 |
 | B2010.90 | B2010 | Exterior wall, generic | SF | 35.00 | 0.05 |  |
 | B2020.10 | B2020 | Window, fixed/operable, average | EA | 1250.00 | 0 | 180 |
 | B2020.20 | B2020 | Curtain wall, aluminum and glass | SF | 95.00 | 0.02 | 30 |
@@ -420,11 +425,18 @@ percent = round((1 + r)ⁿ × (1 + r × d / 365) − 1, 4)     // decimal only: 
 | B2020.24 | B2020 | Curtain wall perimeter, anchors and sealant | SF | 14.00 | 0.02 | 1.5 |
 | B2020.29 | B2020 | Curtain wall panel, generic | SF | 45.00 | 0.02 |  |
 | B2020.30 | B2020 | Storefront window | EA | 3800.00 | 0 | 420 |
+| B2020.40 | B2020 | Window, aluminum-clad wood, residential | EA | 1950.00 | 0 | 110 |
+| B2020.45 | B2020 | Window, picture, aluminum-clad wood, large | EA | 4200.00 | 0 | 240 |
 | B2030.10 | B2030 | Exterior door, storefront | EA | 5200.00 | 0 | 350 |
+| B2030.20 | B2030 | Exterior door, wood entry | EA | 6500.00 | 0 | 180 |
+| B2030.30 | B2030 | Garage door, insulated sectional | EA | 4800.00 | 0 | 320 |
+| B2030.40 | B2030 | Exterior door, sliding glass, multi-panel | EA | 9500.00 | 0 | 410 |
 | B3010.10 | B3010 | Roof, membrane (TPO/EPDM) | SF | 16.00 | 0.05 | 6 |
 | B3010.11 | B3010 | Roof membrane, TPO | SF | 7.50 | 0.05 | 1.2 |
 | B3010.20 | B3010 | Roof, standing seam metal | SF | 21.00 | 0.05 | 9 |
 | B3010.21 | B3010 | Roof panels, standing seam metal | SF | 15.00 | 0.05 | 6 |
+| B3010.25 | B3010 | Roof, standing seam metal on wood rafters and sheathing | SF | 34.00 | 0.08 | 11 |
+| B3010.30 | B3010 | Roof, architectural asphalt shingles on wood trusses | SF | 17.00 | 0.08 | 7 |
 | B3010.51 | B3010 | Roof insulation, rigid polyiso | SF | 4.25 | 0.05 | 2 |
 | B3010.90 | B3010 | Roof, generic | SF | 15.00 | 0.05 |  |
 | C1010.10 | C1010 | Partition, gypsum on metal studs | SF | 14.00 | 0.08 | 3.2 |
@@ -433,6 +445,7 @@ percent = round((1 + r)ⁿ × (1 + r × d / 365) − 1, 4)     // decimal only: 
 | C1010.13 | C1010 | Mineral wool batt insulation, partition | SF | 1.75 | 0.05 | 0.6 |
 | C1010.20 | C1010 | Partition, CMU | SF | 24.00 | 0.05 | 8 |
 | C1010.21 | C1010 | CMU partition, 8 in | SF | 22.00 | 0.05 | 7.5 |
+| C1010.30 | C1010 | Partition, gypsum on 2x4 wood studs | SF | 9.50 | 0.08 | 1.5 |
 | C1010.90 | C1010 | Partition, generic | SF | 12.00 | 0.08 |  |
 | C1020.10 | C1020 | Interior door, single | EA | 1850.00 | 0 | 75 |
 | C1020.20 | C1020 | Interior door, double | EA | 3400.00 | 0 | 140 |
@@ -550,7 +563,20 @@ Plumbing: `D20.ALW` was $14.00/GSF until M9; it now covers piping and equipment 
 | 77 | OST_Walls | type contains `Mass facade` | B2010.90 | Area | 100 |
 | 78 | OST_CurtainWallPanels | type contains `Mass glazing` | B2020.20 | Area | 100 |
 | 79 | OST_Roofs | type contains `Mass roof` | B3010.10 | Area | 100 |
+| 80 | OST_Walls | type contains `Stone` | B2010.85 | Area | 100 |
+| 81 | OST_Walls | family contains `Wood` and `Function=Exterior` | B2010.80 | Area | 100 |
+| 82 | OST_Walls | family contains `Wood` and `Function=Interior` | C1010.30 | Area | 100 |
+| 83 | OST_Floors | family contains `Wood` | B1010.20 | Area | 100 |
+| 84 | OST_StructuralColumns | family contains `Wood` | B1010.45 | Length | 100 |
+| 85 | OST_StructuralFraming | family contains `Wood` | B1010.55 | Length | 100 |
+| 86 | OST_Roofs | type contains `Metal` and family contains `Wood` | B3010.25 | Area | 100 |
+| 87 | OST_Roofs | type contains `Shingle` | B3010.30 | Area | 100 |
+| 88 | OST_Windows | type contains `Picture` | B2020.45 | Count | 100 |
+| 89 | OST_Windows | type contains `Clad` | B2020.40 | Count | 100 |
+| 90 | OST_Doors | type contains `Entry` | B2030.20 | Count | 100 |
+| 91 | OST_Doors | type contains `Garage` | B2030.30 | Count | 100 |
+| 92 | OST_Doors | type contains `Sliding` | B2030.40 | Count | 100 |
 
-Rule 2 needs both conditions, so a `MappingRule` needs `TypeNameContains = "CMU"` plus `ParamKey/Value = Function/Interior`. It beats rule 4 on specificity for interior CMU walls. Rule order matters for ties: `Brick` (3) comes before `CMU` (4) so "Brick on CMU" is priced as brick veneer on backup, and `Metal Panel` (5) before `Stud` (7) so "Metal Panel on Stud" is priced as metal panel. Walls have **no** category fallback on purpose, so walls with neither a keyword, a `Function` nor fully matched layers show as unpriced. Rules 1–29 are type rules (unchanged since M1 except rule 1's code), 30–52 layer rules, 53–65 type rules for the M9 categories, 66–75 room finish rules, 76–79 the M19 keyword rules for the elements a Rhino mass is decomposed into (spec 11 §6). The `Mass *` rules reuse whole-system SAMPLE items because a mass has no layers, mullions or curtain wall host: elevated slab $22.00/SF (also used for the ground floor at this level of detail), generic exterior wall $35.00/SF, complete curtain wall `B2020.20` $95.00/SF (not the panel-only `B2020.21`, since nothing else prices mullions or perimeter), membrane roof $16.00/SF. Users replace them with their own assemblies like any other rule. Generic models have no sample rule (they show as unpriced with suggestions).
+Rule 2 needs both conditions, so a `MappingRule` needs `TypeNameContains = "CMU"` plus `ParamKey/Value = Function/Interior`. It beats rule 4 on specificity for interior CMU walls. Rule order matters for ties: `Brick` (3) comes before `CMU` (4) so "Brick on CMU" is priced as brick veneer on backup, and `Metal Panel` (5) before `Stud` (7) so "Metal Panel on Stud" is priced as metal panel. Walls have **no** category fallback on purpose, so walls with neither a keyword, a `Function` nor fully matched layers show as unpriced. Rules 1–29 are type rules (unchanged since M1 except rule 1's code), 30–52 layer rules, 53–65 type rules for the M9 categories, 66–75 room finish rules, 76–79 the M19 keyword rules for the elements a Rhino mass is decomposed into (spec 11 §6). The `Mass *` rules reuse whole-system SAMPLE items because a mass has no layers, mullions or curtain wall host: elevated slab $22.00/SF (also used for the ground floor at this level of detail), generic exterior wall $35.00/SF, complete curtain wall `B2020.20` $95.00/SF (not the panel-only `B2020.21`, since nothing else prices mullions or perimeter), membrane roof $16.00/SF. Users replace them with their own assemblies like any other rule. 80–92 (M19) are a residential light wood frame set, whole-assembly rates for a house modelled at schematic depth (the sample farmhouse, `tools/rhino/sample_farmhouse.py`). In Rhino the family is the parent layer path, so `Wall::Wood Stud::Exterior Board and Batten` is family `Wall::Wood Stud`; rules 81–82 have two conditions and so beat rule 7 (`Stud` → metal stud partition), which would otherwise price a wood stud exterior wall as an interior partition. Migration `WoodFrameSamples` adds the items and rules to existing databases. Generic models have no sample rule (they show as unpriced with suggestions).
 
 Default markups: General Conditions 8%, Contractor OH&P 10%, Design Contingency 10%, Escalation 3% (in that order).

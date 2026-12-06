@@ -11,8 +11,8 @@ public class EngineBehaviourTests
     public void Sample_library_is_valid()
     {
         SampleLibrary.CreateContext().Validate();
-        Assert.Equal(78, SampleLibrary.Items.Count);
-        Assert.Equal(79, SampleLibrary.Rules.Count);
+        Assert.Equal(91, SampleLibrary.Items.Count);
+        Assert.Equal(92, SampleLibrary.Rules.Count);
         Assert.Equal(SampleLibrary.Rules.Count, SampleLibrary.Rules.Select(r => r.Id).Distinct().Count());
     }
 
