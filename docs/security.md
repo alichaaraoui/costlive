@@ -60,6 +60,10 @@ All in `tests/CostLive.Api.Tests/AccountsAndSharingApiTests.cs`, run against a r
 - The AI deployed to Azure by default; Ali rejected Azure and the deployment moved to AWS (prompt log session 02). Secrets handling was reviewed again for the AWS stack.
 - Security was raised explicitly before the v3 AI features ("security guardrails of course are a big thing to, is data being shared and trained on and such"), which led to spec 09 being written **before** any data, ML or RAG code (v3 rule 1).
 
+## Dependency vulnerabilities
+
+Builds treat NuGet audit warnings as errors (`Directory.Build.props`), so a dependency with a known vulnerability stops CI. This happened on 2026-12-06: advisory GHSA-wr8v-9x5q-ggcm (CVE-2026-114147, ASP.NET Core denial of service) was published against `Microsoft.AspNetCore.SignalR.StackExchangeRedis` 10.0.14, and the restore failed. All ASP.NET Core packages moved to 10.0.15, the first patched version, in the same release train. The Docker images use the floating `10.0` runtime tag, so they pick up runtime patches on rebuild.
+
 ## Known gaps
 
 - OIDC has been tested with the dev issuer only; it has not yet run against a real WorkOS tenant.

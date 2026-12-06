@@ -59,6 +59,7 @@ The dashboard updated with each step; screenshots are in [`/screenshots/app`](..
 | Dashboard table overflowed the page from screen-reader-only labels | Browser review of M4 | Commit "M4 verified in browser; fix page overflow…" |
 | Top-bar test was flaky: it checked before the project name and live status arrived | CI | Commit `a67fe96`: the test waits for both |
 | Engine performance tests failed on GitHub Actions (56 ms and 76 ms against a 50 ms target) while passing on the laptop | CI was red on `main`; found while preparing this submission | Spec 02 §9 targets apply to a dev laptop; with `CI=true` the limits are 3× looser, so a real regression still fails |
+| A newly published high-severity advisory against `Microsoft.AspNetCore.SignalR.StackExchangeRedis` 10.0.14 failed the CI restore (audit warnings are errors) | CI, on the submission push | Upgraded the ASP.NET Core packages to 10.0.15; see [security.md](security.md#dependency-vulnerabilities) |
 | Rate proposals used the national rate instead of the local rate the contractor sees | Found after M11 shipped | Commit `b340b3e` |
 
 ## Not covered yet
