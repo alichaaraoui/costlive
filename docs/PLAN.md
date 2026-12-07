@@ -313,6 +313,93 @@ Done when: spec 11 §10 passes on the Mac.
 
 ---
 
+# Version 4: from beta to a product firms rely on (planned 2026-12-06)
+
+**Order of what matters to a buyer:** trustworthy numbers first, then security (to pass procurement), then speed at real scale. Every rate today is SAMPLE, so accuracy is the first real gap; the security foundation (org-scoped requests, cross-firm tests) is already right.
+
+v3 milestones still apply and are referenced below instead of repeated. Phases run in order; the only exception is the business track, which runs alongside.
+
+**Focus rule:** nothing past Phase 1 starts until a firm outside the team uses CostLive weekly. Their feedback reorders everything after it.
+
+## P1: Works on real machines (≈ 4–6 weeks)
+
+Specs: 06, 11 · includes v3 **L** (beta launch)
+
+- [ ] Ali: spec 06 §11 checklist on native x64 Windows (wall moves, type changes, selection, heatmap, reconnect, a large model)
+- [ ] Rhino 8 on Windows (spec 11 §10)
+- [ ] Fix: connector host lives only in memory, so Rhino projects show "Revit disconnected" after an API restart; persist the host on the model
+- [ ] Fix: color-by-cost overrides create "Modified…" rows in the change log; ignore graphic-only changes
+- [ ] Fix: slow first snapshot in Revit
+- [ ] Fix: Changes page says "Revit" on Rhino projects; use the host-aware wording
+- [ ] Delete project (owner only, with confirmation)
+- [ ] Linked Revit models read and priced
+- [ ] More than one project per computer (one `connector.json` per model, not per machine)
+- [ ] Revit 2024 (`net48` target)
+- [ ] 3 design-partner firms, ideally local, with a weekly check-in
+
+Done when: a design-partner firm connects its own model without help and uses CostLive weekly.
+
+## P2: Numbers firms trust
+
+Specs: 02, 09, 10 · includes v3 **M15** and the eval part of **M16**
+
+- [ ] Rate import that takes a firm's existing spreadsheet in minutes (mapping preview, unit checks)
+- [ ] Ali: choose the cost data source: licensed book, cost-data API (1build-style) or firm rates only; nothing licensed lands in the repo
+- [ ] Estimate vs. real bid results from design partners, per division; publish the error in `eval/summary.md`
+- [ ] MasterFormat view alongside UniFormat (crosswalk)
+- [ ] Export to Sage, DESTINI and CostX formats
+- [ ] Ali: a cost estimator on the team (co-founder or paid advisor) to review rates, assemblies and markups
+
+Done when: a published accuracy figure exists from real bids, and one partner's estimate exports into their estimating tool and reads back to the cent.
+
+## P3: Secure enough to pass procurement
+
+Specs: 09, `docs/security.md` · includes v3 **M14**
+
+- [ ] SSO against a real WorkOS tenant (only the dev issuer has been tested)
+- [ ] Postgres row-level security as a second wall behind `RequireMember` / `ForProject`
+- [ ] Audit log: who saw, changed, exported or shared what
+- [ ] Encryption keys in AWS KMS; retention and deletion as spec 09 defines; Settings → Data (export, delete)
+- [ ] Dependency-audit gate in CI; secret scanning
+- [ ] External penetration test
+- [ ] Security questionnaire answers and a trust page (the AI rules: no cross-firm training, the engine owns every number)
+- [ ] SOC 2 Type I (Vanta or Drata), then Type II once paying firms ask
+
+Done when: a mid-size firm's IT signs off on CostLive from the trust page, the questionnaire and the pen-test report.
+
+## P4: Fast at real scale
+
+Specs: 01, 02, 06 · v3 scorecard: edit → number in < 1 s
+
+- [ ] Benchmark models of 50k, 200k and 500k elements; record edit → number and first-snapshot times
+- [ ] Send and price only what changed (incremental diffs end to end)
+- [ ] More than one API instance: Redis backplane in production, sticky-free live hub
+- [ ] Load test: many firms, many live models at once
+- [ ] Local engine inside the connector for offline estimates
+
+Done when: edit → new number stays under 1 s on a 200k-element model with several API instances under load.
+
+## P5: Expand
+
+Includes v3 **M16**, **M17**, **M18**
+
+- [ ] Contractor loop: GC share link, rate review, accepted changes flow back
+- [ ] Decisions: "what moves the number" and the cheapest swaps back under budget, each priced by the engine with cost and carbon
+- [ ] Per-firm learning: type auto-mapping, ranges calibrated on the firm's bids, search over past estimates
+- [ ] More hosts (ArchiCAD next) and location factors outside the US
+
+Done when: a firm makes a design decision from a CostLive suggestion and the GC accepts the change through the share link.
+
+## Business track (alongside P1–P5)
+
+- [ ] Free beta on the Autodesk App Store
+- [ ] Landing page, waitlist, product analytics (no model content, no rates)
+- [ ] Terms of service and privacy policy from spec 09
+- [ ] Ali: NC LLC and Stripe before the first paying firm
+- [ ] Pricing per firm, not per seat (the value is the firm's own rate library)
+
+---
+
 ## Backlog (after the prototype, ordered by expected value)
 
 1. Auth (WorkOS or Auth0) + Postgres row-level security + connector device tokens

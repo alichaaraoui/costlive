@@ -192,7 +192,7 @@ How the work was split, and why: [docs/ai-workflow.md §1](docs/ai-workflow.md#1
 |---|---|
 | [CLAUDE.md](CLAUDE.md) | Always-loaded instructions for the coding agent: architecture, which spec to read for which task, 10 hard rules, session protocol |
 | [.claude/skills/](.claude/skills) | Project skills: `change-contracts`, `ef-migration`, `add-cost-category`, `revit-api-patterns`, `run-stack` |
-| [docs/PLAN.md](docs/PLAN.md) | Build plan: milestones M0–M19 with tasks, specs to read and "done when" criteria |
+| [docs/PLAN.md](docs/PLAN.md) | Build plan: milestones M0–M19 and the Version 4 roadmap to market (P1–P5), with tasks, specs to read and "done when" criteria |
 | [docs/specs/](docs/specs) | 11 specs, the source of truth the agents build against |
 | [.editorconfig](.editorconfig), [Directory.Build.props](Directory.Build.props) | Code style and build rules enforced on every build (nullable, warnings as errors) |
 
