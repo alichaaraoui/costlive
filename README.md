@@ -4,6 +4,10 @@
 
 Final project, AI-Assisted Software Engineering · Ali Chaaraoui · December 2026
 
+**▶ Demo video (46 s):** [watch it here](docs/media/costlive-demo.mp4). CostLive running live in Revit 2027 and Rhino 8, then the web dashboard, recorded in real time.
+
+[![CostLive demo: Snowdon Towers in Revit 2027 colored by cost, $23.89M in the CostLive panel. Click to play the video.](docs/media/costlive-demo-poster.jpg)](docs/media/costlive-demo.mp4)
+
 ![CostLive overview: live total, budget and cost by division](screenshots/app/02_overview-live.png)
 
 ---
