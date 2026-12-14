@@ -44,6 +44,17 @@ public sealed class ConnectionRegistry(TimeProvider clock)
         return session;
     }
 
-    public ConnectorStatus StatusFor(Guid projectId) =>
-        _lastStatus.GetValueOrDefault(projectId) ?? new ConnectorStatus(projectId, false, null, null, null);
+    /// <summary>Drops the remembered status of a deleted project.</summary>
+    public void Forget(Guid projectId) => _lastStatus.TryRemove(projectId, out _);
+
+    /// <summary>
+    /// Connector status from this instance's memory. After an API restart the memory is empty, so pass the
+    /// project's most recently seen model as <paramref name="lastModel"/>: its stored host, title and version are
+    /// reported as disconnected instead of an unknown (and therefore "Revit") connector.
+    /// </summary>
+    public ConnectorStatus StatusFor(Guid projectId, Data.ModelEntity? lastModel = null) =>
+        _lastStatus.GetValueOrDefault(projectId)
+        ?? (lastModel is null
+            ? new ConnectorStatus(projectId, false, null, null, null)
+            : new ConnectorStatus(projectId, false, lastModel.Title, lastModel.RevitVersion, lastModel.LastSeenAt, lastModel.Host));
 }

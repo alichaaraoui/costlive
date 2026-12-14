@@ -78,7 +78,7 @@ export function EmbeddedDashboard() {
                 {live.feed.length > 0 && (
                   <section aria-label="Last changes" className="mt-8">
                     <h2 className="eyebrow mb-1">Last changes</h2>
-                    <FeedList rows={live.feed} now={now} limit={4} dense />
+                    <FeedList rows={live.feed} now={now} limit={4} dense host={hostOf(connector)} />
                   </section>
                 )}
 

@@ -327,11 +327,11 @@ Specs: 06, 11 · includes v3 **L** (beta launch)
 
 - [ ] Ali: spec 06 §11 checklist on native x64 Windows (wall moves, type changes, selection, heatmap, reconnect, a large model)
 - [ ] Rhino 8 on Windows (spec 11 §10)
-- [ ] Fix: connector host lives only in memory, so Rhino projects show "Revit disconnected" after an API restart; persist the host on the model
-- [ ] Fix: color-by-cost overrides create "Modified…" rows in the change log; ignore graphic-only changes
+- [x] Fix: connector host lives only in memory, so Rhino projects show "Revit disconnected" after an API restart; status now falls back to the last stored model (`ConnectorStatuses`)
+- [x] Fix: color-by-cost overrides create "Modified…" rows in the change log; trackers drop modifications whose extracted element is unchanged (`ElementContent.Same`), Revit and Rhino. Confirm in Revit on Windows
 - [ ] Fix: slow first snapshot in Revit
-- [ ] Fix: Changes page says "Revit" on Rhino projects; use the host-aware wording
-- [ ] Delete project (owner only, with confirmation)
+- [x] Fix: Changes page says "Revit" on Rhino projects; use the host-aware wording
+- [x] Delete project (owner only, type the name to confirm; `DELETE /api/projects/{id}`, cascades, audit entry stays)
 - [ ] Linked Revit models read and priced
 - [ ] More than one project per computer (one `connector.json` per model, not per machine)
 - [ ] Revit 2024 (`net48` target)

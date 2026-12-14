@@ -133,6 +133,18 @@ export function useUpdateProject(id: string) {
   })
 }
 
+/** Owner only. Removes the project and everything under it; the caller navigates away on success. */
+export function useDeleteProject(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.delete(`/api/projects/${enc(id)}`),
+    onSuccess: () => {
+      qc.removeQueries({ queryKey: queryKeys.project(id) })
+      void qc.invalidateQueries({ queryKey: queryKeys.projects, exact: true })
+    },
+  })
+}
+
 export function useSaveMarkups(id: string) {
   const qc = useQueryClient()
   return useMutation({

@@ -124,6 +124,21 @@ describe('Settings: team, devices, share links (M11, demo)', () => {
     expect(server.members.at(-1)).toMatchObject({ email: 'new@studio.example', role: 'viewer', isPending: true })
   })
 
+  it('an owner deletes the project after typing its name', async () => {
+    const user = userEvent.setup()
+    const { server, router } = renderApp(`${base}/settings`)
+    await user.click(await screen.findByRole('button', { name: 'Delete project…' }, slow))
+    const confirm = screen.getByRole('button', { name: 'Delete permanently' })
+    expect(confirm).toBeDisabled()
+    await user.type(screen.getByLabelText(/to confirm/), 'wrong name')
+    expect(confirm).toBeDisabled()
+    await user.clear(screen.getByLabelText(/to confirm/))
+    await user.type(screen.getByLabelText(/to confirm/), server.project.name)
+    await user.click(confirm)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(server.deleted).toBe(true)
+  })
+
   it('devices: a new token is shown once with a copy button, then listed by prefix; revoke works', async () => {
     const user = userEvent.setup()
     const { server } = renderApp(`${base}/settings?tab=devices`)

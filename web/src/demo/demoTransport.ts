@@ -81,6 +81,7 @@ export function createDemoTransport(server: DemoServer): Transport {
       const sub = seg[2]
       if (!sub && method === 'GET') return server.project
       if (!sub && method === 'PATCH') return server.updateProject(body as UpdateProject)
+      if (!sub && method === 'DELETE') return server.deleteProject()
       if (sub === 'estimate') return server.estimate
       if (sub === 'systems') return demoSystems(server.estimate)
       if (sub === 'timeline') return server.timeline

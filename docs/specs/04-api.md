@@ -33,6 +33,7 @@ Base `/api`. Errors are RFC 7807 ProblemDetails; validation errors are 400 with 
 | GET | `/api/projects/{id}` | | `ProjectDetail` |
 | POST | `/api/projects` | `CreateProject { name, buildingType?, locationFactorId, costLibraryId, budget? }` | 201 `ProjectDetail` |
 | PATCH | `/api/projects/{id}` | `UpdateProject { name?, budget?, clearBudget?, gfaOverrideSf?, clearGfaOverride?, locationFactorId?, costLibraryId?, designStage?, budgetNearPercent?, escalationMidpoint?, escalationRate?, clearEscalation? }` | `ProjectDetail`; triggers re-price. `costLibraryId` pins that library's latest version (§7) |
+| DELETE | `/api/projects/{id}` | | 204. **Owner only** (`ProjectAccess.Own`; architect or viewer → 403, another firm → 404). Every project table cascades (models, elements, change events, snapshots, milestones, comments, proposals, overrides, share links, device tokens scoped to the project); an audit entry `project / delete` with the name stays. Evicts the in-memory state and connector status |
 | GET | `/api/projects/{id}/estimate` | | `EstimateDto` (current) |
 | GET | `/api/projects/{id}/systems` | | `SystemComparisonDto`: the live model priced as four structural systems (spec 02 §18); members viewer+ |
 | GET | `/api/projects/{id}/timeline` | `?limit=200` (max 1000) | `TimelinePoint[]` newest last |
@@ -79,7 +80,7 @@ Client → server methods:
 | `Hello` | connector | `ConnectorHello` | `HelloResult` | Version and host check; upsert `models` row (with `host`); M19 Concept default (below); join group `connector:{projectId}`; remember `(connectionId → projectId, modelKey, host)`; broadcast `ConnectorStatus(connected, host)` |
 | `PushSnapshot` | connector | `ModelSnapshot` | `PushAck` | Pipeline §4 |
 | `PushDelta` | connector | `ModelDelta` | `PushAck` | Pipeline §4 |
-| `WatchProject` | dashboard | `Guid projectId` | `EstimateDto` | Join group `project:{projectId}`; return current estimate; also send current `ConnectorStatus` |
+| `WatchProject` | dashboard | `Guid projectId` | `EstimateDto` | Join group `project:{projectId}`; return current estimate; also send current `ConnectorStatus` (after an API restart, built from the most recently seen `models` row: its host, title and version, `connected: false`) |
 | `UnwatchProject` | dashboard | `Guid projectId` | | Leave group |
 | `RequestSelect` | dashboard | `Guid projectId, long[] elementIds` (max 5,000) | | Forward `SelectElements` to `connector:{projectId}` |
 | `RequestHeatmap` | dashboard | `Guid projectId, string metric` (`"cost"` \| `"costPerSf"`) | `HeatmapDto` | Build the heatmap from the project's current model (spec 02 §16.2) under the project lock; send `ApplyHeatmap(HeatmapDto)` to `connector:{projectId}`; return the same DTO so the dashboard can draw the legend. Unknown metric or project → `HubException` |

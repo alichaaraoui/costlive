@@ -17,6 +17,7 @@ import { Group, hintCls, labelCls } from './parts'
 import { TeamSettings } from './TeamSettings'
 import { DeviceSettings } from './DeviceSettings'
 import { ShareLinkSettings } from './ShareLinkSettings'
+import { DeleteProject } from './DeleteProject'
 
 interface MarkupRow {
   key: number
@@ -358,7 +359,12 @@ export function SettingsPage() {
           </div>
         ) : (
           <>
-            {tab === 'estimate' && <EstimateSettings key={project.data.id} project={project.data} />}
+            {tab === 'estimate' && (
+              <>
+                <EstimateSettings key={project.data.id} project={project.data} />
+                <DeleteProject projectId={projectId} projectName={project.data.name} />
+              </>
+            )}
             {tab === 'team' && <TeamSettings />}
             {tab === 'devices' && <DeviceSettings projectId={projectId} projectName={project.data.name} />}
             {tab === 'share' && <ShareLinkSettings projectId={projectId} />}

@@ -19,12 +19,13 @@ public static class ProjectEndpoints
                 .Where(p => p.OrganizationId == caller.Org)
                 .OrderBy(p => p.Name)
                 .ToListAsync(ct);
+            var statuses = await ConnectorStatuses.ForProjectsAsync(db, registry, projects.Select(p => p.Id).ToList(), ct);
             var result = new List<ProjectSummary>();
             foreach (var p in projects)
             {
                 var estimate = (await store.GetAsync(p.Id, ct))?.Estimate;
                 result.Add(new ProjectSummary(p.Id, p.Name, p.BuildingType, estimate?.TotalCost ?? 0m, estimate?.CostPerSf,
-                    p.UpdatedAt, registry.StatusFor(p.Id)));
+                    p.UpdatedAt, statuses[p.Id]));
             }
             return Results.Ok(result);
         }).RequireMember(OrgRole.Viewer);
@@ -69,6 +70,22 @@ public static class ProjectEndpoints
             var detail = await LoadDetailAsync(db, registry, project.Id, ct);
             return Results.Created($"/api/projects/{project.Id}", detail);
         }).RequireMember(OrgRole.Architect);
+
+        // Owner only. Every project table cascades from projects, so one delete removes models, elements,
+        // changes, snapshots, milestones, comments, share links and overrides. The audit entry stays.
+        g.MapDelete("/{id:guid}", async (Guid id, Caller caller, CostLiveDbContext db, ProjectStateStore store,
+            ConnectionRegistry registry, TimeProvider clock, CancellationToken ct) =>
+        {
+            var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == id, ct);
+            if (project is null) return Results.NotFound();
+            Audit.Record(db, project.OrganizationId, clock.GetUtcNow(), "project", id.ToString(), "delete",
+                new { project.Name, project.BuildingType }, null, caller.UserId);
+            db.Projects.Remove(project);
+            await db.SaveChangesAsync(ct);
+            store.Evict(id);
+            registry.Forget(id);
+            return Results.NoContent();
+        }).ForProject(ProjectAccess.Own);
 
         g.MapPatch("/{id:guid}", async (Guid id, UpdateProject req, CostLiveDbContext db, ConnectionRegistry registry,
             LivePipeline pipeline, TimeProvider clock, CancellationToken ct) =>
@@ -200,7 +217,7 @@ public static class ProjectEndpoints
         return new ProjectDetail(p.Id, p.Name, p.BuildingType, p.Budget, p.GfaOverrideSf,
             new LocationFactorDto(lf.Id, lf.RegionCode, lf.Name, lf.Factor, lf.IsSample),
             new CostLibraryDto(lib.Id, lib.Name, lib.Source, lib.IsSample),
-            registry.StatusFor(p.Id),
+            await ConnectorStatuses.ForProjectAsync(db, registry, p.Id, ct),
             Enum.Parse<DesignStage>(p.DesignStage),
             p.BudgetNearPercent,
             LibraryVersions.ToDto(lib, v, itemCount, isPinned: true, isLatest: v.Version == latest),
