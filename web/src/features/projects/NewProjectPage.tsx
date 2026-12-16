@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react'
 import type { DeviceTokenCreated, ProjectDetail } from '../../types/api'
 import type { DesignStage } from '../../types/contracts'
 import { useCostLibraries, useCreateProject, useLocationFactors } from '../../api/queries'
+import { LocationSelect, locationHint } from './LocationSelect'
 import { roleAtLeast, useCreateDevice, useMyRole } from '../../api/account'
 import { Button } from '../../components/Button'
 import { SpinnerIcon } from '../../components/Icons'
@@ -146,7 +147,7 @@ export function NewProjectPage() {
   const [tokenError, setTokenError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!locationId && locations.data?.length) setLocationId(locations.data[0]!.id)
+    if (!locationId && locations.data?.length) setLocationId((locations.data.find((l) => l.regionCode === 'US-NAT') ?? locations.data[0]!).id)
   }, [locations.data, locationId])
   useEffect(() => {
     if (!libraryId && libraries.data?.length) setLibraryId(libraries.data[0]!.id)
@@ -267,14 +268,13 @@ export function NewProjectPage() {
           <label htmlFor={ids.location} className={labelCls}>
             Location
           </label>
-          <select id={ids.location} className="field" value={locationId} onChange={(e) => setLocationId(e.target.value)} disabled={!locations.data}>
-            {locations.data?.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name} ({l.factor.toFixed(2)})
-              </option>
-            ))}
-          </select>
-          <p className={hintCls}>The location factor scales every rate.</p>
+          <LocationSelect id={ids.location} value={locationId} onChange={setLocationId} factors={locations.data} />
+          <p className={hintCls}>
+            {(() => {
+              const picked = locations.data?.find((l) => l.id === locationId)
+              return picked ? locationHint(picked) : 'The location factor scales every rate.'
+            })()}
+          </p>
         </div>
         <div>
           <label htmlFor={ids.library} className={labelCls}>

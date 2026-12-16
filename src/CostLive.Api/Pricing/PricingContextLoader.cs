@@ -41,6 +41,11 @@ public static class PricingContextLoader
                         && (r.ProjectId == null || r.ProjectId == project.Id))
             .ToListAsync(ct);
 
+        var escalation = project is { EscalationMidpoint: { } midpoint, EscalationRate: { } rate } ? new Escalation(midpoint, rate) : null;
+        if (escalation is not null && project.EscalationBasis == MarketEscalation.Market
+            && await MarketEscalation.ComputeAsync(db, version.CostIndexDate, escalation.MidpointDate, ct) is { } growth)
+            escalation = escalation with { KnownFactor = growth.KnownFactor, KnownThrough = growth.KnownThrough };
+
         var markups = await db.Markups.AsNoTracking()
             .Where(m => m.ProjectId == project.Id)
             .ToListAsync(ct);
@@ -56,7 +61,7 @@ public static class PricingContextLoader
             Enum.Parse<DesignStage>(project.DesignStage),
             project.BudgetNearPercent,
             version.CostIndexDate,
-            project is { EscalationMidpoint: { } midpoint, EscalationRate: { } rate } ? new Escalation(midpoint, rate) : null,
+            escalation,
             Features.LibraryVersions.Label(library.Name, version.Version));
     }
 

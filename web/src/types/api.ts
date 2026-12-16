@@ -14,7 +14,23 @@ export interface LocationFactorDto {
   name: string
   factor: number
   isSample: boolean
+  /** LP4 (spec 12 §5.1): metro rows from BLS OEWS. Missing on SAMPLE rows and older APIs. */
+  state?: string | null
+  laborFactor?: number | null
+  laborShare?: number | null
+  basis?: 'metro' | 'state' | null
+  sourceNote?: string | null
 }
+
+/** LP4 (spec 02 §17): what the market escalation basis uses. knownThrough null = no index data for the cost index date. */
+export interface MarketEscalationDto {
+  basis: EscalationBasis
+  knownThrough?: string | null
+  knownPercent?: number | null
+  series: string[]
+}
+
+export type EscalationBasis = 'flat' | 'market'
 
 export interface ProjectSummary {
   id: Guid
@@ -45,6 +61,9 @@ export interface ProjectDetail {
   escalationMidpoint?: string | null
   /** M10: annual escalation rate, fraction. */
   escalationRate?: number | null
+  /** LP4: flat rate from the index date, or published indexes to date then the rate. */
+  escalationBasis?: EscalationBasis
+  marketEscalation?: MarketEscalationDto | null
 }
 
 export interface CreateProject {
@@ -72,6 +91,8 @@ export interface UpdateProject {
   escalationRate?: number
   /** M10: back to the fixed Escalation markup. */
   clearEscalation?: boolean
+  /** LP4 */
+  escalationBasis?: EscalationBasis
 }
 
 export type TimelineKind = 'snapshot' | 'delta' | 'pricing'

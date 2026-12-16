@@ -39,9 +39,11 @@ public static class LibraryEndpoints
         }).RequireMember(OrgRole.Viewer);
 
         app.MapGet("/api/location-factors", async (CostLiveDbContext db, CancellationToken ct) =>
-            await db.LocationFactors.AsNoTracking()
-                .OrderBy(f => f.RegionCode)
-                .Select(f => new LocationFactorDto(f.Id, f.RegionCode, f.Name, f.Factor, f.IsSample))
-                .ToListAsync(ct)).RequireMember(OrgRole.Viewer);
+            (await db.LocationFactors.AsNoTracking()
+                .OrderByDescending(f => f.IsSample).ThenBy(f => f.State).ThenBy(f => f.Name).ThenBy(f => f.RegionCode)
+                .ToListAsync(ct)).Select(ToDto)).RequireMember(OrgRole.Viewer);
     }
+
+    internal static LocationFactorDto ToDto(LocationFactor f) =>
+        new(f.Id, f.RegionCode, f.Name, f.Factor, f.IsSample, f.State, f.LaborFactor, f.LaborShare, f.Basis, f.SourceNote);
 }

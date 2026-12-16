@@ -17,7 +17,7 @@ How CostLive keeps every rate current and local: which observations it stores, h
 | **LP1** Free data in | Bronze fetchers for BLS OEWS wages (metro + national), BLS ECI, FRED series (§10) | **built 2026-12-16** |
 | **LP2** Labor location factors | Silver table of metro labor factors from OEWS (§5.2) | **built 2026-12-16** (not yet read by the engine: LP4) |
 | **LP3** Rate observations | `rate_observations` table; the smart importer (spec 13) and accepted GC proposals write to it (§3) | spec here; code with spec 13 I1 |
-| **LP4** Bring forward + relocate | Index and location math applied to observations (§4, §5) | spec here; code with LP3 |
+| **LP4** Bring forward + relocate | Index and location math applied to observations (§4, §5) | **v1 built 2026-12-16** at project level (below); per-observation math with LP3 |
 | **LP5** Price service | Source order, quote shape, range, market check (§6, §7) | spec here; code after LP4 |
 | **LP6** Snapshots and market updates | Pinned rate snapshots, monthly update job, dashboard banner (§8) | spec here; code after LP5 |
 | **LP7** Forecast to construction midpoint | Index forecasts with ranges; replaces the flat escalation rate of spec 02 §17 where it wins the backtest | separate spec |
@@ -105,6 +105,8 @@ factor(region) = m × Fm(region) + l × Fl(region) + e × Fe(region)        (m +
 - `Fl` = labor location factor (§5.2).
 - `Fm` = 1.00 until a free regional material source is verified (open question 1). Labelled "not adjusted" in the UI.
 - `Fe` = 1.00 (equipment prices are close to national).
+
+**v1 (project level, until LP3).** The engine applies one factor per project, so v1 uses one labor share for every item: `l = 0.40` (a stated assumption, shown in the UI, until division shares are calibrated). A project picks a metro; `factor = 0.40 × Fl + 0.60`. Escalation on the market basis uses the same split: `KnownFactor = 0.40 × ECI ratio + 0.60 × WPUIP2312301 ratio` from the library's cost index date to the latest month both series have (spec 02 §17). Stored in `location_factors` and `cost_index_values` (spec 03).
 
 ### 5.2 Labor location factor (LP2)
 
@@ -226,6 +228,7 @@ FRED series fetched (all public-domain US government data; FRED terms say third-
 - Python 3, standard library only (spec 10 §2). xlsx files are read with `tools/data/_xlsx.py` (zip + streaming XML), no third-party package.
 - Bronze: each fetch writes the raw file and a manifest entry (`_bronze.py`). Silver builders read Bronze only, never the network.
 - Other fetchers: `python3 tools/data/fetch_bls_eci.py [--start 2015]`, `python3 tools/data/fetch_fred.py [--series …]`. First run 2026-12-16: ECI 2 series, 54 quarterly values (2020–2026); FRED 8 series, all returned data through Oct–Dec 2026.
+- Into the app (LP4 v1): `python3 tools/data/export_market_migration.py --year 2025 --out src/CostLive.Api/Data/Migrations/<id>_<Name>.Data.cs --class <Name>` writes the data half of a migration (metro factors + index values); a newer load is a new migration (spec 03 `MarketData`).
 - Unit tests: `python3 -m unittest discover -s tools/data/tests` (pure functions: xlsx reader, wage parsing, factor algorithm). Network fetchers are run by hand.
 
 ## 12. Open questions

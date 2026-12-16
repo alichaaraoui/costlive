@@ -21,6 +21,7 @@ public sealed class CostLiveDbContext(DbContextOptions<CostLiveDbContext> option
     public DbSet<RateImport> RateImports => Set<RateImport>();
     public DbSet<EstimateMilestone> EstimateMilestones => Set<EstimateMilestone>();
     public DbSet<Benchmark> Benchmarks => Set<Benchmark>();
+    public DbSet<CostIndexValue> CostIndexValues => Set<CostIndexValue>();
     public DbSet<OrganizationMember> OrganizationMembers => Set<OrganizationMember>();
     public DbSet<Invite> Invites => Set<Invite>();
     public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
@@ -124,6 +125,16 @@ public sealed class CostLiveDbContext(DbContextOptions<CostLiveDbContext> option
             e.ToTable("location_factors");
             e.HasIndex(x => x.RegionCode).IsUnique();
             e.Property(x => x.Factor).HasPrecision(6, 4);
+            e.Property(x => x.LaborFactor).HasPrecision(6, 4);
+            e.Property(x => x.LaborShare).HasPrecision(6, 4);
+            e.Property(x => x.Coverage).HasPrecision(6, 3);
+        });
+
+        b.Entity<CostIndexValue>(e =>
+        {
+            e.ToTable("cost_index_values");
+            e.HasKey(x => new { x.SeriesId, x.Period });
+            e.Property(x => x.Value).HasPrecision(12, 4);
         });
 
         b.Entity<CostLibrary>(e =>
@@ -156,7 +167,7 @@ public sealed class CostLiveDbContext(DbContextOptions<CostLiveDbContext> option
 
         b.Entity<Project>(e =>
         {
-            e.ToTable("projects");
+            e.ToTable("projects", t => t.HasCheckConstraint("ck_projects_escalation_basis", "escalation_basis IN ('flat', 'market')"));
             e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
             e.HasOne(x => x.CostLibrary).WithMany().HasForeignKey(x => x.CostLibraryId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.LocationFactor).WithMany().HasForeignKey(x => x.LocationFactorId).OnDelete(DeleteBehavior.Restrict);
@@ -164,6 +175,7 @@ public sealed class CostLiveDbContext(DbContextOptions<CostLiveDbContext> option
             e.Property(x => x.EscalationRate).HasPrecision(6, 4);
             e.Property(x => x.Budget).HasPrecision(14, 2);
             e.Property(x => x.DesignStage).HasDefaultValue("SchematicDesign");
+            e.Property(x => x.EscalationBasis).HasDefaultValue("flat");
             // Default for existing rows; the sentinel makes EF always send the value, so an explicit 0 is kept.
             e.Property(x => x.BudgetNearPercent).HasPrecision(6, 4).HasDefaultValue(0.03m).HasSentinel(-1m);
             e.Property(x => x.CurrentRevision).HasDefaultValue(0L);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   escalationPercent,
+  marketEscalationPercent,
   formatArea,
   formatCoverage,
   formatDelta,
@@ -106,6 +107,14 @@ describe('formatRelativeTime', () => {
   it('clamps future times and ignores bad input', () => {
     expect(formatRelativeTime('2026-10-25T15:00:30Z', now)).toBe('just now')
     expect(formatRelativeTime('not a date', now)).toBe('')
+  })
+})
+
+describe('marketEscalationPercent', () => {
+  it('matches spec 02 E23b', () => {
+    expect(marketEscalationPercent(0.025, '2026-10-01', '2028-07-01', 0.04)).toBe(0.098)
+    expect(marketEscalationPercent(0.012, '2026-07-01', '2026-07-01', 0.04)).toBe(0.012)
+    expect(marketEscalationPercent(0.012, '2026-07-01', '2026-03-01', 0.04)).toBeNull()
   })
 })
 

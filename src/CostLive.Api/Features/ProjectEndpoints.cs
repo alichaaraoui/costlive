@@ -101,6 +101,8 @@ public static class ProjectEndpoints
             if (req.CostLibraryId is { } lib && !await LibraryVisibleAsync(db, lib, project.OrganizationId, ct)) errors["costLibraryId"] = ["Unknown cost library"];
             if (req.DesignStage is { } stage && !Enum.IsDefined(stage)) errors["designStage"] = ["Unknown design stage"];
             if (req.BudgetNearPercent is < 0 or >= 1) errors["budgetNearPercent"] = ["Near band must be at least 0 and below 1"];
+            if (req.EscalationBasis is not null and not (MarketEscalation.Flat or MarketEscalation.Market))
+                errors["escalationBasis"] = ["Escalation basis must be flat or market"];
             if (req.EscalationRate is < 0 or >= 1) errors["escalationRate"] = ["Escalation rate must be at least 0 and below 1"];
             if (req.ClearEscalation != true && (req.EscalationMidpoint is not null || req.EscalationRate is not null)
                 && ((req.EscalationMidpoint ?? project.EscalationMidpoint) is null || (req.EscalationRate ?? project.EscalationRate) is null))
@@ -114,7 +116,7 @@ public static class ProjectEndpoints
                 if (newVersion is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["costLibraryId"] = ["The library has no versions"] });
             }
 
-            var before = new { project.Name, project.Budget, project.GfaOverrideSf, project.LocationFactorId, project.CostLibraryId, project.CostLibraryVersionId, project.DesignStage, project.BudgetNearPercent, project.EscalationMidpoint, project.EscalationRate };
+            var before = new { project.Name, project.Budget, project.GfaOverrideSf, project.LocationFactorId, project.CostLibraryId, project.CostLibraryVersionId, project.DesignStage, project.BudgetNearPercent, project.EscalationMidpoint, project.EscalationRate, project.EscalationBasis };
             if (req.Name is not null) project.Name = req.Name.Trim();
             if (req.ClearBudget == true) project.Budget = null;
             else if (req.Budget is not null) project.Budget = req.Budget;
@@ -130,9 +132,10 @@ public static class ProjectEndpoints
                 if (req.EscalationMidpoint is not null) project.EscalationMidpoint = req.EscalationMidpoint;
                 if (req.EscalationRate is not null) project.EscalationRate = req.EscalationRate;
             }
+            if (req.EscalationBasis is not null) project.EscalationBasis = req.EscalationBasis;
             project.UpdatedAt = clock.GetUtcNow();
 
-            var after = new { project.Name, project.Budget, project.GfaOverrideSf, project.LocationFactorId, project.CostLibraryId, project.CostLibraryVersionId, project.DesignStage, project.BudgetNearPercent, project.EscalationMidpoint, project.EscalationRate };
+            var after = new { project.Name, project.Budget, project.GfaOverrideSf, project.LocationFactorId, project.CostLibraryId, project.CostLibraryVersionId, project.DesignStage, project.BudgetNearPercent, project.EscalationMidpoint, project.EscalationRate, project.EscalationBasis };
             Audit.Record(db, project.OrganizationId, project.UpdatedAt, "project", id.ToString(), "update", before, after);
             await db.SaveChangesAsync(ct);
 
@@ -201,6 +204,15 @@ public static class ProjectEndpoints
     internal static Task<bool> LibraryVisibleAsync(CostLiveDbContext db, Guid libraryId, Guid organizationId, CancellationToken ct) =>
         db.CostLibraries.AnyAsync(l => l.Id == libraryId && (l.OrganizationId == null || l.OrganizationId == organizationId), ct);
 
+    /// <summary>LP4: what the market basis would use for this project; null without an escalation setting.</summary>
+    private static async Task<MarketEscalationDto?> MarketEscalationAsync(CostLiveDbContext db, Project p, CostLibraryVersion v, CancellationToken ct)
+    {
+        if (p.EscalationMidpoint is not { } midpoint) return null;
+        var growth = await MarketEscalation.ComputeAsync(db, v.CostIndexDate, midpoint, ct);
+        return new MarketEscalationDto(p.EscalationBasis, growth?.KnownThrough,
+            growth is null ? null : Math.Round(growth.KnownFactor - 1m, 4, MidpointRounding.AwayFromZero), MarketEscalation.Series);
+    }
+
     internal static async Task<ProjectDetail?> LoadDetailAsync(CostLiveDbContext db, ConnectionRegistry registry, Guid id, CancellationToken ct)
     {
         var p = await db.Projects.AsNoTracking()
@@ -215,13 +227,15 @@ public static class ProjectEndpoints
         var itemCount = await db.CostItems.CountAsync(i => i.CostLibraryVersionId == v.Id, ct);
         var latest = await db.CostLibraryVersions.Where(x => x.CostLibraryId == lib.Id).MaxAsync(x => x.Version, ct);
         return new ProjectDetail(p.Id, p.Name, p.BuildingType, p.Budget, p.GfaOverrideSf,
-            new LocationFactorDto(lf.Id, lf.RegionCode, lf.Name, lf.Factor, lf.IsSample),
+            LibraryEndpoints.ToDto(lf),
             new CostLibraryDto(lib.Id, lib.Name, lib.Source, lib.IsSample),
             await ConnectorStatuses.ForProjectAsync(db, registry, p.Id, ct),
             Enum.Parse<DesignStage>(p.DesignStage),
             p.BudgetNearPercent,
             LibraryVersions.ToDto(lib, v, itemCount, isPinned: true, isLatest: v.Version == latest),
             p.EscalationMidpoint,
-            p.EscalationRate);
+            p.EscalationRate,
+            p.EscalationBasis,
+            await MarketEscalationAsync(db, p, v, ct));
     }
 }

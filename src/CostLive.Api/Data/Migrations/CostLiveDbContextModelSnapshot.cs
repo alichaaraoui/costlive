@@ -316,6 +316,27 @@ namespace CostLive.Api.Data.Migrations
                     b.ToTable("change_events", (string)null);
                 });
 
+            modelBuilder.Entity("CostLive.Api.Data.CostIndexValue", b =>
+                {
+                    b.Property<string>("SeriesId")
+                        .HasColumnType("text")
+                        .HasColumnName("series_id");
+
+                    b.Property<DateOnly>("Period")
+                        .HasColumnType("date")
+                        .HasColumnName("period");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("value");
+
+                    b.HasKey("SeriesId", "Period")
+                        .HasName("pk_cost_index_values");
+
+                    b.ToTable("cost_index_values", (string)null);
+                });
+
             modelBuilder.Entity("CostLive.Api.Data.CostItemEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -850,6 +871,15 @@ namespace CostLive.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Basis")
+                        .HasColumnType("text")
+                        .HasColumnName("basis");
+
+                    b.Property<decimal?>("Coverage")
+                        .HasPrecision(6, 3)
+                        .HasColumnType("numeric(6,3)")
+                        .HasColumnName("coverage");
+
                     b.Property<decimal>("Factor")
                         .HasPrecision(6, 4)
                         .HasColumnType("numeric(6,4)")
@@ -858,6 +888,16 @@ namespace CostLive.Api.Data.Migrations
                     b.Property<bool>("IsSample")
                         .HasColumnType("boolean")
                         .HasColumnName("is_sample");
+
+                    b.Property<decimal?>("LaborFactor")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("numeric(6,4)")
+                        .HasColumnName("labor_factor");
+
+                    b.Property<decimal?>("LaborShare")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("numeric(6,4)")
+                        .HasColumnName("labor_share");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -868,6 +908,14 @@ namespace CostLive.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("region_code");
+
+                    b.Property<string>("SourceNote")
+                        .HasColumnType("text")
+                        .HasColumnName("source_note");
+
+                    b.Property<string>("State")
+                        .HasColumnType("text")
+                        .HasColumnName("state");
 
                     b.HasKey("Id")
                         .HasName("pk_location_factors");
@@ -1191,6 +1239,13 @@ namespace CostLive.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("design_stage_set_by_user");
 
+                    b.Property<string>("EscalationBasis")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("flat")
+                        .HasColumnName("escalation_basis");
+
                     b.Property<DateOnly?>("EscalationMidpoint")
                         .HasColumnType("date")
                         .HasColumnName("escalation_midpoint");
@@ -1236,7 +1291,10 @@ namespace CostLive.Api.Data.Migrations
                     b.HasIndex("OrganizationId")
                         .HasDatabaseName("ix_projects_organization_id");
 
-                    b.ToTable("projects", (string)null);
+                    b.ToTable("projects", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_projects_escalation_basis", "escalation_basis IN ('flat', 'market')");
+                        });
                 });
 
             modelBuilder.Entity("CostLive.Api.Data.ProjectComment", b =>
