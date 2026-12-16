@@ -1,10 +1,11 @@
 import { useId, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import type { MarkupDto, ProjectDetail, UpdateProject } from '../../types/api'
+import type { EscalationBasis, MarkupDto, ProjectDetail, UpdateProject } from '../../types/api'
 import type { DesignStage } from '../../types/contracts'
+import { LocationSelect, locationHint } from '../projects/LocationSelect'
 import { useLocationFactors, useMarkups, useSaveMarkups, useUpdateProject } from '../../api/queries'
 import { ApiError } from '../../api/client'
-import { escalationPercent, formatDate, formatPercent, formatSignedPercent, formatStage } from '../../lib/format'
+import { escalationPercent, marketEscalationPercent, formatDate, formatPercent, formatSignedPercent, formatStage } from '../../lib/format'
 import { PageHeader } from '../../components/Card'
 import { Button, IconButton } from '../../components/Button'
 import { Segmented } from '../../components/ui'
@@ -17,6 +18,7 @@ import { Group, hintCls, labelCls } from './parts'
 import { TeamSettings } from './TeamSettings'
 import { DeviceSettings } from './DeviceSettings'
 import { ShareLinkSettings } from './ShareLinkSettings'
+import { DeleteProject } from './DeleteProject'
 
 interface MarkupRow {
   key: number
@@ -63,6 +65,7 @@ function EstimateSettings({ project }: { project: ProjectDetail }) {
   const [midpoint, setMidpoint] = useState(project.escalationMidpoint ?? '')
   const [escRate, setEscRate] = useState(project.escalationRate != null ? trimPct(project.escalationRate * 100) : '')
   const [locationId, setLocationId] = useState(project.locationFactor.id)
+  const [basis, setBasis] = useState<EscalationBasis>(project.escalationBasis ?? 'flat')
   const [rows, setRows] = useState<MarkupRow[] | null>(null)
   const loadedRows = useMemo(() => (markupsQ.data ? toRows(markupsQ.data) : null), [markupsQ.data])
   const markupRows = rows ?? loadedRows
@@ -109,6 +112,7 @@ function EstimateSettings({ project }: { project: ProjectDetail }) {
     const nearN = Number(near)
     if (near.trim() === '' || !Number.isFinite(nearN) || nearN < 0 || nearN >= 100) return setFormError('Near budget band must be a percent from 0 to below 100.')
     if (toFraction(near) !== savedNear) body.budgetNearPercent = toFraction(near)
+    if (basis !== (project.escalationBasis ?? 'flat')) body.escalationBasis = basis
     if (midpoint === '' && escRate.trim() === '') {
       if (project.escalationMidpoint != null || project.escalationRate != null) body.clearEscalation = true
     } else {
@@ -146,8 +150,18 @@ function EstimateSettings({ project }: { project: ProjectDetail }) {
   const selectedFactor = factors.data?.find((f) => f.id === locationId) ?? project.locationFactor
   const stageRange = STAGES.find((s) => s.value === stage)!.range
   const indexDate = project.libraryVersion?.costIndexDate ?? ctx.estimate?.costIndexDate ?? null
-  const escPreview =
-    indexDate && midpoint && escRate.trim() !== '' && Number.isFinite(Number(escRate)) ? escalationPercent(indexDate, midpoint, toFraction(escRate)) : null
+  const market = project.marketEscalation
+  const rateOk = midpoint !== '' && escRate.trim() !== '' && Number.isFinite(Number(escRate))
+  const useMarket = basis === 'market' && market?.knownThrough != null && market.knownPercent != null
+  const escPreview = !rateOk
+    ? null
+    : useMarket
+      ? midpoint === project.escalationMidpoint
+        ? marketEscalationPercent(market.knownPercent!, market.knownThrough!, midpoint, toFraction(escRate))
+        : null
+      : indexDate
+        ? escalationPercent(indexDate, midpoint, toFraction(escRate))
+        : null
 
   return (
     <form onSubmit={submit} noValidate>
@@ -214,10 +228,25 @@ function EstimateSettings({ project }: { project: ProjectDetail }) {
             </div>
           </div>
         </div>
+        <label className="mt-3 flex items-start gap-2 text-[13px]">
+          <input type="checkbox" checked={basis === 'market'} onChange={(e) => setBasis(e.target.checked ? 'market' : 'flat')} className="mt-0.5" />
+          <span>
+            Use published price indexes up to today
+            <span className="block text-[12px] text-muted">
+              BLS construction labor cost (ECI) and nonresidential materials (PPI), 40% labor. The annual rate covers only the months after the latest data.
+            </span>
+          </span>
+        </label>
         <p className={`${hintCls} num`}>
-          {escPreview != null && indexDate
-            ? `Escalation ${formatSignedPercent(escPreview, 2)} from the cost index date, ${formatDate(`${indexDate}T12:00:00Z`)}.`
-            : 'Leave both empty to use the fixed Escalation markup.'}
+          {useMarket
+            ? escPreview != null
+              ? `Escalation ${formatSignedPercent(escPreview, 2)}: published ${formatSignedPercent(market.knownPercent!, 2)} to ${formatDate(`${market.knownThrough}T12:00:00Z`)}, then the annual rate.`
+              : `Published indexes: ${formatSignedPercent(market.knownPercent!, 2)} to ${formatDate(`${market.knownThrough}T12:00:00Z`)}. Save to see the total with the new midpoint.`
+            : basis === 'market' && rateOk
+              ? 'Save to apply published indexes.'
+              : escPreview != null && indexDate
+                ? `Escalation ${formatSignedPercent(escPreview, 2)} from the cost index date, ${formatDate(`${indexDate}T12:00:00Z`)}.`
+                : 'Leave both empty to use the fixed Escalation markup.'}
         </p>
       </Group>
 
@@ -232,14 +261,16 @@ function EstimateSettings({ project }: { project: ProjectDetail }) {
         {factors.isError ? (
           <ErrorState compact title="Couldn’t load locations" onRetry={() => void factors.refetch()} />
         ) : (
-          <select id={ids.location} value={locationId} onChange={(e) => setLocationId(e.target.value)} disabled={!factors.data} className="field max-w-[420px]">
-            {(factors.data ?? [project.locationFactor]).map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name} ({f.regionCode}) · ×{f.factor.toFixed(2)}
-              </option>
-            ))}
-          </select>
+          <LocationSelect
+            id={ids.location}
+            value={locationId}
+            onChange={setLocationId}
+            factors={factors.data}
+            fallback={project.locationFactor}
+            className="field max-w-[420px]"
+          />
         )}
+        <p className={hintCls}>{locationHint(selectedFactor)}</p>
       </Group>
 
       <Group title="Gross floor area" description="Normally taken from the model’s Areas or floors. Override it when the model is incomplete.">
@@ -358,7 +389,12 @@ export function SettingsPage() {
           </div>
         ) : (
           <>
-            {tab === 'estimate' && <EstimateSettings key={project.data.id} project={project.data} />}
+            {tab === 'estimate' && (
+              <>
+                <EstimateSettings key={project.data.id} project={project.data} />
+                <DeleteProject projectId={projectId} projectName={project.data.name} />
+              </>
+            )}
             {tab === 'team' && <TeamSettings />}
             {tab === 'devices' && <DeviceSettings projectId={projectId} projectName={project.data.name} />}
             {tab === 'share' && <ShareLinkSettings projectId={projectId} />}

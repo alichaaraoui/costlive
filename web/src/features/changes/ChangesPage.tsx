@@ -3,6 +3,7 @@ import { PageHeader, Card } from '../../components/Card'
 import { Skeleton } from '../../components/Skeleton'
 import { Delta, Segmented, Stat } from '../../components/ui'
 import { formatCount } from '../../lib/format'
+import { hostOf } from '../../lib/host'
 import { EstimateGate } from '../dashboard/DashboardStates'
 import { useProjectContext } from '../shell/ProjectContext'
 import { FeedList, mergeFeed } from './ChangeFeed'
@@ -13,6 +14,7 @@ type Kind = 'all' | 'model' | 'pricing'
 
 export function ChangesPage() {
   const ctx = useProjectContext()
+  const host = hostOf(ctx.connector)
   const [kind, setKind] = useState<Kind>('all')
   const rows = useMemo(() => mergeFeed(ctx.live.feed, ctx.timeline.data), [ctx.live.feed, ctx.timeline.data])
   const filtered = rows.filter((r) => kind === 'all' || (kind === 'pricing' ? r.kind === 'pricing' : r.kind !== 'pricing'))
@@ -23,7 +25,7 @@ export function ChangesPage() {
     <EstimateGate>
       {(estimate) => (
         <>
-          <PageHeader title="Changes" description="Every edit from Revit and every pricing change, with what it did to the total." />
+          <PageHeader title="Changes" description={`Every edit from ${host} and every pricing change, with what it did to the total.`} />
           <div className="flex flex-col gap-14">
             <section aria-label="Change summary" className="grid grid-cols-1 gap-x-12 gap-y-6 sm:grid-cols-3">
               <Stat label="Changes recorded" value={formatCount(rows.filter((r) => r.kind !== 'snapshot').length)} sub="Since the model was first synced" />
@@ -57,7 +59,7 @@ export function ChangesPage() {
                 />
               }
             >
-              <FeedList rows={filtered} now={ctx.now} />
+              <FeedList rows={filtered} now={ctx.now} host={host} />
             </Card>
           </div>
         </>

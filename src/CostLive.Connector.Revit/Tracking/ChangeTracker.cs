@@ -17,8 +17,9 @@ public sealed class ChangeTracker
     private readonly Document _doc;
     private readonly ChangeBuffer _buffer;
 
-    // ElementId.Value → (UniqueId, category): deleted elements can't be read any more.
-    private readonly Dictionary<long, (string Key, string Category)> _known = new();
+    // ElementId.Value → last element sent: deleted elements can't be read any more, and an edit that leaves the
+    // extracted element unchanged (heatmap overrides, hiding, moving a tag) must not reach the change log.
+    private readonly Dictionary<long, ElementDto> _known = new();
 
     public ChangeTracker(Document doc, ChangeBuffer buffer)
     {
@@ -32,7 +33,7 @@ public sealed class ChangeTracker
     public void ResetCache(IEnumerable<ElementDto> elements)
     {
         _known.Clear();
-        foreach (var e in elements) _known[e.ElementId] = (e.Key, e.Category);
+        foreach (var e in elements) _known[e.ElementId] = e;
     }
 
     public void OnDocumentChanged(DocumentChangedEventArgs e)
@@ -106,7 +107,10 @@ public sealed class ChangeTracker
             return false;
         }
 
-        _known[dto.ElementId] = (dto.Key, dto.Category);
+        if (kind == ChangeKind.Modified && _known.TryGetValue(dto.ElementId, out var before) && ElementContent.Same(before, dto))
+            return false;
+
+        _known[dto.ElementId] = dto;
         _buffer.Upsert(dto, kind);
         return true;
     }

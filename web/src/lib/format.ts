@@ -196,6 +196,17 @@ export function escalationPercent(indexDate: string, midpoint: string, rate: num
   return Math.round((factor - 1) * 10_000) / 10_000
 }
 
+/**
+ * Market basis (spec 02 §17): published growth to `knownThrough`, then the annual rate to the midpoint.
+ * Null when the midpoint is before `knownThrough` (the API recomputes the published part then). Display only.
+ */
+export function marketEscalationPercent(knownPercent: number, knownThrough: string, midpoint: string, rate: number): number | null {
+  const days = Math.round((Date.parse(`${midpoint}T00:00:00Z`) - Date.parse(`${knownThrough}T00:00:00Z`)) / 86_400_000)
+  if (!Number.isFinite(days) || days < 0) return null
+  const growth = (1 + rate) ** Math.floor(days / 365) * (1 + (rate * (days % 365)) / 365)
+  return Math.round(((1 + knownPercent) * growth - 1) * 10_000) / 10_000
+}
+
 /** Date for lists: `Oct 25, 2026`. */
 export function formatDate(iso: string): string {
   const t = Date.parse(iso)

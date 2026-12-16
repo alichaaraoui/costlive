@@ -61,6 +61,35 @@ public sealed class RhinoConnectorApiTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Status_after_api_restart_reads_the_stored_host()
+    {
+        // A stored Rhino model that this API instance never saw connect: the state right after a restart.
+        var projectId = await CreateProjectAsync();
+        var lastSeen = DateTimeOffset.UtcNow.AddMinutes(-5);
+        await factory.WithDbAsync(async db =>
+        {
+            db.Models.Add(new ModelEntity
+            {
+                Id = Guid.CreateVersion7(), ProjectId = projectId, ModelKey = "rhino-model", Title = "Massing.3dm",
+                RevitVersion = "rhino-8.x", Host = ConnectorHosts.Rhino, LastSeenAt = lastSeen,
+            });
+            return await db.SaveChangesAsync();
+        });
+
+        var detail = await GetProjectAsync(projectId);
+        Assert.Equal((false, ConnectorHosts.Rhino, "Massing.3dm"), (detail.Connector.Connected, detail.Connector.Host, detail.Connector.ModelTitle));
+        var summaries = await _http.GetFromJsonAsync<List<ProjectSummary>>("/api/projects", ContractJson.Options);
+        Assert.Equal(ConnectorHosts.Rhino, summaries!.Single(p => p.Id == projectId).Connector.Host);
+
+        await using var dashboard = factory.CreateHubConnection();
+        var status = new TaskCompletionSource<ConnectorStatus>();
+        dashboard.On<ConnectorStatus>(HubNames.ConnectorStatusChanged, s => status.TrySetResult(s));
+        await dashboard.StartAsync();
+        await dashboard.InvokeAsync<EstimateDto>(HubNames.WatchProject, projectId);
+        Assert.Equal(ConnectorHosts.Rhino, (await status.Task.WaitAsync(Timeout)).Host);
+    }
+
+    [Fact]
     public async Task Host_names_are_case_insensitive_and_unknown_hosts_are_rejected()
     {
         var projectId = await CreateProjectAsync();

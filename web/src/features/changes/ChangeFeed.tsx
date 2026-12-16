@@ -5,6 +5,7 @@ import { FEED_LIMIT, type FeedItem } from '../../live/useLiveEstimate'
 import { formatClock, formatRelativeTime } from '../../lib/format'
 import { Card } from '../../components/Card'
 import { Delta } from '../../components/ui'
+import { ConnectorHosts, type ConnectorHost } from '../../types/contracts'
 
 export interface FeedRow extends FeedItem {
   kind?: string
@@ -40,9 +41,12 @@ export function FeedList({
   limit,
   dense = false,
   clamp = false,
+  host = ConnectorHosts.Revit,
 }: {
   rows: FeedRow[]
   now: number
+  /** Design tool the model comes from, for the empty-state wording. */
+  host?: ConnectorHost
   limit?: number
   dense?: boolean
   /** One line per description (overview panel). */
@@ -50,7 +54,7 @@ export function FeedList({
 }) {
   const shown = limit ? rows.slice(0, limit) : rows
   if (shown.length === 0) {
-    return <p className="py-6 text-center text-[13px] text-muted">Changes from Revit show up here as you model.</p>
+    return <p className="py-6 text-center text-[13px] text-muted">Changes from {host} show up here as you model.</p>
   }
   return (
     <ol className="-mx-2 flex flex-col" aria-label="Recent changes">
@@ -83,12 +87,24 @@ export function FeedList({
   )
 }
 
-export function ChangeFeed({ rows, now, changesHref, limit = 7 }: { rows: FeedRow[]; now: number; changesHref?: string; limit?: number }) {
+export function ChangeFeed({
+  rows,
+  now,
+  changesHref,
+  limit = 7,
+  host = ConnectorHosts.Revit,
+}: {
+  rows: FeedRow[]
+  now: number
+  changesHref?: string
+  limit?: number
+  host?: ConnectorHost
+}) {
   return (
     <Card
       title="Recent changes"
       label="Recent changes"
-      subtitle="Each edit in Revit, with what it did to the total"
+      subtitle={`Each edit in ${host}, with what it did to the total`}
       action={
         changesHref && rows.length > limit ? (
           <Link to={changesHref} className="text-[12.5px] text-ink underline decoration-rule-strong underline-offset-4 hover:decoration-ink">
@@ -97,7 +113,7 @@ export function ChangeFeed({ rows, now, changesHref, limit = 7 }: { rows: FeedRo
         ) : undefined
       }
     >
-      <FeedList rows={rows} now={now} limit={limit} clamp />
+      <FeedList rows={rows} now={now} limit={limit} clamp host={host} />
     </Card>
   )
 }

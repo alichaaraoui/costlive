@@ -252,7 +252,15 @@ export class DemoServer {
 
   // REST handlers ------------------------------------------------------------------------------
 
+  /** Set by DELETE /api/projects/{id}: the project disappears from the list. */
+  deleted = false
+
+  deleteProject() {
+    this.deleted = true
+  }
+
   summaries(): ProjectSummary[] {
+    if (this.deleted) return []
     return [
       {
         id: this.projectId,

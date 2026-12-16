@@ -32,7 +32,8 @@ Base `/api`. Errors are RFC 7807 ProblemDetails; validation errors are 400 with 
 | GET | `/api/projects` | | `ProjectSummary[]` |
 | GET | `/api/projects/{id}` | | `ProjectDetail` |
 | POST | `/api/projects` | `CreateProject { name, buildingType?, locationFactorId, costLibraryId, budget? }` | 201 `ProjectDetail` |
-| PATCH | `/api/projects/{id}` | `UpdateProject { name?, budget?, clearBudget?, gfaOverrideSf?, clearGfaOverride?, locationFactorId?, costLibraryId?, designStage?, budgetNearPercent?, escalationMidpoint?, escalationRate?, clearEscalation? }` | `ProjectDetail`; triggers re-price. `costLibraryId` pins that library's latest version (§7) |
+| PATCH | `/api/projects/{id}` | `UpdateProject { name?, budget?, clearBudget?, gfaOverrideSf?, clearGfaOverride?, locationFactorId?, costLibraryId?, designStage?, budgetNearPercent?, escalationMidpoint?, escalationRate?, clearEscalation?, escalationBasis? }` | `ProjectDetail`; triggers re-price. `costLibraryId` pins that library's latest version (§7) |
+| DELETE | `/api/projects/{id}` | | 204. **Owner only** (`ProjectAccess.Own`; architect or viewer → 403, another firm → 404). Every project table cascades (models, elements, change events, snapshots, milestones, comments, proposals, overrides, share links, device tokens scoped to the project); an audit entry `project / delete` with the name stays. Evicts the in-memory state and connector status |
 | GET | `/api/projects/{id}/estimate` | | `EstimateDto` (current) |
 | GET | `/api/projects/{id}/systems` | | `SystemComparisonDto`: the live model priced as four structural systems (spec 02 §18); members viewer+ |
 | GET | `/api/projects/{id}/timeline` | `?limit=200` (max 1000) | `TimelinePoint[]` newest last |
@@ -43,7 +44,7 @@ Base `/api`. Errors are RFC 7807 ProblemDetails; validation errors are 400 with 
 | DELETE | `/api/projects/{id}/mapping-rules/{ruleId}` | | 204; triggers re-price |
 | GET | `/api/cost-libraries` | | `CostLibraryDto[]` |
 | GET | `/api/cost-libraries/{id}/items` | `?search=&unit=&versionId=` | `CostItemDto[]` of that version (default: latest) |
-| GET | `/api/location-factors` | | `LocationFactorDto[]` |
+| GET | `/api/location-factors` | | `LocationFactorDto[]`: SAMPLE rows first, then metros by state and name |
 
 Types (API-only, live in `Features/*`; mirrored in `web/src/types/api.ts`):
 
@@ -52,7 +53,8 @@ ProjectSummary   { id, name, buildingType, totalCost, costPerSf, updatedAt, conn
 ProjectDetail    { id, name, buildingType, budget, gfaOverrideSf, locationFactor: LocationFactorDto,
                    costLibrary: CostLibraryDto, connector: ConnectorStatus,
                    designStage: DesignStage, budgetNearPercent,                    // M9
-                   libraryVersion: LibraryVersionDto, escalationMidpoint?, escalationRate? }   // M10 (§7, spec 02 §17)
+                   libraryVersion: LibraryVersionDto, escalationMidpoint?, escalationRate?,   // M10 (§7, spec 02 §17)
+                   escalationBasis, marketEscalation?: MarketEscalationDto }   // LP4
 TimelinePoint    { at, revision, totalCost, deltaCost, description, kind }
 MarkupDto        { name, percent, sortOrder }
 MappingRuleDto   { id, scope: "firm"|"project", category, typeNameEquals?, typeNameContains?,
@@ -61,7 +63,9 @@ MappingRuleDto   { id, scope: "firm"|"project", category, typeNameEquals?, typeN
 CreateMappingRule { category, typeNameEquals, costItemCode, quantitySource }   // prototype: exact-type only
 CostLibraryDto   { id, name, source, isSample }
 CostItemDto      { code, uniformat, description, unit, rate, wasteFactor, carbonFactor? }   // M9: kgCO2e per unit
-LocationFactorDto { id, regionCode, name, factor, isSample }
+LocationFactorDto { id, regionCode, name, factor, isSample,
+                    state?, laborFactor?, laborShare?, basis?, sourceNote? }          // LP4 (spec 12 §5)
+MarketEscalationDto { basis: "flat"|"market", knownThrough?, knownPercent?, series[] }   // LP4: null knownThrough = no index data for the cost index date
 ```
 
 M9 fields are additive. `UpdateProject.designStage` is a `DesignStage` name (spec 01 §7.4); `budgetNearPercent` must be in `[0, 1)` (400 otherwise). M10 escalation: `escalationMidpoint` (yyyy-mm-dd) and `escalationRate` (fraction in `[0, 1)`) are set together (400 if the result would have only one); `clearEscalation` removes both and the fixed Escalation markup applies again (spec 02 §17). `web/src/types/api.ts` mirrors the M9 and M10 fields.
@@ -79,7 +83,7 @@ Client → server methods:
 | `Hello` | connector | `ConnectorHello` | `HelloResult` | Version and host check; upsert `models` row (with `host`); M19 Concept default (below); join group `connector:{projectId}`; remember `(connectionId → projectId, modelKey, host)`; broadcast `ConnectorStatus(connected, host)` |
 | `PushSnapshot` | connector | `ModelSnapshot` | `PushAck` | Pipeline §4 |
 | `PushDelta` | connector | `ModelDelta` | `PushAck` | Pipeline §4 |
-| `WatchProject` | dashboard | `Guid projectId` | `EstimateDto` | Join group `project:{projectId}`; return current estimate; also send current `ConnectorStatus` |
+| `WatchProject` | dashboard | `Guid projectId` | `EstimateDto` | Join group `project:{projectId}`; return current estimate; also send current `ConnectorStatus` (after an API restart, built from the most recently seen `models` row: its host, title and version, `connected: false`) |
 | `UnwatchProject` | dashboard | `Guid projectId` | | Leave group |
 | `RequestSelect` | dashboard | `Guid projectId, long[] elementIds` (max 5,000) | | Forward `SelectElements` to `connector:{projectId}` |
 | `RequestHeatmap` | dashboard | `Guid projectId, string metric` (`"cost"` \| `"costPerSf"`) | `HeatmapDto` | Build the heatmap from the project's current model (spec 02 §16.2) under the project lock; send `ApplyHeatmap(HeatmapDto)` to `connector:{projectId}`; return the same DTO so the dashboard can draw the legend. Unknown metric or project → `HubException` |

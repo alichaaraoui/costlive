@@ -16,6 +16,12 @@ Checked 2026-11-20. Re-check terms before a source goes into production.
 | S6 | Published $/SF cost reports (Turner index, Cumming, RLB, JLL) | building-type $/SF ranges, market escalation | PDF only | copyrighted ("All rights reserved"); **not ingested** | reference reading only; written permission needed to use values |
 | S7 | Firm imports | the firm's rate libraries (M10 Excel import, built) and past estimates / bid results (M15) | upload in the app | firm-owned (D2, D5) | rates: built; history: M15 |
 | S8 | Share-link contributions | GC rate proposals and comments (M11, built) | in the app | spec 09 §7 consent | built; training use gated on consent |
+| S10 | BLS OEWS, May data (bulk zips `oesm<yy>nat.zip`, `oesm<yy>ma.zip`) | median and mean wages by occupation, national and per metro (CBSA) | public download, no key | public domain (BLS); cite source and reference period | **verified 2026-12-16, fetcher built** (spec 12 §5.2, §10) |
+| S11 | BLS Employment Cost Index (API) | quarterly labor cost index, private industry, construction (`CIU2012300000000I` total compensation, `CIU2022300000000I` wages) | same API as S1 | as S1 | **verified 2026-12-16, fetcher built** |
+| S12 | FRED, St. Louis Fed (`fredgraph.csv?id=<series>`) | one CSV path for BLS PPI, Census construction spending, mortgage rate | public download, no key | FRED terms: third-party series may carry their own rights; only the US government series and the mortgage rate listed in spec 12 §10 are used | **verified 2026-12-16, fetcher built** |
+| S13 | DoD UFC 3-701-01 Facilities Pricing Guide | area cost factors by location, $/SF by facility type | PDF | US government publication; confirm reuse terms | open |
+| S14 | State DOT average unit bid prices (NCDOT first) | awarded unit prices for concrete, rebar, earthwork | per state (PDF/Excel) | public record | open |
+| S15 | Census CBSA delineation file | county → metro (CBSA) crosswalk | public download | public domain | open |
 | S9 | Public sample models | Revit type names for classifier labels (Snowdon Towers, buildingSMART IFC samples, student models with permission) | download | per model licence | M16 |
 
 ## 2. Pipeline layout
@@ -75,6 +81,7 @@ Run: `python3 tools/data/fetch_nc_sco_awards.py [--from 2018] [--to 2026] [--typ
 - [ ] 1build: request API access and startup/student pricing.
 - [ ] BLS: optional free v2 key (`BLS_API_KEY`) for 20-year history in one run.
 - [ ] Davis-Bacon: confirm whether SAM.gov offers a bulk download for building wage determinations.
+- [ ] Optional: confirm DoD UFC 3-701-01 reuse terms before S13 is fetched.
 - [ ] Permission requests, only if needed later: Turner / Cumming / RLB for benchmark values.
 
 ## 6. Open questions

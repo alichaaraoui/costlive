@@ -49,7 +49,8 @@ public sealed record PricingContext(
     Escalation? Escalation = null,                     // §17: project midpoint + annual rate
     string? LibraryName = null);                       // passed through to EstimateDto.LibraryName
 
-public sealed record Escalation(DateOnly MidpointDate, decimal AnnualRate);   // §17
+public sealed record Escalation(DateOnly MidpointDate, decimal AnnualRate,
+    decimal? KnownFactor = null, DateOnly? KnownThrough = null);   // §17; market basis (LP4)
 ```
 
 A rule's **kind** follows from its fields:
@@ -379,6 +380,16 @@ percent = round((1 + r)ⁿ × (1 + r × d / 365) − 1, 4)     // decimal only: 
 ```
 
 **Relation to the Escalation markup.** The default markups end with a fixed `Escalation 3%` (appendix B). When the project has an escalation setting **and** the version has a cost index date, `EffectiveMarkups` replaces the percent of the markup named `Escalation` (case-insensitive, trimmed) with the computed one, keeping its position; a project without such a markup gets one appended last (`SortOrder` = max + 1). Without the setting, the markups apply as configured. The computed markup shows in `EstimateDto.Markups` like any other (its `Percent` is the computed value), so the dashboard, option totals (§14) and exports need nothing extra. Escalating line rates instead was rejected: it would hide escalation inside every unit rate and break "rate × quantity" traceability (architecture R3).
+
+**Market basis (LP4, spec 12 §4).** A project can set `escalation_basis = market`. The API then passes `KnownFactor` and `KnownThrough` in the `Escalation` record: the published index growth from the cost index date to `KnownThrough` (the latest month every index has, capped at the midpoint), so only the remaining months are forecast at the annual rate:
+
+```
+percent = round(KnownFactor × (1 + g) − 1, 4)     g = the flat formula above from KnownThrough to the midpoint (0 if ≤ 0), unrounded
+```
+
+`KnownFactor` must be > 0. Without it (flat basis, or no index data covering the cost index date) the flat formula applies from the cost index date as before. The engine still reads no clock and no table.
+
+**E23b: Market escalation.** Index date 2026-01-01, midpoint 2028-07-01, rate 4%, `KnownFactor` 1.0250 through 2026-10-01 (639 days left = 1 year + 274 days): `1.0250 × 1.04 × (1 + 0.04 × 274/365) − 1 = 0.0980`. Midpoint 2026-07-01 (before `KnownThrough`, so the API caps `KnownThrough` at the midpoint and passes the growth to it, e.g. 1.0120) → 0.0120.
 
 **E23: Escalation.** Index date 2026-01-01, midpoint 2028-07-01 (912 days = 2 years + 182 days), rate 4%: `1.04² × (1 + 0.04 × 182/365) − 1 = 0.1032`. E3's markups with this escalation: Escalation `0.1032 × 130,680.00 = 13,486.18` → **total 144,166.18**. Midpoint 2027-01-01 at 5% → exactly 0.05. A midpoint on or before the index date → 0. Without a midpoint or without an index date → E3's 134,600.40.
 

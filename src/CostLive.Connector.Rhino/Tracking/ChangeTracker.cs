@@ -160,7 +160,11 @@ public sealed class ChangeTracker : IDisposable
         foreach (var key in MassDecomposer.RemovedKeys(previous.Select(e => e.Key), current.Select(e => e.Key)))
             _buffer.Remove(key, previousByKey[key].Category);
         foreach (var element in current)
-            _buffer.Upsert(element, previousByKey.ContainsKey(element.Key) ? ChangeKind.Modified : ChangeKind.Added);
+        {
+            var known = previousByKey.TryGetValue(element.Key, out var before);
+            if (known && ElementContent.Same(before, element)) continue; // display-only change (heatmap colour, etc.)
+            _buffer.Upsert(element, known ? ChangeKind.Modified : ChangeKind.Added);
+        }
 
         Forget(id, previous);
         if (current.Count > 0) Remember(id, current);

@@ -79,4 +79,34 @@ public class EscalationTests
         Assert.Equal(0.05m, ctx.EffectiveMarkups.Single(m => m.Name == "Escalation").Percent);
         Assert.Equal(0.03m, ctx.Markups.Single(m => m.Name == "Escalation").Percent);
     }
+
+    [Fact]
+    public void E23b_market_basis_uses_known_index_growth_then_forecasts_the_rest()
+    {
+        // Known 2026-01-01 → 2026-10-01: ×1.0250; 2026-10-01 → 2028-07-01 = 639 days = 1 year + 274 days at 4%.
+        var escalation = new Escalation(new DateOnly(2028, 7, 1), 0.04m, 1.0250m, new DateOnly(2026, 10, 1));
+        Assert.Equal(0.0980m, escalation.PercentFrom(Index));
+    }
+
+    [Fact]
+    public void E23b_market_basis_with_known_through_at_the_midpoint_is_the_index_growth()
+    {
+        var escalation = new Escalation(new DateOnly(2026, 7, 1), 0.04m, 1.0120m, new DateOnly(2026, 7, 1));
+        Assert.Equal(0.0120m, escalation.PercentFrom(Index));
+    }
+
+    [Fact]
+    public void E23b_market_basis_never_escalates_a_midpoint_before_the_index_date()
+    {
+        var escalation = new Escalation(new DateOnly(2025, 7, 1), 0.04m, 1.0500m, new DateOnly(2025, 7, 1));
+        Assert.Equal(0m, escalation.PercentFrom(Index));
+    }
+
+    [Fact]
+    public void E23b_known_factor_must_be_positive()
+    {
+        var ex = Assert.Throws<PricingConfigException>(() =>
+            Estimate(Defaults, new Escalation(new DateOnly(2028, 7, 1), 0.04m, 0m, new DateOnly(2026, 10, 1)), Index));
+        Assert.Contains("Escalation known factor must be > 0", ex.Message);
+    }
 }

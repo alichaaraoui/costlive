@@ -19,6 +19,8 @@ public enum ProjectAccess
     Propose,
     /// <summary>Connectors: a device token of the organization (scoped to the project if set) or an architect+ member.</summary>
     Connect,
+    /// <summary>Members: owner only (delete the project).</summary>
+    Own,
 }
 
 public enum AccessOutcome
@@ -115,6 +117,7 @@ public static class Access
         {
             ProjectAccess.Read or ProjectAccess.Shared or ProjectAccess.Comment => caller.IsAtLeast(OrgRole.Viewer),
             ProjectAccess.Write or ProjectAccess.Propose or ProjectAccess.Connect => caller.IsAtLeast(OrgRole.Architect),
+            ProjectAccess.Own => caller.IsAtLeast(OrgRole.Owner),
             _ => false,
         },
         CallerKind.Share => access switch

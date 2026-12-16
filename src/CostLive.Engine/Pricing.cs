@@ -63,25 +63,37 @@ public sealed record Markup(string Name, decimal Percent, int SortOrder);   // 0
 /// <summary>
 /// Project escalation setting (spec 02 §17): escalate rates from the library version's cost index date to the
 /// midpoint of construction at <see cref="AnnualRate"/> per year. Dates are inputs; the engine never reads a clock.
+/// Market basis (LP4): <see cref="KnownFactor"/> is the published index growth from the cost index date to
+/// <see cref="KnownThrough"/>; only the months after it are forecast at <see cref="AnnualRate"/>.
 /// </summary>
-public sealed record Escalation(DateOnly MidpointDate, decimal AnnualRate)
+public sealed record Escalation(DateOnly MidpointDate, decimal AnnualRate, decimal? KnownFactor = null, DateOnly? KnownThrough = null)
 {
     /// <summary>Name of the markup the computed escalation replaces (or appends when absent).</summary>
     public const string MarkupName = "Escalation";
 
     /// <summary>
-    /// Compound per whole year, linear inside the last part-year, in decimal:
-    /// <c>(1 + r)^n × (1 + r × d / 365) − 1</c> with <c>n</c> whole 365-day years and <c>d</c> the remaining days,
-    /// rounded to 4 decimals. A midpoint on or before the index date escalates by 0.
+    /// Flat basis: <c>(1 + r)^n × (1 + r × d / 365) − 1</c> from the index date to the midpoint, with <c>n</c> whole
+    /// 365-day years and <c>d</c> the remaining days. Market basis: <c>KnownFactor × (1 + g) − 1</c> with <c>g</c> the
+    /// same growth from <see cref="KnownThrough"/> to the midpoint. Decimal throughout, rounded to 4 decimals once.
+    /// A midpoint on or before the index date escalates by 0.
     /// </summary>
     public decimal PercentFrom(DateOnly costIndexDate)
     {
-        var days = MidpointDate.DayNumber - costIndexDate.DayNumber;
-        if (days <= 0) return 0m;
-        var factor = 1m;
-        for (var i = 0; i < days / 365; i++) factor *= 1m + AnnualRate;
-        factor *= 1m + AnnualRate * (days % 365) / 365m;
+        if (MidpointDate.DayNumber <= costIndexDate.DayNumber) return 0m;
+        var factor = KnownFactor is { } known && KnownThrough is { } through
+            ? known * Growth(through, MidpointDate, AnnualRate)
+            : Growth(costIndexDate, MidpointDate, AnnualRate);
         return Math.Round(factor - 1m, 4, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>Growth factor (≥ 1) from one date to a later one at an annual rate; 1 when <paramref name="to"/> is not later.</summary>
+    private static decimal Growth(DateOnly from, DateOnly to, decimal annualRate)
+    {
+        var days = to.DayNumber - from.DayNumber;
+        if (days <= 0) return 1m;
+        var factor = 1m;
+        for (var i = 0; i < days / 365; i++) factor *= 1m + annualRate;
+        return factor * (1m + annualRate * (days % 365) / 365m);
     }
 }
 
@@ -188,6 +200,7 @@ public sealed record PricingContext(
             errors.Add($"Markup {m.Name}: percent must be in [0, 1]");
         if (BudgetNearPercent < 0 || BudgetNearPercent >= 1) errors.Add("Budget near percent must be in [0, 1)");
         if (Escalation is { AnnualRate: < 0 or >= 1 }) errors.Add("Escalation rate must be in [0, 1)");
+        if (Escalation is { KnownFactor: <= 0 }) errors.Add("Escalation known factor must be > 0");
         if (EffectiveMarkups.Any(m => m.Percent > 1)) errors.Add("Computed escalation must not exceed 100%");
 
         if (errors.Count > 0) throw new PricingConfigException(errors);

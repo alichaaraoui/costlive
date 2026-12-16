@@ -144,6 +144,24 @@ public sealed class LocationFactor
     public required string Name { get; set; }
     public decimal Factor { get; set; }
     public bool IsSample { get; set; }
+    /// <summary>LP4: two-letter state, for grouping metros in the picker.</summary>
+    public string? State { get; set; }
+    /// <summary>LP4: BLS OEWS labor factor (spec 12 §5.2); <see cref="Factor"/> = share × labor + (1 − share).</summary>
+    public decimal? LaborFactor { get; set; }
+    public decimal? LaborShare { get; set; }
+    /// <summary>LP4: <c>metro</c> or <c>state</c> (fallback when the metro's own data covers too few trades).</summary>
+    public string? Basis { get; set; }
+    public decimal? Coverage { get; set; }
+    public string? SourceNote { get; set; }
+}
+
+/// <summary>LP4: one published value of a public price index (spec 03 cost_index_values). Reference data.</summary>
+public sealed class CostIndexValue
+{
+    public required string SeriesId { get; set; }
+    /// <summary>First day of the month (quarterly series: first month of the quarter).</summary>
+    public DateOnly Period { get; set; }
+    public decimal Value { get; set; }
 }
 
 public sealed class CostLibrary
@@ -256,6 +274,8 @@ public sealed class Project
     public DateOnly? EscalationMidpoint { get; set; }
     /// <summary>M10: annual escalation rate, fraction.</summary>
     public decimal? EscalationRate { get; set; }
+    /// <summary>LP4: <c>flat</c> (rate from the index date) or <c>market</c> (published indexes to date, then the rate).</summary>
+    public string EscalationBasis { get; set; } = "flat";
     public Guid LocationFactorId { get; set; }
     public LocationFactor? LocationFactor { get; set; }
     public decimal? Budget { get; set; }

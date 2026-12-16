@@ -80,7 +80,7 @@ public sealed class LiveHub(
         var state = await store.GetAsync(projectId, Context.ConnectionAborted)
                     ?? throw new HubException($"Project {projectId} not found");
         await Groups.AddToGroupAsync(Context.ConnectionId, Live.Groups.Project(projectId));
-        await Clients.Caller.SendAsync(HubNames.ConnectorStatusChanged, registry.StatusFor(projectId));
+        await Clients.Caller.SendAsync(HubNames.ConnectorStatusChanged, await StatusAsync(projectId));
         return state.Estimate ?? EstimateDto.Empty(projectId, clock.GetUtcNow(), state.Pricer.Context.IsSampleData, state.Pricer.Context.Budget);
     }
 
@@ -127,8 +127,15 @@ public sealed class LiveHub(
         return session;
     }
 
-    private Task BroadcastStatusAsync(Guid projectId) =>
-        Clients.Group(Live.Groups.Project(projectId)).SendAsync(HubNames.ConnectorStatusChanged, registry.StatusFor(projectId));
+    private async Task BroadcastStatusAsync(Guid projectId) =>
+        await Clients.Group(Live.Groups.Project(projectId)).SendAsync(HubNames.ConnectorStatusChanged, await StatusAsync(projectId));
+
+    /// <summary>Connector status with the stored-model fallback, so a Rhino project never reads "Revit" after a restart.</summary>
+    private async Task<ConnectorStatus> StatusAsync(Guid projectId)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(Context.ConnectionAborted);
+        return await ConnectorStatuses.ForProjectAsync(db, registry, projectId, Context.ConnectionAborted);
+    }
 
     /// <summary>Spec 01 §9: missing or empty means Revit (older connectors); known names match case-insensitively; else null.</summary>
     internal static string? NormalizeHost(string? host) =>
