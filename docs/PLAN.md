@@ -352,6 +352,16 @@ Specs: 02, 09, 10 · includes v3 **M15** and the eval part of **M16**
 
 Done when: a published accuracy figure exists from real bids, and one partner's estimate exports into their estimating tool and reads back to the cent.
 
+### P2a: Live pricing (spec 12)
+
+- [x] LP1: Bronze fetchers for BLS OEWS (metro + national), BLS ECI, FRED (spec 12 §10)
+- [x] LP2: labor location factors per metro from OEWS (spec 12 §5.2), Silver CSV + unit tests
+- [ ] LP3: `rate_observations` table (spec 12 §3); importer and accepted GC proposals write to it
+- [ ] LP4: bring forward (indexes) and relocate (location factors) observations (spec 12 §4–5)
+- [ ] LP5: price service, source order, `PriceQuote`, range, market check (spec 12 §6–7)
+- [ ] LP6: pinned rate snapshots, monthly market update, "Market update available" banner (spec 12 §8)
+- [ ] LP7: forecast to construction midpoint with ranges (own spec; must beat flat escalation on a backtest)
+
 ## P3: Secure enough to pass procurement
 
 Specs: 09, `docs/security.md` · includes v3 **M14**

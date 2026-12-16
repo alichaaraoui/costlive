@@ -26,6 +26,7 @@ Local toolchain note (Ali's Mac): the installed .NET 10 SDK and ASP.NET Core 10 
 | Who owns data, training use, privacy | `docs/specs/09-data-governance.md` |
 | Outside data sources, `tools/data/` fetchers | `docs/specs/10-data-sources.md` |
 | Rhino plug-in | `docs/specs/11-rhino-connector.md` |
+| Live pricing, price service, location factors, indexes | `docs/specs/12-live-pricing.md` |
 | Why a choice was made | `docs/architecture.md` |
 | What users need | `docs/use-cases.md` |
 
