@@ -16,7 +16,7 @@ How CostLive keeps every rate current and local: which observations it stores, h
 |---|---|---|
 | **LP1** Free data in | Bronze fetchers for BLS OEWS wages (metro + national), BLS ECI, FRED series (§10) | **built 2026-12-16** |
 | **LP2** Labor location factors | Silver table of metro labor factors from OEWS (§5.2) | **built 2026-12-16** (not yet read by the engine: LP4) |
-| **LP3** Rate observations | `rate_observations` table; the smart importer and accepted GC proposals write to it (§3) | spec here; code after the importer spec |
+| **LP3** Rate observations | `rate_observations` table; the smart importer (spec 13) and accepted GC proposals write to it (§3) | spec here; code with spec 13 I1 |
 | **LP4** Bring forward + relocate | Index and location math applied to observations (§4, §5) | spec here; code with LP3 |
 | **LP5** Price service | Source order, quote shape, range, market check (§6, §7) | spec here; code after LP4 |
 | **LP6** Snapshots and market updates | Pinned rate snapshots, monthly update job, dashboard banner (§8) | spec here; code after LP5 |

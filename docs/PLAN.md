@@ -257,7 +257,7 @@ Specs: 02, 03, 04, 09, 10
 - [ ] Ali: EC3 account + integration notice, 1build access request (spec 10 §5)
 - [ ] Ali: choose the cost data source (licensed data via API at runtime, cost-data API, or firm rates only); nothing licensed lands in the repo (hard rule 8)
 - [ ] UniFormat ↔ MasterFormat crosswalk; every estimate viewable both ways
-- [ ] Import past estimates and bid results (Excel/CSV exports from Sage, WinEst, Procore) into a firm's history
+- [ ] Import past estimates and bid results (Excel/CSV exports from Sage, WinEst, Procore) into a firm's history (now spec 13, P2a I1–I3)
 - [ ] Export estimates in formats Ediphi, DESTINI, Sage and CostX import
 - [ ] Bronze/Silver/Gold tables: raw import → normalized units, location and escalation → per-project and per-type features
 - [ ] Carbon: A1–A3 factors from EC3 replace SAMPLE carbon where available
@@ -360,6 +360,9 @@ Done when: a published accuracy figure exists from real bids, and one partner's 
 - [ ] LP4: bring forward (indexes) and relocate (location factors) observations (spec 12 §4–5)
 - [ ] LP5: price service, source order, `PriceQuote`, range, market check (spec 12 §6–7)
 - [ ] LP6: pinned rate snapshots, monthly market update, "Market update available" banner (spec 12 §8)
+- [ ] I1: smart estimate importer, deterministic: sheets, columns, row types, rates, units, MasterFormat, metadata, checks, review, commit (spec 13 §7); needs 5 real estimates first
+- [ ] I2: firm memory, keyword cost-item suggestions, UniFormat crosswalk, library update proposal (spec 13 §6, §5.2)
+- [ ] I3: LLM help for headers and classification, retrieval over firm mappings; must beat I2 on the eval (spec 13 §7, §9)
 - [ ] LP7: forecast to construction midpoint with ranges (own spec; must beat flat escalation on a backtest)
 
 ## P3: Secure enough to pass procurement
